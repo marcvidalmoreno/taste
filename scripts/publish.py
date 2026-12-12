@@ -130,6 +130,20 @@ def read_runs():
     return runs
 
 
+# The model badge on the site's pictures (12 Dec 2026): the same short labels as the app's MODELS (scripts/app.py,
+# app/js/cost.js); a copy, since publish.py runs with -I and can't import app.py. Keep in step when a model is added.
+BADGES = {'codex': 'Codex', 'cloudflare': 'FLUX', 'klein': 'FLUX local', 'zimage': 'Z-Image', 'playground': 'Playground',
+          'dreamshaper': 'DreamShaper', 'juggernaut': 'Juggernaut', 'zavychroma': 'ZavyChroma', 'animagine': 'Animagine'}
+
+
+def model_badge(run):
+    """Which model made a runs.csv row, as its badge text (as app.py's model_of; 'Local' for the blind test)."""
+    route = run.get('route') or 'codex'
+    if route == 'local':
+        return BADGES.get((run.get('session') or '')[6:], 'Local')
+    return BADGES.get(route, 'Codex')
+
+
 def image_id(batch, name):
     return hashlib.sha1(f'{batch}/{name}'.encode('utf-8')).hexdigest()[:10]
 
@@ -200,7 +214,7 @@ def build(picks, styles, runs, ratings):
     def image_row(key, run, src):
         st = run.get('style', '')
         return {
-            'id': image_id(*key), 'style': st, 'date': run.get('date') or key[0][:10],
+            'id': image_id(*key), 'style': st, 'date': run.get('date') or key[0][:10], 'model': model_badge(run),
             'subject': subject_of(run.get('prompt', ''), styles.get(st)),
             'mode': {'test': 'from the style', 'text': 'from text'}.get(run.get('mode'), run.get('mode', '')),
             'w': int(run.get('width') or 1672), 'h': int(run.get('height') or 941),
