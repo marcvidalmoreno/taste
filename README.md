@@ -3,6 +3,10 @@
 My visual taste, written so an image model can use it. I'm Marc, a UX designer, and I use it to make
 images for my posts and wallpapers, with ChatGPT's image generation through Codex CLI or Google's Nano Banana (Gemini app, prompt packs).
 
+![One image made from my styles](docs/sample.jpg)
+
+**Live:** none yet (the gallery and app run locally).
+
 ## What's here
 - `taste/` (**private**, not in this repo): the styles, `taste.json` and the Gem instructions live in a private
   repo, cloned into this folder as `taste/` so every path stays the same (since 23 Nov 2026; older versions are
