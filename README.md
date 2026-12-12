@@ -5,6 +5,8 @@ images for my posts and wallpapers, with ChatGPT's image generation through Code
 
 ![One image made from my styles](docs/sample.jpg)
 
+*One sample made with my styles. My other generated images stay private.*
+
 **Live:** none yet (the gallery and app run locally).
 
 ## What's here
@@ -36,7 +38,7 @@ images for my posts and wallpapers, with ChatGPT's image generation through Code
 ## What's not here, on purpose
 The wallpapers themselves and every reference image belong to their creators. They stay on my laptop
 (git-ignored) and are never published. Since 23 Nov 2026 my styles, prompts and generated images are private too:
-this repo holds the code, the app and the docs.
+this repo holds the code, the app, the docs and one sample image (`docs/sample.jpg`).
 
 ## How it works
 1. For a post, Claude Code picks the styles that fit, writes one subject per style and runs
