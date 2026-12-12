@@ -1,7 +1,7 @@
 """Local model test (24 Nov 2026): the same prompts on open models running on this laptop through ComfyUI,
 so Marc can compare them in the app before we decide whether a local route goes in. Test only, not a route yet.
 
-Models (ComfyUI on Intel Arc, C:\\Users\\mvidalmoreno\\ComfyUI, http://127.0.0.1:8188):
+Models (ComfyUI on Intel Arc, ~/ComfyUI, http://127.0.0.1:8188):
   klein      FLUX.2 [klein] 4B (Apache 2.0), 4 steps            - the model the Cloudflare route uses
   zimage     Z-Image Turbo 6B (Apache 2.0), 9 steps, weights loaded as fp8 (bf16 crashed the server: out of memory)
   playground Playground v2.5 (SDXL family, Playground licence), 30 steps, avoid list as negative prompt
