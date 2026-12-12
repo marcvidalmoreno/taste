@@ -5,9 +5,9 @@ images for my posts and wallpapers, with ChatGPT's image generation through Code
 
 ![One image made from my styles](docs/sample.jpg)
 
-*One sample made with my styles. My other generated images stay private.*
+*One sample made with my styles. More in the public gallery: https://taste-gallery-mu.vercel.app/*
 
-**Live:** none yet (the gallery and app run locally).
+**Live:** https://taste-gallery-mu.vercel.app/ (the public gallery; the app that makes the images runs locally).
 
 ## What's here
 - `taste/` (**private**, not in this repo): the styles, `taste.json` and the Gem instructions live in a private
