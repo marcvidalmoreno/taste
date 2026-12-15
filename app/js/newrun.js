@@ -118,6 +118,13 @@ function batchForm() {
   const keys = Object.keys(all).sort((a, b) => all[a].name.localeCompare(all[b].name));
   const shown = keys.filter((k) => !filter || all[k].name.toLowerCase().includes(filter.toLowerCase()) || k.includes(filter.toLowerCase()));
   return [
+    // Experimental sits first: it changes how the whole batch behaves, so it is seen before picking (not under a long list).
+    h('label', { class: 'nr-block nr-check nr-exp' + (state.experimental ? ' on' : '') },
+      h('input', { type: 'checkbox', role: 'switch', checked: state.experimental, 'data-focus': 'exp',
+        onChange: (e) => { state.experimental = e.target.checked; save(); drawForm(); drawSummary(); } }),
+      h('span', {}, h('strong', {}, 'Experimental'), ' · try things the style has not done yet. ',
+        h('small', { class: 'muted' }, 'Codex writes bolder subjects, each image gets a new palette, your ratings do not steer the picks, and every image after the first pushes one thing to an extreme.'))),
+
     h('fieldset', { class: 'nr-block' },
       h('legend', {}, 'Styles ', h('span', { class: 'muted' }, state.styles.length ? `· ${state.styles.length} picked` : '· pick one or more')),
       h('div', { class: 'nr-row' },
@@ -136,12 +143,6 @@ function batchForm() {
         h('span', { class: 'swatches', 'aria-hidden': 'true' }, (all[k].palette || []).slice(0, 5).map((c) => h('i', { style: { background: c } }))),
         h('span', {}, all[k].name))),
         !shown.length && h('p', { class: 'muted small' }, 'No style matches.'))),
-
-    h('label', { class: 'nr-block nr-check nr-exp' + (state.experimental ? ' on' : '') },
-      h('input', { type: 'checkbox', role: 'switch', checked: state.experimental, 'data-focus': 'exp',
-        onChange: (e) => { state.experimental = e.target.checked; save(); drawForm(); drawSummary(); } }),
-      h('span', {}, h('strong', {}, 'Experimental'), ' · try things the style has not done yet. ',
-        h('small', { class: 'muted' }, 'Codex writes bolder subjects, each image gets a new palette, your ratings do not steer the picks, and every image after the first pushes one thing to an extreme.'))),
 
     h('fieldset', { class: 'nr-block' },
       h('legend', {}, 'Images'),

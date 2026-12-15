@@ -212,6 +212,20 @@ def test_new_run_batch_queues_a_dry_run(page, watch):
     quiet(page)
 
 
+def test_new_run_experimental_switch_is_above_the_styles(page, watch):
+    # Marc missed it under a long list of style chips (15 Dec 2026): it must come first and be in view.
+    page.set_viewport_size({'width': 1280, 'height': 665})
+    go(page, '/new?mode=batch')
+    switch = page.locator('label.nr-exp input[role="switch"]')
+    assert switch.is_visible() and switch.bounding_box()['y'] < 665, 'Experimental switch not in view without scrolling'
+    assert switch.bounding_box()['y'] < page.locator('.style-picker').bounding_box()['y'], 'Experimental switch is below the styles'
+    switch.click()
+    page.wait_for_selector('label.nr-exp.on')
+    page.locator('label.nr-exp input[role="switch"]').click()
+    page.wait_for_selector('label.nr-exp:not(.on)')
+    watch.assert_clean('experimental switch')
+
+
 def test_new_run_one_image_queues_a_dry_run(page, watch):
     go(page, '/new?mode=one')
     page.fill('textarea[aria-label="Subject"]', 'a small boat in fog')
