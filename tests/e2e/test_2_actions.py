@@ -122,7 +122,8 @@ def test_gallery_shows_new_images_when_entered_again(page, watch):   # 15 Dec 20
 
 
 def test_large_views_show_the_model_badge_on_the_picture(page, watch):   # 27 Nov 2026
-    im = next(i for i in api(page, f'batch/{B2}')['items'] if i.get('model'))
+    items = [i for i in api(page, f'batch/{B2}')['items'] if i.get('model')]
+    im = next((i for i in items if i['model'] == 'codex'), items[0])   # ChatGPT's badge names the model (15 Dec 2026)
     corner = """() => { const b = document.querySelector('dialog[open] .corner'), i = document.querySelector('dialog[open] .canvas img');
       const r = b.getBoundingClientRect(), p = i.getBoundingClientRect(), s = Math.min(p.width / i.naturalWidth, p.height / i.naturalHeight);
       const left = p.left + (p.width - i.naturalWidth * s) / 2, bottom = p.top + (p.height + i.naturalHeight * s) / 2;
@@ -133,6 +134,7 @@ def test_large_views_show_the_model_badge_on_the_picture(page, watch):   # 27 No
         page.wait_for_timeout(200)
         text, vis, on_corner = page.evaluate(corner)
         assert text and text != 'undefined' and vis == 'visible' and on_corner, (address, text, vis, on_corner)
+        assert im['model'] != 'codex' or text == 'GPT Image', (address, text)
     watch.assert_clean('model badge in the large views')
 
 

@@ -132,7 +132,7 @@ def read_runs():
 
 # The model badge on the site's pictures (12 Dec 2026): the same short labels as the app's MODELS (scripts/app.py,
 # app/js/cost.js); a copy, since publish.py runs with -I and can't import app.py. Keep in step when a model is added.
-BADGES = {'codex': 'Codex', 'cloudflare': 'FLUX', 'klein': 'FLUX local', 'zimage': 'Z-Image', 'playground': 'Playground',
+BADGES = {'codex': 'GPT Image', 'cloudflare': 'FLUX', 'klein': 'FLUX local', 'zimage': 'Z-Image', 'playground': 'Playground',
           'dreamshaper': 'DreamShaper', 'juggernaut': 'Juggernaut', 'zavychroma': 'ZavyChroma', 'animagine': 'Animagine'}
 
 
@@ -141,7 +141,7 @@ def model_badge(run):
     route = run.get('route') or 'codex'
     if route == 'local':
         return BADGES.get((run.get('session') or '')[6:], 'Local')
-    return BADGES.get(route, 'Codex')
+    return BADGES.get(route, 'GPT Image')
 
 
 def image_id(batch, name):
