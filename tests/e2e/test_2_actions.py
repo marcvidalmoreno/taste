@@ -221,6 +221,9 @@ def test_new_run_experimental_switch_is_above_the_styles(page, watch):
     assert switch.bounding_box()['y'] < page.locator('.style-picker').bounding_box()['y'], 'Experimental switch is below the styles'
     switch.click()
     page.wait_for_selector('label.nr-exp.on')
+    # One switch look everywhere (15 Dec 2026): on is the shared blue, the same as the style switches.
+    track = page.evaluate("() => getComputedStyle(document.querySelector('label.nr-exp input[role=switch]')).backgroundColor")
+    assert track == 'rgb(61, 127, 209)', f'Experimental switch on colour is {track}, not the shared blue'
     page.locator('label.nr-exp input[role="switch"]').click()
     page.wait_for_selector('label.nr-exp:not(.on)')
     watch.assert_clean('experimental switch')

@@ -47,6 +47,11 @@
   --surface-2: #242424;
   --frame: #101010;                          /* behind images: darker than the page, still neutral */
   --line: #2c2c2c;
+  /* One switch look everywhere (15 Dec 2026): Styles, Models and New run read these, so the on colour is one line */
+  --switch-off: #3a3a3a;
+  --switch-knob-off: #9a9a9a;
+  --switch-on: #3d7fd1;                      /* blue (Marc, 15 Dec 2026): track 4.4:1 on the page, white knob 4.1:1 on it */
+  --switch-knob-on: #fff;
   --keep: #2f9e7a;                           /* validated (dataviz validate_palette.js, dark, #161616): all checks pass */
   --almost: #bd8a1c;
   --no: #d9567f;
@@ -780,12 +785,17 @@ button.lineage-step:hover, button.lineage-step:focus-visible { background: var(-
 .spark { display: inline-block; line-height: 0; }
 button.switch { display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .15rem .55rem .15rem .2rem; width: auto;
   background: none; border: 1px solid #3a3a3a; border-radius: 999px; color: var(--pico-muted-color); font-size: .8rem; }
-button.switch i { width: 1.9rem; height: 1rem; border-radius: 999px; background: #3a3a3a; position: relative; flex: none; }
+button.switch i { width: 1.9rem; height: 1rem; border-radius: 999px; background: var(--switch-off); position: relative; flex: none; }
 button.switch i::after { content: ""; position: absolute; left: 2px; top: 2px; width: calc(1rem - 4px); height: calc(1rem - 4px); border-radius: 50%;
-  background: #9a9a9a; transition: transform .15s; }
+  background: var(--switch-knob-off); transition: transform .15s; }
 button.switch[aria-checked="true"] { color: var(--text); }
-button.switch[aria-checked="true"] i { background: var(--keep); }
-button.switch[aria-checked="true"] i::after { transform: translateX(.9rem); background: #fff; }
+button.switch[aria-checked="true"] i { background: var(--switch-on); }
+button.switch[aria-checked="true"] i::after { transform: translateX(.9rem); background: var(--switch-knob-on); }
+/* Pico's native switch (New run, Experimental) drawn the same: same size, track and knob */
+input[type="checkbox"][role="switch"] { --pico-switch-background-color: var(--switch-off); --pico-switch-checked-background-color: var(--switch-on);
+  --pico-switch-color: var(--switch-knob-off); --pico-switch-thumb-box-shadow: none; --pico-border-width: 2px; width: 1.9rem; height: 1rem; }
+input[type="checkbox"][role="switch"]:checked { --pico-switch-color: var(--switch-knob-on); }
+input[type="checkbox"][role="switch"]:checked::before { margin-inline-start: .9rem; }
 /* locked = on, but a run or pending suggestions use it: drawn as a normal On plus a lock, never faded (faded read as "off") */
 button.switch:disabled { opacity: 1; cursor: not-allowed; }
 button.switch .lock { font-size: .7rem; margin-left: -.15rem; }
@@ -836,11 +846,6 @@ button.switch:focus-visible { outline: 2px solid var(--pico-primary); outline-of
 .local-only.is-on { border-color: var(--pico-primary-background); }
 .local-only h2 { font-size: 1.05rem; margin: 0 0 .35rem; }
 .local-only p { margin: 0 0 .35rem; }
-.switch-btn { display: inline-flex; align-items: center; gap: .5rem; width: auto; margin: 0; flex-shrink: 0; padding: .35rem .8rem .35rem .4rem;
-  border-radius: 99px; background: var(--surface-2, #222); color: var(--text); border: 1px solid var(--line); font-size: .9rem; }
-.switch-btn .knob { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #777; transition: background .15s; }
-.switch-btn[aria-checked="true"] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: transparent; }
-.switch-btn[aria-checked="true"] .knob { background: var(--pico-primary-inverse); }
 .model-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin-bottom: 2rem; }
 .model-card { margin: 0; padding: 1rem; min-width: 0; }
 .model-card header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; padding: 0; background: none; border: 0; }
