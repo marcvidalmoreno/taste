@@ -1,4 +1,5 @@
 // Small helpers shared by every view. No framework.
+import { ux } from './ux.js';
 
 // h('a', {href: '#/', class: 'x', onClick: fn}, 'text', child) -> an element.
 // Building nodes (instead of HTML strings) means prompts and names are always shown as text, never as markup.
@@ -132,6 +133,7 @@ document.addEventListener('click', (e) => {
 // Toasts: one line, optional action button (e.g. Undo). Calm: most leave on their own; every one has a × to close it.
 // onClose runs however it closes (×, its button, timeout, or the close function this returns).
 export function toast(message, { action, onAction, onClose, timeout = 5000, tone = '' } = {}) {
+  ux('toast', { msg: String(message?.textContent ?? message).slice(0, 160), tone, action: action || '' });
   placeToasts();
   const box = toastBox;
   let done = false;

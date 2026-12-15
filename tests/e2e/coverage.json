@@ -37,5 +37,6 @@
  "POST api/distil/decide": "skip: not tested yet (27 Nov 2026)",
  "POST api/distil/mark": "skip: not tested yet (27 Nov 2026)",
  "POST api/models/default": "skip: not tested yet (27 Nov 2026)",
- "POST api/models/local-only": "skip: not tested yet (27 Nov 2026)"
+ "POST api/models/local-only": "skip: not tested yet (27 Nov 2026)",
+ "POST api/ux": "test_usage_log_records_actions"
 }

@@ -364,6 +364,8 @@ DRY_RUN = False           # --dry-run: every run and text job is a dry run (no C
 QUEUE_FILE = BASE / 'app-queue.json'    # runs waiting: a restart of the app keeps them
 PAUSE_FILE = BASE / 'app-paused.json'   # Pause (26 Nov 2026): a restart keeps the queue paused (.dry.json in a dry run)
 NOTES = BASE / 'claude-notes.json'      # notes for Claude Code (scripts/notes.py reads and answers them)
+UX_DIR = ROOT / 'generated' / 'ux'      # usage log for UX research (15 Dec 2026): events-<yyyy-mm>.jsonl, git-ignored
+UX_LOCK = threading.Lock()
 SPECS = BASE / '.app'                   # files of dry runs (subjects, jobs), deleted when the run ends
 QUEUE = []                # specs waiting, first = next
 CUR = {}                  # the run the app started last (running or finished); read by GET /api/job
@@ -2303,6 +2305,7 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/notes'): 'get_notes',
         ('POST', 'api/notes/delete'): 'post_notes_delete',
         ('POST', 'api/notes'): 'post_notes',
+        ('POST', 'api/ux'): 'post_ux',
         ('POST', 'api/style/propose'): 'post_style_propose',
         ('POST', 'api/style/apply'): 'post_style_apply',
         ('POST', 'api/style/undo'): 'post_style_undo',
@@ -2897,6 +2900,27 @@ class Handler(BaseHTTPRequestHandler):
             d['notes'].append(note)
             write_json(NOTES, d)
         return note
+
+    def post_ux(self):
+        """Usage log for UX research (15 Dec 2026): app/js/ux.js sends {events: [...]} in small batches (views, clicks,
+        keys, popups, messages, errors, request timings). One JSON line per event in generated/ux/events-<yyyy-mm>.jsonl,
+        on this laptop only. Nothing reads it in the app; Claude studies it when Marc asks for a UX review."""
+        body = self.read_body(limit=200_000)
+        events = body.get('events')
+        if not isinstance(events, list):
+            raise ApiError(400, 'events must be a list')
+        lines = []
+        for ev in events[:300]:
+            if not isinstance(ev, dict) or not isinstance(ev.get('ev'), str):
+                continue
+            line = json.dumps(ev, ensure_ascii=False, separators=(',', ':'))
+            if len(line) <= 4000:
+                lines.append(line)
+        if lines:
+            UX_DIR.mkdir(parents=True, exist_ok=True)
+            with UX_LOCK, open(UX_DIR / f'events-{time.strftime("%Y-%m")}.jsonl', 'a', encoding='utf-8') as fh:
+                fh.write('\n'.join(lines) + '\n')
+        return {'ok': True, 'saved': len(lines)}
 
     def post_notes_delete(self):
         """Take back a note Claude hasn't answered yet."""
