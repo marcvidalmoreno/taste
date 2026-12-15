@@ -12,6 +12,7 @@
 //   #/about[/<section>]         why the project exists
 //   #/new?mode=batch|one&style=a,b   start a run (batch with fresh subjects, or one image)
 //   #/suggestions (#/distil)    Codex's style suggestions from the latest ratings; apply or skip
+import './ux.js';   // usage log for UX research: first, so it sees every popup and click
 import { renderBatches } from './batches.js';
 import { renderBatch } from './grid.js';
 import { renderOverview } from './overview.js';

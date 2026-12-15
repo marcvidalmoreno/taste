@@ -1,16 +1,23 @@
 // The only place that talks to the server (scripts/app.py). Every view goes through api().
+import { ux } from './ux.js';
 
 // Writes carry a custom header. A web page on another site cannot add it without the server's
 // permission (CORS preflight), and this server never gives it: only this page can change files.
 const WRITE_HEADERS = { 'Content-Type': 'application/json', 'X-Taste-App': '1' };
 
 export async function api(path, { method = 'GET', body } = {}) {
+  const t0 = performance.now();
   const res = await fetch('/api/' + path, {
     method,
     headers: method === 'GET' ? {} : WRITE_HEADERS,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
+  // Usage log: every write with its time and outcome (perceived speed, failed actions), and reads slower than 1 s.
+  const ms = Math.round(performance.now() - t0);
+  if (method !== 'GET' || ms > 1000 || !res.ok) {
+    ux('request', { route: `${method} ${path.split('?')[0]}`, status: res.status, ms, ...(!res.ok && { error: String(data.error || '').slice(0, 160) }) });
+  }
   if (!res.ok) throw Object.assign(new Error(data.error || `${res.status} ${res.statusText}`), { status: res.status });
   return data;
 }

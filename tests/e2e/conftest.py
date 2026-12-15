@@ -53,6 +53,9 @@ class Watch:
         image = '/img/' in r.url or '/thumb/' in r.url
         if image and 'ERR_ABORTED' in (r.failure or ''):
             return
+        # The usage log (15 Dec 2026) sends a last batch as the page leaves; a test's next goto may cancel it. Not a break.
+        if '/api/ux' in r.url and 'ERR_ABORTED' in (r.failure or ''):
+            return
         if image or '/api/' in r.url:
             self.problems.append(f'request failed: {r.url} ({r.failure})')
 

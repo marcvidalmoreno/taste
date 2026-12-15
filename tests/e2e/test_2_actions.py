@@ -299,3 +299,33 @@ def test_pause_resume_and_stop(page, watch):
     wait_until(lambda: not api(page, 'job').get('running') or api(page, 'job').get('stopped'), 'Stop to end the run')
     watch.assert_clean('pause')
     quiet(page)
+
+
+def test_usage_log_records_actions(page, watch):
+    """Usage log for UX research (15 Dec 2026): pages, clicks, keys and popups land in generated/ux/events-*.jsonl."""
+    import json
+    from conftest import COPY
+    go(page, f'/b/{B1}/quiet-meadow-4')
+    page.wait_for_selector('dialog.viewer[open]')
+    page.keyboard.press('c')                                   # Note for Claude, by key
+    page.wait_for_selector('dialog.note-dialog[open]')
+    page.keyboard.press('Escape')                              # closed without leaving a note
+    page.wait_for_selector('dialog.note-dialog', state='hidden')
+    page.keyboard.press('Escape')                              # leave the large view
+    page.click('header a[data-nav="gallery"]')
+
+    def events():
+        out = []
+        for f in (COPY / 'generated' / 'ux').glob('events-*.jsonl'):
+            out += [json.loads(line) for line in f.read_text(encoding='utf-8').splitlines() if line.strip()]
+        return out
+
+    def seen():
+        ev = events()
+        has = lambda kind, **kv: any(e['ev'] == kind and all(e.get(k) == v for k, v in kv.items()) for e in ev)
+        return (has('session') and has('key', key='C') and has('open', dialog='note-dialog')
+                and has('close', dialog='note-dialog', by='Esc') and has('click', label='Gallery', key=False)
+                and has('view', page='gallery', **{'from': 'b'}))
+    wait_until(seen, 'the usage log to record the session, key C, the note popup opened and closed by Esc, and the Gallery click', timeout=20)
+    assert all('sid' in e and 't' in e for e in events())
+    watch.assert_clean('usage log')
