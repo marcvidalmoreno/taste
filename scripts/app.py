@@ -110,11 +110,37 @@ def write_json(path, data):
     swap_in(tmp, path)
 
 
+_CSV_CACHE = {}               # path -> (stamp, rows, {parse: result}): runs.csv and ratings.csv are read once per change (15 Dec 2026)
+_CSV_LOCK = threading.Lock()
+
+
+def csv_cached(path, parse):
+    """parse(rows) of a CSV file, kept until the file changes (size or mtime). runs.csv is ~7 MB: parsing it once per
+    batch made the Batches page wait over a minute and held the browser's connections, so images queued behind it."""
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    stamp = (st.st_mtime_ns, st.st_size)
+    with _CSV_LOCK:
+        hit = _CSV_CACHE.get(path)
+        if not hit or hit[0] != stamp:
+            with open(path, encoding='utf-8') as f:
+                hit = _CSV_CACHE[path] = (stamp, list(csv.DictReader(f)), {})   # rows, and what was made from them
+        made = hit[2]
+        if parse not in made:
+            made[parse] = parse(hit[1])
+        return made[parse]
+
+
+def _ratings_by_image(rows):
+    return {(r['batch'], r['name']): r for _, r in rate.latest(rows)}
+
+
 def saved_ratings():
-    """ratings.csv as {(batch, name): row}: the latest mark per image, cleared marks left out."""
-    if not rate.RATINGS.exists():
-        return {}
-    return {(r['batch'], r['name']): r for _, r in rate.latest(list(csv.DictReader(open(rate.RATINGS, encoding='utf-8'))))}
+    """ratings.csv as {(batch, name): row}: the latest mark per image, cleared marks left out. A fresh dict each call
+    (callers may add to it); the rows are shared, read-only."""
+    return dict(csv_cached(rate.RATINGS, _ratings_by_image) or {})
 
 
 # ---------------------------------------------------------------- blind tests (26 Nov 2026)
@@ -127,17 +153,19 @@ def blind_copies(saved=None):
     """(by_source {(src batch, src name): (blind batch, blind name)}, revealed {(blind batch, blind name): model})."""
     saved = saved_ratings() if saved is None else saved
     by_source, revealed = {}, {}
-    for f in sorted(BASE.glob('local-blind-key-20??-??-??.json')):
+    listing = sorted(os.listdir(BASE)) if BASE.exists() else []   # one listing, not a glob per blind image (0.2 s)
+    for f in [BASE / n for n in listing if re.fullmatch(r'local-blind-key-20\d\d-\d\d-\d\d\.json', n)]:
         blind = f'{f.stem[-10:]}-local-blind'
         key = read_json(f, {})
         if not is_batch(blind) or not isinstance(key, dict):
             continue
         for name, v in key.items():
-            src = v.get('batch') or next((d.name for d in sorted(BASE.glob(f"20??-??-??-local-{v.get('model')}"), reverse=True)
-                                          if d.name[:10] <= blind[:10] and (d / f"{v.get('image')}.png").exists()), None)
+            local = re.compile(r'20\d\d-\d\d-\d\d-local-' + re.escape(str(v.get('model'))))
+            src = v.get('batch') or next((d for d in reversed(listing) if local.fullmatch(d)
+                                          and d[:10] <= blind[:10] and (BASE / d / f"{v.get('image')}.png").exists()), None)
             if src:
                 by_source[(src, v.get('image'))] = (blind, name)
-        names = rate.batch_images(blind)
+        names = image_names(blind)
         if names and all((blind, n) in saved for n in names):
             revealed.update({(blind, n): key[n]['model'] for n in names if n in key})
     return by_source, revealed
@@ -270,17 +298,59 @@ def is_batch(name):
         and (BASE / name).is_dir()
 
 
+def scan_batch(batch):
+    """One folder listing: ({image name: mtime} sorted by name, seed file or None). Same images as rate.batch_images.
+    On Windows os.scandir carries each file's times, so a batch costs one call instead of two globs and a stat per
+    image (the Batches list took ~2 s with 480 batches; 15 Dec 2026)."""
+    pngs, seeds = {}, []
+    try:
+        with os.scandir(BASE / batch) as it:
+            for e in it:
+                n, low = e.name, e.name.lower()
+                if n.startswith('.') or not e.is_file():
+                    continue
+                if n.startswith('seed.'):
+                    if os.path.splitext(low)[1] in ('.png', '.jpg', '.jpeg', '.webp'):
+                        seeds.append(n)
+                elif low.endswith('.png'):
+                    pngs[n[:-4]] = int(e.stat().st_mtime)
+    except FileNotFoundError:
+        pass
+    return dict(sorted(pngs.items())), (min(seeds) if seeds else None)
+
+
 def seed_file(batch):
-    seeds = sorted(p.name for p in (BASE / batch).glob('seed.*') if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp'))
-    return seeds[0] if seeds else None
+    return scan_batch(batch)[1]
+
+
+def image_names(batch):
+    """rate.batch_images from one folder listing (no glob)."""
+    return list(scan_batch(batch)[0])
+
+
+def batch_runs(batch):
+    """runs.csv rows of one batch, by image name (cached, read-only; rate.batch_runs parses the whole file)."""
+    return all_runs().get(batch, {})
 
 
 def all_runs():
     """runs.csv as {batch: {name: row}} (the last row per image wins, like rate.batch_runs)."""
+    return csv_cached(rate.RUNS, _runs_by_batch) or {}
+
+
+def runs_rows():
+    """Every runs.csv row in file order (cached, read-only)."""
+    return csv_cached(rate.RUNS, _rows) or []
+
+
+def _rows(rows):
+    return rows
+
+
+def _runs_by_batch(rows):
     out = {}
-    if rate.RUNS.exists():
-        for r in csv.DictReader(open(rate.RUNS, encoding='utf-8')):
-            out.setdefault(r['batch'], {})[r['name']] = r
+    for r in rows:
+        out.setdefault(r['batch'], {})[r['name']] = r
     return out
 
 
@@ -293,11 +363,12 @@ def batch_images(batch, shared=None):
         runs_by_batch, saved, ignored_all, kept, pub, (by_source, revealed) = shared
         runs = runs_by_batch.get(batch, {})
     else:
-        runs, saved, ignored_all, kept, pub = rate.batch_runs(batch), saved_ratings(), read_json(IGNORED, {}), kept_set(), publish_set()
+        runs, saved, ignored_all, kept, pub = batch_runs(batch), saved_ratings(), read_json(IGNORED, {}), kept_set(), publish_set()
         by_source, revealed = blind_copies(saved)
     ignored = set(ignored_all.get(batch, []))
     out = []
-    names = [n for n in rate.batch_images(batch) if (batch, n) not in by_source]   # shown in the blind batch instead
+    mtimes = scan_batch(batch)[0]
+    names = [n for n in mtimes if (batch, n) not in by_source]   # shown in the blind batch instead
     for i, name in enumerate(names, 1):
         run = runs.get(name, {})
         s = saved.get((batch, name))
@@ -306,7 +377,7 @@ def batch_images(batch, shared=None):
         status = 'rated' if s else 'ignored' if name in ignored else 'new'
         out.append({
             'name': name, 'file': f'{name}.png', 'number': i, 'status': status,
-            'mtime': int((BASE / batch / f'{name}.png').stat().st_mtime),
+            'mtime': mtimes[name],
             'style': run.get('style', ''), 'mode': run.get('mode', ''), 'change': run.get('change', ''),
             'seed': run.get('seed', ''), 'prompt': run.get('prompt', ''), 'route': run.get('route') or 'codex',
             'model': revealed.get((batch, name)) or (model_of(run) if run else ''),
@@ -403,7 +474,7 @@ def allowance():
     prev = start - datetime.timedelta(days=7)
     week, last_week, last_pct = 0, 0, None
     if rate.RUNS.exists():
-        for row in csv.DictReader(open(rate.RUNS, encoding='utf-8')):
+        for row in runs_rows():
             if row['ok'] != 'yes' or (row.get('route') or 'codex') != 'codex':   # FLUX and local models are free
                 continue
             try:
@@ -569,12 +640,7 @@ def failure_reason(batch, name):
 
 def failed_images(batch, have):
     """runs.csv rows of this batch that made no image (blocked, timed out), latest try per name."""
-    if not rate.RUNS.exists():
-        return []
-    rows = {}
-    for r in csv.DictReader(open(rate.RUNS, encoding='utf-8')):
-        if r['batch'] == batch:
-            rows[r['name']] = r
+    rows = all_runs().get(batch, {})
     return [{'name': n, 'style': r['style'], 'change': r['change'], 'mode': r['mode'], 'prompt': r['prompt'],
              'date': r['date'], 'time': r['time'], 'seed': r['seed'], 'reason': failure_reason(batch, n),
              'route': r.get('route') or 'codex', 'model': model_of(r)}
@@ -587,10 +653,11 @@ def all_blocked():
     running = CUR.get('batch') if CUR.get('running') else (chat_run() or {}).get('batch') if (chat_run() or {}).get('running') else None
     queued = {(s['batch'], n) for s in QUEUE for n in s.get('expected', [])}
     out = []
+    tried = {b for b, rows in all_runs().items() if any(r['ok'] != 'yes' for r in rows.values())}   # only these can have any
     for p in sorted(BASE.iterdir()) if BASE.exists() else []:
-        if not is_batch(p.name) or p.name == running:
+        if p.name not in tried or not is_batch(p.name) or p.name == running:
             continue
-        names = [f['name'] for f in failed_images(p.name, set(rate.batch_images(p.name)))
+        names = [f['name'] for f in failed_images(p.name, set(image_names(p.name)))
                  if f['reason'].get('code') == 'filter' and f['route'] == 'codex' and (p.name, f['name']) not in queued]
         if names:
             out.append({'batch': p.name, 'names': names})
@@ -647,7 +714,7 @@ def limit_stopped(batch, have=None):
     would only fail again. Names already queued are left out too. run.json's limit_hit keeps the evidence once
     a retry has overwritten the log."""
     rec = run_record(batch) or {}
-    have = set(rate.batch_images(batch)) if have is None else have
+    have = set(image_names(batch)) if have is None else have
     queued = {n for s in QUEUE if s['batch'] == batch for n in s.get('expected') or []}
     names = [n for n in planned_names(rec) if n not in have and n not in queued]
     log = lambda n: BASE / batch / f'{n}.codex.log'  # noqa: E731
@@ -1304,7 +1371,7 @@ def remix_plan(body, src, model=None):
     prompt (key, title), so the page can write one prompt per kind. body: {changes, palette, combine, extra, close, n,
     prompts: {kind key: prompt}, prompt (the original's, when none is on record)}."""
     import random
-    row = rate.batch_runs(src.parent.name).get(src.stem, {})
+    row = batch_runs(src.parent.name).get(src.stem, {})
     style = row.get('style') or ''
     if not style and re.fullmatch(r'[\w-]+', str(body.get('style') or '')) and (ROOT / 'taste' / 'styles' / f'{body["style"]}.json').is_file():
         style = body['style']
@@ -1400,7 +1467,7 @@ def spec_remix_old(body, src):
         raise ApiError(400, 'the prompt is empty')
     change = clean(body.get('change'), 200)
     n = max(1, min(4, int(body.get('n') or 1)))
-    style = rate.batch_runs(src.parent.name).get(src.stem, {}).get('style', '')
+    style = batch_runs(src.parent.name).get(src.stem, {}).get('style', '')
     _, batch = free_slug(f'{src.stem}-remix', flux_end(body))
     jobs = [{'name': f'remix-{i}', 'prompt': prompt, 'style': style, 'mode': 'remix',
              'change': f'remix: {change}' if change else 'remix: prompt edited',
@@ -1418,7 +1485,7 @@ def remix_palettes(batch, file, style=''):
     """Up to 5 palettes to offer in Remix: the style's alternatives (not its main one, the image already has it), then ones measured from images of that style marked 👍.
     Free: reads files (the measuring needs numpy and scikit-learn; without them only the style's palettes show)."""
     src = source_image(batch, file)
-    style = style or rate.batch_runs(batch).get(src.stem, {}).get('style', '')
+    style = style or batch_runs(batch).get(src.stem, {}).get('style', '')
     if not style or not re.fullmatch(r'[\w-]+', style) or not (ROOT / 'taste' / 'styles' / f'{style}.json').is_file():
         return {'style': '', 'palettes': []}
     info = style_file(style)
@@ -1454,7 +1521,7 @@ def spec_retry(body):
     batch, name = str(body.get('batch', '')), str(body.get('name', ''))
     if not is_batch(batch):
         raise ApiError(404, f'no batch "{batch}"')
-    row = next((f for f in failed_images(batch, set(rate.batch_images(batch))) if f['name'] == name), None)
+    row = next((f for f in failed_images(batch, set(image_names(batch))) if f['name'] == name), None)
     if not row:
         raise ApiError(404, f'"{name}" did not fail in this batch (or it has an image now)')
     if any(s['batch'] == batch and name in s['expected'] for s in QUEUE):
@@ -1488,7 +1555,7 @@ def spec_redo(body):
     """Make a turned-down image again with the body fixed: {batch, file, why}. why: the page's reason (it may not
     be saved yet), else the saved one. A new batch '<image>-redo', so the old image and its mark stay as they are."""
     src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
-    run = rate.batch_runs(src.parent.name).get(src.stem) or {}
+    run = batch_runs(src.parent.name).get(src.stem) or {}
     prompt = (run.get('prompt') or '').strip()
     if not prompt:
         raise ApiError(404, f'no prompt saved for "{src.stem}", so it cannot be made again (use Remix)')
@@ -1511,7 +1578,7 @@ def spec_finish(body):
     batch = str(body.get('batch', ''))
     if not is_batch(batch):
         raise ApiError(404, f'no batch "{batch}"')
-    names, _ = unmade_images(batch, set(rate.batch_images(batch)))
+    names, _ = unmade_images(batch, set(image_names(batch)))
     if not names:
         raise ApiError(409, 'every image of this batch is made')
     if any(s['batch'] == batch for s in QUEUE) or (CUR.get('running') and CUR.get('batch') == batch):
@@ -1881,7 +1948,7 @@ def migrate_drafts():
     for batch, marks in drafts.items():
         if not is_batch(batch):
             continue
-        names = rate.batch_images(batch)
+        names = image_names(batch)
         todo = [(name, d['rating'], d.get('why', '')) for name, d in sorted(marks.items())
                 if d.get('rating') in rate.RATINGS_ALLOWED and name in names and (batch, name) not in saved
                 and name not in ignored.get(batch, [])]
@@ -2119,7 +2186,7 @@ def style_runs():
     per = {}
     if rate.RUNS.exists():
         rows = {}
-        for r in csv.DictReader(open(rate.RUNS, encoding='utf-8')):
+        for r in runs_rows():
             rows[(r['batch'], r['name'])] = r   # the last row per image wins
         for (batch, name), r in rows.items():
             if r['ok'] != 'yes' or not r['style'] or not (BASE / batch / f'{name}.png').is_file():
@@ -2359,7 +2426,7 @@ class Handler(BaseHTTPRequestHandler):
     def image_from(self, body):
         """(batch, name) from a request body, checked: the image must exist and not be saved yet."""
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
-        if not is_batch(batch) or name not in rate.batch_images(batch):
+        if not is_batch(batch) or name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
         if (batch, name) in saved_ratings():
             raise ApiError(409, 'this image is rated: take the mark back first')
@@ -2417,7 +2484,7 @@ class Handler(BaseHTTPRequestHandler):
                 batch = parts[1]
                 if not is_batch(batch):
                     raise ApiError(404, f'no batch "{batch}"')
-                images = {f'{n}.png' for n in rate.batch_images(batch)}   # the batch's own images: no seed, no sheet
+                images = {f'{n}.png' for n in image_names(batch)}   # the batch's own images: no seed, no sheet
                 asked = parse_qs(urlparse(self.path).query).get('files', [''])[0]
                 files = sorted(images & set(asked.split(','))) if asked else sorted(images)
                 if not files:
@@ -2474,7 +2541,7 @@ class Handler(BaseHTTPRequestHandler):
         children = []
         for c, src in sorted(lin.items()):
             if src.get('batch') == batch:
-                names = rate.batch_images(c)
+                names = image_names(c)
                 children.append({'batch': c, 'file': src['file'], 'kind': kind_of_batch(c, [], run_record(c)),
                                  'images': len(names), 'preview': names[0] + '.png' if names else None})
         unmade = unmade_images(batch, {im['name'] for im in images})
@@ -2490,7 +2557,7 @@ class Handler(BaseHTTPRequestHandler):
         mark moves (scripts/leaning.py), so the page can tell Marc how new runs will lean."""
         body = self.read_body()
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
-        if not is_batch(batch) or name not in rate.batch_images(batch):
+        if not is_batch(batch) or name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
         rating, why = body.get('rating'), ' '.join(str(body.get('why') or '').split())[:300]
         if rating not in (None, *rate.RATINGS_ALLOWED):
@@ -2505,7 +2572,7 @@ class Handler(BaseHTTPRequestHandler):
             elif not now or now['rating'] != rating or now['why'] != why:
                 rate.append_ratings(batch, [(name, rating, why)])
         threading.Thread(target=maybe_auto_distil, daemon=True).start()
-        run = rate.batch_runs(batch).get(name, {})
+        run = batch_runs(batch).get(name, {})
         from leaning import matched_axes
         return {'ok': True, 'style': run.get('style', ''), 'moves': matched_axes(run.get('style', ''), run.get('prompt', '')),
                 'since_last': len(rate.since_last()), 'due': rate.DUE}
@@ -2515,9 +2582,9 @@ class Handler(BaseHTTPRequestHandler):
         New batch and single-image runs of that style can send up to 2 kept images along as references."""
         body = self.read_body()
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
-        if not is_batch(batch) or name not in rate.batch_images(batch):
+        if not is_batch(batch) or name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
-        style = rate.batch_runs(batch).get(name, {}).get('style', '')
+        style = batch_runs(batch).get(name, {}).get('style', '')
         want = bool(body.get('kept'))
         if want and not style:
             raise ApiError(400, 'this image has no style to be an example of')
@@ -2534,9 +2601,9 @@ class Handler(BaseHTTPRequestHandler):
         Only the file generated/codex/publish.json changes; scripts/publish.py reads it."""
         body = self.read_body()
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
-        if not is_batch(batch) or name not in rate.batch_images(batch):
+        if not is_batch(batch) or name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
-        style = rate.batch_runs(batch).get(name, {}).get('style', '')
+        style = batch_runs(batch).get(name, {}).get('style', '')
         want = bool(body.get('published'))
         with LOCK:
             rest = [k for k in publish_list() if (k['batch'], k['name']) != (batch, name)]
@@ -2587,7 +2654,7 @@ class Handler(BaseHTTPRequestHandler):
             drafts = read_json(DRAFTS, {})
             mine = drafts.get(batch, {})
             ignored = set(read_json(IGNORED, {}).get(batch, []))
-            saved, names = saved_ratings(), rate.batch_images(batch)
+            saved, names = saved_ratings(), image_names(batch)
             marks = [(n, d['rating'], d.get('why', '')) for n, d in sorted(mine.items())
                      if d.get('rating') and n in names and n not in ignored and (batch, n) not in saved]
             if not marks:
@@ -2891,7 +2958,7 @@ class Handler(BaseHTTPRequestHandler):
             style_file(style)
         if batch and not is_batch(batch):
             raise ApiError(404, f'no batch "{batch}"')
-        if name and name not in rate.batch_images(batch):
+        if name and name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in "{batch}"')
         note = {'id': f'{int(time.time() * 1000)}', 'created': time.strftime('%Y-%m-%d %H:%M'), 'text': text,
                 'style': style, 'batch': batch, 'name': name, 'status': 'open', 'answer': '', 'answered': ''}
@@ -3131,7 +3198,7 @@ class Handler(BaseHTTPRequestHandler):
         """The 8 images that look most like this one (colour and framing, scripts/similar.py), in the Gallery's shape.
         mode 'same': only this image's style. Free: reads thumbnails, spends nothing."""
         from similar import update_index, nearest
-        if not is_batch(batch) or name not in rate.batch_images(batch):
+        if not is_batch(batch) or name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
         imgs = {f"{x['batch']}/{x['name']}": x for x in self.gallery_images()}
         me = f'{batch}/{name}'
@@ -3248,7 +3315,7 @@ class Handler(BaseHTTPRequestHandler):
         made: batch, single, remix, variations…) and 'asked' (what Marc asked for: a remix's words, a variation's
         change). A reference image Marc gave (a seed with no earlier image found) is the first step, with
         'given': True. Walks lineage() up from the batch; a loop or a missing batch ends the walk."""
-        if not is_batch(batch) or name not in rate.batch_images(batch):
+        if not is_batch(batch) or name not in image_names(batch):
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
         lin, steps, seen, cur = lineage(), [history_step(batch, f'{name}.png')], {batch}, batch
         while True:
