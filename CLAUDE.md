@@ -39,6 +39,8 @@ messages. Images stay local (`generated/`, `taste/data/`), backed up by Google D
   (parked options 2 and 3: the "taste – distil automation" doc).
 - "Process my app notes": `scripts/notes.py` lists the notes Marc left in the web app; look at what each points
   at, propose the style edits as one set, apply after his OK, then answer each with `notes.py done <id> "..."`.
+- "UX review of my usage": run `scripts/ux_report.py --json` (add `--days N` if Marc names a period), link
+  `generated/ux/report.html`, and propose app changes from its top findings; the log is local only (15 Dec 2026).
 - Files are the hand-off: images, `generated/codex/runs.csv`, `generated/codex/ratings.csv` (all git-ignored).
 
 ## Codex runs
