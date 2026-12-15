@@ -56,21 +56,27 @@ export async function loadGallery() {
 // open: '<batch>/<image>' from the address, or '' for the grid alone.
 export async function renderGallery(view, query, open = '') {
   const want = galleryHref(Object.fromEntries(['q', 'style', 'model', 'rating', 'batch', 'pub'].map((k) => [k, query.get(k) || ''])));
+  onScreen = { view, query };
   if (want !== pageKey || !view.querySelector('.jgrid')) await drawGallery(view, query);
   else if (Date.now() - loadedAt > 5000) syncMarks();   // the grid on screen was read a while ago
   if (open) openFromUrl(open);
   else if (urlSync && dlg?.open) dlg.close();   // Back from an image: the grid stays as it was
 }
 
-async function drawGallery(view, query) {
+// fresh: images just read by syncMarks (new ones arrived): redraw from them in place, no "Loading", same scroll.
+async function drawGallery(view, query, fresh) {
   pageKey = null;
-  view.replaceChildren(h('p', { 'aria-busy': 'true' }, 'Loading the gallery…'));
-  try {
-    ({ images: all, labels: styleMap } = await loadGallery());
-    loadedAt = Date.now();
-  } catch (err) {
-    view.replaceChildren(h('p', {}, 'Could not load the gallery.'));
-    return showError(err);
+  const y = window.scrollY;
+  if (fresh) all = fresh;
+  else {
+    view.replaceChildren(h('p', { 'aria-busy': 'true' }, 'Loading the gallery…'));
+    try {
+      ({ images: all, labels: styleMap } = await loadGallery());
+      loadedAt = Date.now();
+    } catch (err) {
+      view.replaceChildren(h('p', {}, 'Could not load the gallery.'));
+      return showError(err);
+    }
   }
   document.title = 'Gallery · taste';
   const f = { q: query.get('q') || '', style: query.get('style') || '', model: query.get('model') || '', rating: query.get('rating') || '', batch: query.get('batch') || '', pub: query.get('pub') || '' };
@@ -109,6 +115,7 @@ async function drawGallery(view, query) {
   pageKey = galleryHref(f);
   view.replaceChildren(h('hgroup', { class: 'page-head' }, h('h1', {}, 'Gallery'), count),
     filters(f, onFind, sizeControl(grid)), styleTags(f, picked), modelTags(f, pickedModels), grid);
+  if (fresh) window.scrollTo(0, y);
 }
 
 // Words in any order, each one somewhere in the image's text; dashes count as spaces (batch names use them).
@@ -217,6 +224,7 @@ let loadedAt = 0;              // when `all` was last read from the server
 const localAt = new Map();     // key -> when this page last changed that image
 const touch = (im) => localAt.set(keyOf(im), Date.now());
 let syncing = null;
+let onScreen = null;           // {view, query} the Gallery was last drawn in: new images redraw it there
 
 function syncMarks() {
   if (!all.length || syncing) return syncing;
@@ -224,6 +232,19 @@ function syncMarks() {
   syncing = api('gallery').then(({ images }) => {
     loadedAt = Date.now();
     const fresh = new Map(images.map((x) => [keyOf(x), x]));
+    // New images (a run made more) or gone ones (15 Dec 2026): the marks-only update never showed them, and the page
+    // looked cached until Ctrl+F5. Redraw the grid from this list, unless the large view is open (it redraws on close).
+    const had = new Set(all.map(keyOf));
+    if (images.length !== all.length || images.some((x) => !had.has(keyOf(x)))) {
+      if (!dlg?.open && onScreen && location.hash.startsWith('#/gallery') && document.contains(onScreen.view)) {
+        for (const im of all) {   // a mark made on this page while the list was read wins over the server's copy
+          const k = keyOf(im), x = fresh.get(k);
+          if (x && ((localAt.get(k) || 0) >= started || pendingWhy.has(k))) LIVE.forEach((f) => { x[f] = im[f]; });
+        }
+        return drawGallery(onScreen.view, onScreen.query, images);
+      }
+      pageKey = null;   // the large view is open: the grid is drawn again from the server when Marc is back on it
+    }
     for (const im of new Set([...all, ...stepList])) {
       const k = keyOf(im), x = fresh.get(k);
       if (!x || (localAt.get(k) || 0) >= started || pendingWhy.has(k)) continue;
