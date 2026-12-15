@@ -274,6 +274,9 @@ def test_subjects_written_ahead_while_a_run_draws(page, watch):
     wait_until(lambda: api(page, 'job').get('running') and any(q.get('subjects_state') == 'ready' for q in api(page, 'job')['queue']),
                'a queued batch with its subjects ready while a run draws', timeout=40)
     page.click('#job-chip button.chip-log')
+    # Pause so the queue holds still: dry runs finish in seconds and the queue used to drain before the check.
+    page.click('dialog[open] button:text-is("Pause")')
+    wait_until(lambda: (api(page, 'job').get('hold') or {}).get('paused'), 'the queue to wait (paused)', timeout=60)
     page.wait_for_selector('dialog[open] .queue li:has-text("subjects ready")', timeout=10000)
     watch.assert_clean('subjects ahead')
     quiet(page)
