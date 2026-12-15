@@ -66,4 +66,10 @@ drawChip();
 modelInfo().then(drawChip).catch(() => {});
 
 window.addEventListener('hashchange', route);
+// A menu link to the page already on screen changes no address, so nothing was read again and the page looked
+// cached until Ctrl+F5 (15 Dec 2026): read it again instead.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[data-nav]');
+  if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+});
 route();

@@ -2,7 +2,7 @@
 Every run is a dry run (the app in the copy is started with --dry-run)."""
 import time
 
-from conftest import B1, B2, B3, B4, URL, api, assert_no_bad_text, go, post, ratings_rows
+from conftest import B1, B2, B3, B4, BASE, URL, api, assert_no_bad_text, go, post, ratings_rows
 
 
 def wait_until(fn, what, timeout=20):
@@ -98,6 +98,27 @@ def test_gallery_shows_a_mark_made_in_another_tab(page, watch):   # 27 Nov 2026:
     finally:
         put(None)
     watch.assert_clean('fresh marks')
+
+
+def test_gallery_shows_new_images_when_entered_again(page, watch):   # 15 Dec 2026: it looked cached until Ctrl+F5
+    import shutil
+    go(page, '/gallery', wait='.jgrid .jtile')
+    before = page.locator('.jtile').count()
+    new = BASE / B1 / 'quiet-meadow-99.png'
+    shutil.copy(BASE / B1 / 'quiet-meadow-4.png', new)   # what a run does: a new image lands in a batch
+    try:
+        page.wait_for_timeout(5200)   # older than the 5 s the page waits before reading again
+        page.click('nav a[href="#/gallery"]')   # Gallery in the menu while on it: no address change, read it again
+        page.wait_for_selector(f'.jtile[data-key="{B1}/quiet-meadow-99"]', timeout=10000)
+        assert page.locator('.jtile').count() == before + 1
+    finally:
+        for _ in range(20):   # Windows: the server may still be making its thumbnail
+            try:
+                new.unlink(missing_ok=True)
+                break
+            except PermissionError:
+                time.sleep(0.25)
+    watch.assert_clean('new images in the gallery')
 
 
 def test_large_views_show_the_model_badge_on_the_picture(page, watch):   # 27 Nov 2026
