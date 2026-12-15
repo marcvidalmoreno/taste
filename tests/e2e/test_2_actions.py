@@ -329,3 +329,12 @@ def test_usage_log_records_actions(page, watch):
     wait_until(seen, 'the usage log to record the session, key C, the note popup opened and closed by Esc, and the Gallery click', timeout=20)
     assert all('sid' in e and 't' in e for e in events())
     watch.assert_clean('usage log')
+    # The report (scripts/ux_report.py) reads that log and writes its page next to it.
+    import subprocess, sys
+    log = COPY / 'generated' / 'ux'
+    r = subprocess.run([sys.executable, '-I', str(COPY / 'scripts' / 'ux_report.py'), '--dir', str(log), '--json'],
+                       capture_output=True, text=True, encoding='utf-8', timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    report = json.loads(r.stdout)
+    assert report['summary']['sessions'] >= 1 and isinstance(report['findings'], list)
+    assert 'How the taste app is used' in (log / 'report.html').read_text(encoding='utf-8')
