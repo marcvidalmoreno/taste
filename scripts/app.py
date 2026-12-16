@@ -20,6 +20,8 @@ Files this server reads or writes (all in generated/codex/)
   ratings.csv          saved ratings (read; appended through rate.append_ratings)
   app-drafts.json      marks not saved yet, so they survive closing the tab (written)
   app-ignored.json     images hidden from the grid and left out of ratings (written)
+  .removing/<batch>/<id>/  images Remove took, held 60 s for Undo, then sent to the Windows Recycle Bin (written,
+                       emptied at start; .removing-dry/ then .removed-dry/<batch>/ in a dry run, never the real Bin)
   .look-index.json     colour and framing numbers per image for "More like this" (written, safe to delete)
   kept.json            images kept as examples of their style: [{batch, name, style, at}] (written; new batch and
                        single-image runs of that style send up to 2 of them along as references, 21 Nov 2026)
@@ -425,6 +427,199 @@ def thumbnail(batch, file):
     return dst
 
 
+# ---------------------------------------------------------------- Remove (16 Dec 2026)
+# Remove sends an image (and its other files, e.g. <name>.codex.log) to the Windows Recycle Bin, one step beyond
+# Ignore. First the files move to .removing/<batch>/<id>/ and stay there REMOVE_HOLD seconds, so Undo is a move back;
+# then they go to the Bin. A rating row in ratings.csv and the runs.csv row stay: the taste keeps the signal.
+# In a dry run nothing reaches the real Bin: files wait in .removing-dry/ and end in .removed-dry/.
+
+REMOVE_HOLD = 60              # seconds Undo works
+_HELD = {}                    # id -> what was removed (to put it back)
+_HELD_LOCK = threading.Lock()
+
+
+def hold_root():
+    return BASE / ('.removing-dry' if DRY_RUN else '.removing')
+
+
+def to_recycle_bin(paths):
+    """Send files to the Windows Recycle Bin (SHFileOperationW with FOF_ALLOWUNDO; no dependency). Raises OSError when
+    Windows says no. FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI: nothing is asked or shown."""
+    import ctypes
+    from ctypes import wintypes
+    paths = [str(Path(p).resolve()) for p in paths]
+    if not paths:
+        return
+    if os.name != 'nt':
+        raise OSError('the Recycle Bin is only reachable on Windows')
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [('hwnd', wintypes.HWND), ('wFunc', wintypes.UINT), ('pFrom', ctypes.c_void_p),
+                    ('pTo', ctypes.c_void_p), ('fFlags', ctypes.c_ushort), ('fAnyOperationsAborted', wintypes.BOOL),
+                    ('hNameMappings', ctypes.c_void_p), ('lpszProgressTitle', wintypes.LPCWSTR)]
+    joined = '\0'.join(paths) + '\0\0'                    # a list of names ends with two NULs
+    buf = ctypes.create_unicode_buffer(joined, len(joined) + 1)
+    op = SHFILEOPSTRUCTW()
+    op.wFunc = 3                                           # FO_DELETE
+    op.pFrom = ctypes.cast(buf, ctypes.c_void_p).value
+    op.fFlags = 0x40 | 0x10 | 0x4 | 0x400                  # ALLOWUNDO | NOCONFIRMATION | SILENT | NOERRORUI
+    code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if code or op.fAnyOperationsAborted:
+        raise OSError(f'Windows could not move the files to the Recycle Bin (code {code})')
+    gone = [p for p in paths if os.path.exists(p)]
+    if gone:
+        raise OSError(f'still on disk after the Recycle Bin call: {gone[0]}')
+
+
+def send_away(paths, batch):
+    """End of the hold: the Recycle Bin, or generated/codex/.removed-dry/<batch>/ in a dry run."""
+    paths = [p for p in paths if Path(p).exists()]
+    if not DRY_RUN:
+        return to_recycle_bin(paths)
+    dst = BASE / '.removed-dry' / batch
+    dst.mkdir(parents=True, exist_ok=True)
+    for p in paths:
+        p = Path(p)
+        target = dst / p.name
+        k = 1
+        while target.exists():
+            k += 1
+            target = dst / f'{p.stem}~{k}{p.suffix}'
+        os.replace(p, target)
+
+
+def finish_removal(rid):
+    """The hold ran out (or the server is starting): files go to the Bin. Anything that fails stays in the hold folder
+    and goes at the next start."""
+    with _HELD_LOCK:
+        held = _HELD.pop(rid, None)
+    if not held:
+        return
+    try:
+        send_away(held['paths'], held['batch'])
+    except OSError as e:
+        sys.stderr.write(f'remove: {e}\n')
+        return
+    shutil_rmtree(held['folder'])
+
+
+def shutil_rmtree(folder):
+    """Delete a hold folder and, when it is the last one, its batch folder. Windows can keep a folder busy for a moment
+    (indexer, Drive): try a few times; the next start sweeps what is left."""
+    import shutil
+    for wait in (0, 0.2, 0.5, 1):
+        time.sleep(wait)
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            break
+    try:
+        folder.parent.rmdir()      # the batch's folder, if nothing else waits in it
+    except OSError:
+        pass
+
+
+def sweep_removing():
+    """Server start: whatever a stopped server still held goes to the Bin at once (its Undo is gone with it)."""
+    root = hold_root()
+    if not root.is_dir():
+        return
+    for bdir in [p for p in root.iterdir() if p.is_dir()]:
+        for folder in [p for p in bdir.iterdir() if p.is_dir()]:
+            try:
+                send_away([p for p in folder.iterdir() if p.is_file()], bdir.name)
+            except OSError as e:
+                sys.stderr.write(f'remove: {e}\n')
+                continue
+            shutil_rmtree(folder)
+
+
+def files_of_image(batch, name):
+    """The image and every file named after it (<name>.png, <name>.codex.log ...)."""
+    return sorted(p for p in (BASE / batch).iterdir() if p.is_file() and (p.name == f'{name}.png' or p.name.startswith(f'{name}.')))
+
+
+def remove_images(batch, names):
+    """Move these images' files into the hold folder and out of the app's lists. Returns the hold id.
+    Caller holds LOCK. Raises ApiError when a file is in use (nothing is left half moved)."""
+    import secrets
+    rid = secrets.token_hex(4)
+    folder = hold_root() / batch / rid
+    folder.mkdir(parents=True, exist_ok=True)
+    moved, paths = [], []
+    try:
+        for n in names:
+            for src in files_of_image(batch, n):
+                dst = folder / src.name
+                os.replace(src, dst)
+                moved.append((src, dst))
+                paths.append(dst)
+    except OSError as e:
+        for src, dst in reversed(moved):
+            os.replace(dst, src)
+        shutil_rmtree(folder)
+        raise ApiError(409, f'Windows is still using a file of this image ({e.strerror or e}); try again in a moment')
+    ignored, drafts, kept = read_json(IGNORED, {}), read_json(DRAFTS, {}), kept_list()
+    memo = {'ignored': [n for n in names if n in ignored.get(batch, [])],
+            'drafts': {n: drafts.get(batch, {}).get(n) for n in names if n in drafts.get(batch, {})},
+            'kept': [k for k in kept if k['batch'] == batch and k['name'] in names]}
+    if memo['ignored']:
+        left = [n for n in ignored[batch] if n not in names]
+        if left:
+            ignored[batch] = left
+        else:
+            ignored.pop(batch)
+        write_json(IGNORED, ignored)
+    if memo['drafts']:
+        for n in memo['drafts']:
+            drafts[batch].pop(n)
+        if not drafts[batch]:
+            drafts.pop(batch)
+        write_json(DRAFTS, drafts)
+    if memo['kept']:
+        write_json(KEPT, [k for k in kept if not (k['batch'] == batch and k['name'] in names)])
+    for n in names:                                        # the thumbnail is only a cache
+        (THUMBS / batch / f'{n}.jpg').unlink(missing_ok=True)
+    held = {'batch': batch, 'names': list(names), 'moved': moved, 'paths': paths, 'folder': folder, 'memo': memo}
+    with _HELD_LOCK:
+        _HELD[rid] = held
+    t = threading.Timer(REMOVE_HOLD, finish_removal, args=(rid,))
+    t.daemon = True
+    t.start()
+    held['timer'] = t
+    return rid
+
+
+def undo_removal(rid):
+    """Put a held removal back: files, and the ignored / draft / kept entries it had. Caller holds LOCK."""
+    with _HELD_LOCK:
+        held = _HELD.get(rid)
+    if not held:
+        raise ApiError(410, 'too late to undo: it is in the Recycle Bin now (open it there to get it back)')
+    clash = [s.name for s, _ in held['moved'] if s.exists()]
+    if clash:
+        raise ApiError(409, f'cannot put it back: a file named {clash[0]} exists again')
+    with _HELD_LOCK:
+        _HELD.pop(rid, None)
+    held['timer'].cancel()
+    batch, memo = held['batch'], held['memo']
+    for src, dst in held['moved']:
+        os.replace(dst, src)
+    shutil_rmtree(held['folder'])
+    if memo['ignored']:
+        ignored = read_json(IGNORED, {})
+        ignored[batch] = sorted(set(ignored.get(batch, [])) | set(memo['ignored']))
+        write_json(IGNORED, ignored)
+    if memo['drafts']:
+        drafts = read_json(DRAFTS, {})
+        for n, d in memo['drafts'].items():
+            drafts.setdefault(batch, {}).setdefault(n, d)
+        write_json(DRAFTS, drafts)
+    if memo['kept']:
+        have = kept_set()
+        write_json(KEPT, kept_list() + [k for k in memo['kept'] if (k['batch'], k['name']) not in have])
+    return held
+
+
 # ---------------------------------------------------------------- runs: one queue, one image run at a time
 
 PY = sys.executable
@@ -681,7 +876,8 @@ def unmade_images(batch, have):
     rec = run_record(batch) or {}
     if rec.get('kind') != 'batch' or not rec.get('styles') or not rec.get('n') or not (BASE / batch / 'subjects.json').is_file():
         return [], ''
-    names = [f'{s}-{i + 1}' for s in rec['styles'] for i in range(int(rec['n'])) if f'{s}-{i + 1}' not in have]
+    made = {n for n, r in all_runs().get(batch, {}).items() if r.get('ok') == 'yes'}   # made once, then removed: not "unmade"
+    names = [f'{s}-{i + 1}' for s in rec['styles'] for i in range(int(rec['n'])) if f'{s}-{i + 1}' not in have | made]
     why = ''
     for n in reversed(names):
         log = BASE / batch / f'{n}.codex.log'
@@ -716,7 +912,8 @@ def limit_stopped(batch, have=None):
     rec = run_record(batch) or {}
     have = set(image_names(batch)) if have is None else have
     queued = {n for s in QUEUE if s['batch'] == batch for n in s.get('expected') or []}
-    names = [n for n in planned_names(rec) if n not in have and n not in queued]
+    made = {n for n, r in all_runs().get(batch, {}).items() if r.get('ok') == 'yes'}   # made once, then removed: nothing to resume
+    names = [n for n in planned_names(rec) if n not in have and n not in queued and n not in made]
     log = lambda n: BASE / batch / f'{n}.codex.log'  # noqa: E731
     hit = {n for n in names if log(n).is_file() and 'usage limit' in log(n).read_text(encoding='utf-8', errors='replace')}
     if not hit and not rec.get('limit_hit'):
@@ -2345,6 +2542,8 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/publish'): 'post_publish',
         ('GET', 'api/leaning'): 'get_leaning',
         ('POST', 'api/ignore'): 'post_ignore',
+        ('POST', 'api/remove'): 'post_remove',
+        ('POST', 'api/remove/undo'): 'post_remove_undo',
         ('POST', 'api/save'): 'post_save',
         ('GET', 'api/allowance'): 'get_allowance',
         ('POST', 'api/cloudflare/connect'): 'post_cloudflare_connect',
@@ -2644,6 +2843,42 @@ class Handler(BaseHTTPRequestHandler):
                 ignored.pop(batch, None)
             write_json(IGNORED, ignored)
         return {'ok': True}
+
+    def post_remove(self):
+        """Send one image, or all ignored ones of a batch, to the Recycle Bin: {batch, name} or {batch, ignored: true}.
+        Held 60 s for Undo (POST api/remove/undo {id}). A rating row stays. Published images are refused (the public
+        site is Marc's): in the all-ignored case they are skipped and counted."""
+        body = self.read_body()
+        batch = str(body.get('batch', ''))
+        if not is_batch(batch):
+            raise ApiError(404, f'no batch "{batch}"')
+        have = image_names(batch)
+        with LOCK:
+            if body.get('ignored'):
+                names = [n for n in read_json(IGNORED, {}).get(batch, []) if n in have]
+                if not names:
+                    raise ApiError(404, 'no ignored images in this batch')
+            else:
+                name = str(body.get('name', ''))
+                if name not in have:
+                    raise ApiError(404, f'no image "{name}" in batch "{batch}"')
+                names = [name]
+            pub = publish_set()
+            blocked = [n for n in names if (batch, n) in pub]
+            if blocked and not body.get('ignored'):
+                raise ApiError(409, 'Take it out of the public gallery first')
+            names = [n for n in names if n not in blocked]
+            if not names:
+                raise ApiError(409, 'Take it out of the public gallery first')
+            rid = remove_images(batch, names)
+        return {'ok': True, 'id': rid, 'count': len(names), 'skipped': len(blocked), 'seconds': REMOVE_HOLD}
+
+    def post_remove_undo(self):
+        """Put back what POST api/remove took, while it is still held: {id}."""
+        rid = str(self.read_body().get('id', ''))
+        with LOCK:
+            held = undo_removal(rid)
+        return {'ok': True, 'count': len(held['names'])}
 
     def post_save(self):
         """Append the batch's drafts to ratings.csv (ignored images left out), then clear those drafts."""
@@ -3447,7 +3682,7 @@ def restart_when_idle(httpd, state_file):
         if now <= born or time.time() - now < 10:   # unchanged, or still being edited
             continue
         with _QLOCK:
-            if CUR.get('running') or (current_run() or {}).get('running') or _AUTO.locked():
+            if CUR.get('running') or (current_run() or {}).get('running') or _AUTO.locked() or _HELD:   # _HELD: Undo still works
                 continue
             RESTARTING.set()
             state_file.write_text(json.dumps({'port': httpd.server_address[1], 'cur': CUR, 'recent': RECENT},
@@ -3497,6 +3732,7 @@ def main():
     if not httpd:
         sys.exit(f'no free port between {a.port} and {a.port + 9}')
     migrate_drafts()
+    sweep_removing()
     global QUEUE_FILE, DISTIL_RUN, PAUSE_FILE
     if DRY_RUN:   # its own queue and distil round: a dry-run item must never become real after a restart
         QUEUE_FILE = BASE / 'app-queue.dry.json'

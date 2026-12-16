@@ -84,6 +84,54 @@ export function ignoreWithUndo(name) {
     { action: 'Undo', onAction: () => setIgnored(name, !ignoring) });
 }
 
+// Remove (16 Dec 2026): the image goes to the Windows Recycle Bin, one step beyond Ignore. The server holds it 60 s,
+// so Undo is a move back; a rating already given stays. Not optimistic: a file really moves, so the screen changes
+// when the server says yes. body: {name} or {ignored: true}; onGone / onBack redraw the page that asked.
+export const PUBLISHED_MSG = 'Take it out of the public gallery first';
+export async function removeWithUndo(batch, body, label, { onGone, onBack }) {
+  let res;
+  try {
+    res = await api('remove', { method: 'POST', body: { batch, ...body } });
+  } catch (err) {
+    showError(err);
+    return null;
+  }
+  onGone(res);
+  const left = res.skipped ? ` (${res.skipped} published stay)` : '';
+  toast(`${label} removed to the Recycle Bin${left}. Undo works for ${res.seconds} s.`, {
+    action: 'Undo', timeout: res.seconds * 1000,
+    onAction: async () => {
+      try {
+        await api('remove/undo', { method: 'POST', body: { id: res.id } });
+        onBack(res);
+        toast('Back where it was', { timeout: 2500 });
+      } catch (err) {
+        showError(err);
+      }
+    },
+  });
+  return res;
+}
+
+// Batch page: one image, or every ignored one.
+export async function removeImage(name) {
+  const im = item(name);
+  if (!im) return null;
+  if (im.published) return toast(PUBLISHED_MSG);
+  return removeWithUndo(store.data.batch, { name }, `#${im.number}`, {
+    onGone: () => { store.data.items = store.data.items.filter((x) => x.name !== name); changed(name, 'remove'); },
+    onBack: () => changed(null, 'reload'),
+  });
+}
+
+export function removeIgnored() {
+  const n = store.data.items.filter((x) => x.status === 'ignored').length;
+  return removeWithUndo(store.data.batch, { ignored: true }, `${n} ignored`, {
+    onGone: () => changed(null, 'reload'),
+    onBack: () => changed(null, 'reload'),
+  });
+}
+
 // Keep (or stop keeping) an image as an example of its style (21 Nov 2026). Quiet and reversible: the same
 // button again takes it back. New runs of the style send up to 2 kept examples along as references.
 export async function setKept(im, batch, kept) {

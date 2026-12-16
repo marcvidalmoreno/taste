@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 15 Dec 2026 (the ChatGPT model's badge reads GPT Image). This guide changes with the app.</p>
+<p class="muted small">Last updated 16 Dec 2026 (Remove: an image goes to the Recycle Bin, Undo for 60 s). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -208,7 +208,7 @@
     <li><strong>Actions</strong>: <strong>Keep as example</strong> (<kbd>X</kbd>, see Taste), Remix… (<kbd>R</kbd> or <kbd>V</kbd>), <strong>Redo, fix the body</strong> (only on a thumbs-down image: makes it
       again with the same prompt and model and a new random start, plus a line asking for a natural body; your why, such as
       "3 arms", is named as the fix. It goes into a new small batch, so the old image and its mark stay), Change the style… (<kbd>E</kbd>),
-      Note for Claude… (<kbd>C</kbd>), and Ignore (<kbd>I</kbd>) or Restore when it has no thumb.</li>
+      Note for Claude… (<kbd>C</kbd>), Ignore (<kbd>I</kbd>) or Restore when it has no thumb, and <strong>Remove</strong> (<kbd>Del</kbd>, see Rating).</li>
     <li><strong>More like this</strong>: the 8 existing images that look most like this one, by colour and framing
       (not by subject). Free: nothing is made. <strong>Same style only</strong> narrows it to this style. Click one to
       open it in the Gallery large view and step through the row with ← →; that view has its own row, so you can
@@ -249,6 +249,11 @@
       <tr><td><strong>Ignore</strong></td><td><kbd>I</kbd></td>
         <td>Hides a broken or irrelevant image and leaves it out of ratings. The message offers Undo; Restore it from
           the Ignored filter. Take a thumb back before ignoring.</td></tr>
+      <tr><td><strong>Remove</strong></td><td><kbd>Del</kbd>, or Remove in the large view</td>
+        <td>A step beyond Ignore: the image goes to the Windows Recycle Bin and leaves the batch and the Gallery. The message
+          offers Undo for 60 seconds; after that you can still take it out of the Recycle Bin by hand. A thumb you gave
+          stays and keeps teaching the style. An image you published says "Take it out of the public gallery first" and
+          stays put. On a batch's Ignored filter, <strong>Remove all N ignored</strong> does the whole set with one Undo.</td></tr>
     </tbody>
   </table>
   <p>After a thumb, the panel tells you what moved, for example: "New runs lean toward this image's light, framing
@@ -425,7 +430,7 @@
     why, <strong>Keep as example</strong>, <strong>Remix…</strong>, <strong>Change
     the style…</strong>, <strong>Note for Claude…</strong>, <strong>More like this</strong>, <strong>How it got here</strong>, Download, 1 : 1, Full screen, the details
     with links to its <strong>style</strong> (on Taste) and its <strong>batch</strong>, and the prompt with Copy.
-    ← → step through the Gallery as filtered. Two things stay in the batch view only: Ignore (the Gallery leaves
+    ← → step through the Gallery as filtered, and <strong>Remove</strong> (<kbd>Del</kbd>) works here too. Two things stay in the batch view only: Ignore (the Gallery leaves
     ignored images out) and holding <kbd>S</kbd> for the seed. The grid keeps its order while you mark, so nothing
     jumps away; the filters apply again on the next visit.</p>
   <p>The address follows the image you are on, for example <code>#/gallery/2026-11-23-clone-lab/4-mood</code>, so you can
@@ -643,6 +648,7 @@
       <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>Home</kbd> <kbd>End</kbd></td><td>Large view</td><td>Previous / next, first / last</td></tr>
       <tr><td><kbd>U</kbd> / <kbd>D</kbd></td><td>Grid, large view</td><td>Thumb up / down; again takes it back</td></tr>
       <tr><td><kbd>I</kbd></td><td>Batch grid and large view</td><td>Ignore or restore</td></tr>
+      <tr><td><kbd>Del</kbd></td><td>Batch grid, large views</td><td>Remove to the Recycle Bin (Undo for 60 s)</td></tr>
       <tr><td><kbd>P</kbd></td><td>Grid, large view</td><td>Publish to the public gallery, or take back</td></tr>
       <tr><td><kbd>X</kbd></td><td>Large view</td><td>Keep as example of its style, or stop</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>Large view</td><td>Type a why; again saves and moves on</td></tr>
@@ -788,6 +794,7 @@
       <tr><td>More like this</td><td>Reads thumbnails and keeps colour and framing numbers in a cache file; nothing is made or spent</td><td>Nothing to undo (the cache can be deleted)</td></tr>
       <tr><td>Keep as example</td><td>Image listed in a small file; new runs of its style send up to 2 kept images along as references</td><td>Press the star again</td></tr>
       <tr><td>Ignore</td><td>Hidden and left out of ratings</td><td>Undo in the message, or Restore</td></tr>
+      <tr><td>Remove</td><td>The files wait 60 s in a hold folder, then go to the Windows Recycle Bin. Ratings and the run log keep their rows</td><td>Undo in the message (60 s), then the Recycle Bin</td></tr>
       <tr><td>Start a run</td><td>Joins the queue; one image at a time into a dated folder</td><td>Remove, or Stop</td></tr>
       <tr><td>Apply a style change or suggestion</td><td>Style file rewritten, prompts rebuilt, before and after logged</td><td>Undo in the message, or on the Taste card</td></tr>
       <tr><td>Create a new style</td><td>Style file written, prompts rebuilt, the reference images kept on your laptop</td><td>Undo on the last step, or on the Taste card</td></tr>

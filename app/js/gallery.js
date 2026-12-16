@@ -17,7 +17,7 @@
 // FLUX local, Z-Image, Playground, and the SDXL fine-tunes (26 Nov 2026).
 import { api, styles, archivedStyles, allStyles } from './api.js';
 import { openStyleEdit } from './styleedit.js';
-import { setKept, keepButton, setPublished, publishButton } from './marks.js';
+import { setKept, keepButton, setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
 import { openRemix } from './remix.js';
 import { openNote } from './notes.js';
 import { similarRow } from './similar.js';
@@ -458,19 +458,49 @@ function draw() {
         keepBox = h('span', { class: 'keep-box' }),
         h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
         im.style && h('button', { class: 'secondary outline', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
-        h('button', { class: 'secondary outline', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C'))),
+        h('button', { class: 'secondary outline', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
+        h('button', { class: 'secondary outline', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
       similarRow(im, im.batch, !!im.style),
       historySection(im, im.batch),
       details(im, st),
       h('footer', { class: 'keys muted small' },
         h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'), ' up / down  ',
         h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
-        h('kbd', {}, 'X'), ' keep as example  ', h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ',
+        h('kbd', {}, 'X'), ' keep as example  ', h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, 'Del'), ' remove  ',
         h('kbd', {}, '1'), ' real pixels  ', h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), trail.length ? ' previous image' : ' close')));
   drawMarks(im);
   drawKeep(im);
   // Load the neighbours now, so the next arrow press shows the image at once.
   for (const n of [stepList[index - 1], stepList[index + 1]]) if (n) new Image().src = imgUrl(n.batch, n.file, n.mtime);
+}
+
+// Remove (16 Dec 2026): to the Recycle Bin, Undo for 60 s. The grid and the large view leave the image out at once.
+function removeOf(im) {
+  if (im.published) return toast(PUBLISHED_MSG);
+  return removeWithUndo(im.batch, { name: im.name }, label(im), { onGone: () => goneFromGallery(im), onBack: reread });
+}
+
+function goneFromGallery(im) {
+  const k = keyOf(im);
+  all = all.filter((x) => keyOf(x) !== k);
+  const at = stepList.findIndex((x) => keyOf(x) === k);
+  if (dlg?.open && at >= 0) {
+    stepList = stepList.filter((x) => keyOf(x) !== k);
+    if (!stepList.length) dlg.close();
+    else { index = Math.min(at < index ? index - 1 : index, stepList.length - 1); draw(); }
+  }
+  showAll(all);
+}
+
+// Draw the grid again from this list (scroll kept), or leave it for the next visit when another page is on screen.
+function showAll(images) {
+  if (onScreen && location.hash.startsWith('#/gallery') && document.contains(onScreen.view)) return drawGallery(onScreen.view, onScreen.query, images);
+  all = images;
+  pageKey = null;
+}
+
+async function reread() {
+  try { showAll((await api('gallery')).images); } catch (err) { showError(err); }
 }
 
 const label = (im) => `${batchTitle(im.batch)}${im.number ? ' #' + im.number : ''}`;
@@ -534,6 +564,7 @@ function onKey(e) {
   else if (key === 'v') remixOf(im);   // V and R open the same dialog (habit)
   else if (key === 'e') styleOf(im);
   else if (key === 'c') noteOn(im);
+  else if (key === 'Delete') removeOf(im);
   else if (key === 'Enter' && !e.target.closest('button, a')) markBox.querySelector('.why')?.focus();
   else return;
   e.preventDefault();

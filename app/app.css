@@ -133,6 +133,8 @@ main:focus { outline: none; }
 .filters .n { font-variant-numeric: tabular-nums; opacity: .75; }
 .empty-filter { color: var(--pico-muted-color); padding: 3rem 0; text-align: center; }
 .hint { margin-top: 1rem; }
+.remove-all { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.remove-all button { margin: 0; width: auto; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem 1rem;
         list-style: none; padding: 0; margin: 0; }
