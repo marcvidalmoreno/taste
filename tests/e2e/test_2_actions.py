@@ -83,6 +83,107 @@ def test_ignore_and_undo(page, watch):
     watch.assert_clean('ignore')
 
 
+def _held(batch, name):
+    """Where a removed image waits in the copy (a dry run: .removing-dry/<batch>/<id>/, never the real Recycle Bin)."""
+    return list((BASE / '.removing-dry' / batch).glob(f'*/{name}.png'))
+
+
+def _made_copy(batch, name, source='quiet-meadow-4'):
+    import shutil
+    shutil.copy(BASE / B1 / f'{source}.png', BASE / batch / f'{name}.png')
+    return BASE / batch / f'{name}.png'
+
+
+def test_remove_and_undo(page, watch):   # 16 Dec 2026: Remove sends an image to the Recycle Bin, Undo for 60 s
+    name = 'quiet-meadow-97'
+    mine = _made_copy(B1, name)
+    try:
+        go(page, f'/b/{B1}/{name}')
+        page.wait_for_selector('dialog[open]')
+        page.keyboard.press('u')
+        wait_until(lambda: any(r['name'] == name and r['rating'] == 'keep' for r in ratings_rows()), 'a rating for the copy')
+        rows = len([r for r in ratings_rows() if r['name'] == name])
+        page.click('dialog.viewer button:has-text("Remove")')
+        wait_until(lambda: _held(B1, name) and not mine.exists(), 'the file to move into the hold folder')
+        assert all(i['name'] != name for i in api(page, f'batch/{B1}')['items'])
+        assert all(not (x['batch'] == B1 and x['name'] == name) for x in api(page, 'gallery')['images'])
+        assert len([r for r in ratings_rows() if r['name'] == name]) == rows, 'the rating row must stay'
+        page.click('#toasts button:has-text("Undo")')
+        wait_until(lambda: mine.exists() and not _held(B1, name), 'Undo to put the file back under the same name')
+        assert any(i['name'] == name for i in api(page, f'batch/{B1}')['items'])
+        page.reload()   # a fresh page on the restored image, as Marc would have it
+        go(page, f'/b/{B1}/{name}', wait='dialog[open]')
+        assert page.input_value('dialog.viewer .why') == ''   # the viewer is on this image (a new copy: no why)
+        assert f'/{name}' in page.url.replace('%2F', '/') or name in page.url
+        page.keyboard.press('Delete')   # the key does the same
+        wait_until(lambda: _held(B1, name) and not mine.exists(), 'Delete to remove it')
+        status, res = post(page, 'remove/undo', {'id': 'nope'})
+        assert status == 410, status    # an id that is not held: too late, said plainly
+        post(page, 'remove/undo', {'id': _held(B1, name)[0].parent.name})
+        assert mine.exists()
+    finally:
+        for _ in range(20):
+            try:
+                mine.unlink(missing_ok=True)
+                break
+            except PermissionError:
+                time.sleep(0.25)
+    watch.assert_clean('remove')
+
+
+def test_remove_all_ignored_with_one_undo(page, watch):
+    batch = '2026-01-05-remove-test'
+    folder = BASE / batch
+    folder.mkdir(exist_ok=True)
+    names = ['quiet-meadow-1', 'quiet-meadow-2']
+    for n in names:
+        _made_copy(batch, n, source='quiet-meadow-4')
+    try:
+        go(page, f'/b/{batch}')
+        assert page.locator('.remove-all').count() == 0   # nothing ignored: no button
+        for n in names:
+            assert post(page, 'ignore', {'batch': batch, 'name': n, 'ignored': True})[0] == 200
+        go(page, '/')   # the batch page read earlier is stale now: leave it, then open it again
+        go(page, f'/b/{batch}?show=ignored')
+        page.click('.remove-all button:has-text("Remove all 2 ignored")')
+        wait_until(lambda: all(_held(batch, n) for n in names) and not list(folder.glob('*.png')), 'both files to move')
+        page.click('#toasts button:has-text("Undo")')   # one Undo for the set
+        wait_until(lambda: all((folder / f'{n}.png').exists() for n in names) and not any(_held(batch, n) for n in names), 'Undo to restore both')
+        assert [i['status'] for i in api(page, f'batch/{batch}')['items']] == ['ignored', 'ignored']   # still ignored, as before
+    finally:
+        for n in names:
+            post(page, 'ignore', {'batch': batch, 'name': n, 'ignored': False})
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
+    watch.assert_clean('remove all ignored')
+
+
+def test_remove_refuses_a_published_image(page, watch):
+    import json
+    name = 'quiet-meadow-96'
+    mine = _made_copy(B1, name)
+    pub = BASE / 'publish.json'
+    before = pub.read_bytes() if pub.exists() else None
+    pub.write_text(json.dumps([{'batch': B1, 'name': name, 'style': 'quiet-meadow', 'at': '2026-01-01 00:00'}]), encoding='utf-8')
+    try:
+        status, res = post(page, 'remove', {'batch': B1, 'name': name})
+        assert status == 409 and 'public gallery' in res, (status, res)
+        go(page, f'/b/{B1}/{name}')
+        page.wait_for_selector('dialog[open]')
+        page.click('dialog.viewer button:has-text("Remove")')
+        page.wait_for_selector('#toasts:has-text("Take it out of the public gallery first")')
+        assert mine.exists() and not _held(B1, name)
+    finally:
+        pub.write_bytes(before) if before is not None else pub.unlink(missing_ok=True)
+        for _ in range(20):
+            try:
+                mine.unlink(missing_ok=True)
+                break
+            except PermissionError:
+                time.sleep(0.25)
+    watch.assert_clean('remove published')
+
+
 def test_gallery_shows_a_mark_made_in_another_tab(page, watch):   # 27 Nov 2026: an old Gallery tab showed it unmarked
     go(page, f'/gallery/{B1}/quiet-meadow-4', wait='dialog[open]')
     up = 'dialog.glarge button.mark-btn.keep'

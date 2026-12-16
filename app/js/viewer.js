@@ -1,7 +1,7 @@
 // Large view: one image at full size, its details, and the marks. A modal <dialog>, so focus stays
 // inside it, the page behind is inert, and Esc closes it.
 import { store, item, styleName, kindOf, onChange, changed, visible } from './store.js';
-import { toggleMark, setWhy, flushWhy, ignoreWithUndo, markButtons, setKept, keepButton, setPublished, publishButton } from './marks.js';
+import { toggleMark, setWhy, flushWhy, ignoreWithUndo, removeImage, markButtons, setKept, keepButton, setPublished, publishButton } from './marks.js';
 import { openRemix } from './remix.js';
 import { openNote } from './notes.js';
 import { openStyleEdit } from './styleedit.js';
@@ -143,7 +143,7 @@ function drawPanel(im) {
     details(im),
     h('footer', { class: 'keys muted small' },
       h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'),
-      ' up / down  ', h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'I'), ' ignore  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
+      ' up / down  ', h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'I'), ' ignore  ', h('kbd', {}, 'Del'), ' remove  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
       h('kbd', {}, 'X'), ' keep as example  ', h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, '1'), ' real pixels  ',
       h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), ' close'));
 }
@@ -186,7 +186,9 @@ function actions(im) {
     im.style && h('button', { class: 'secondary outline', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
     h('button', { class: 'secondary outline', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
     !im.draft?.rating && h('button', { class: 'secondary outline', onClick: () => ignoreAndMove(im.name) },
-      im.status === 'ignored' ? 'Restore' : 'Ignore', ' ', h('kbd', {}, 'I')));
+      im.status === 'ignored' ? 'Restore' : 'Ignore', ' ', h('kbd', {}, 'I')),
+    h('button', { class: 'secondary outline', onClick: () => removeImage(im.name),
+      title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del')));
 }
 
 const keepOf = (im) => setKept(im, store.data.batch, !im.kept).then(() => drawPanel(im)).catch(() => {});
@@ -249,11 +251,23 @@ async function copy(text) {
 
 // The current item changed (mark, ignore): redraw the panel, but never under the cursor of the "why" field.
 onChange((name, kind) => {
+  if (kind === 'remove' && dlg?.open) return stepAfterRemove(name);
   if (!dlg?.open || name !== order[index] || kind === 'why') return;
   drawPanel(current());
 });
 
 // ------------------------------------------------------------------ actions and keys
+
+// An image was removed (16 Dec 2026): leave it out of the list, show its neighbour, or close when nothing is left.
+function stepAfterRemove(name) {
+  const i = order.indexOf(name);
+  if (i < 0) return;
+  order.splice(i, 1);
+  if (!order.length) return requestClose();
+  index = Math.min(i < index ? index - 1 : index, order.length - 1);
+  history.replaceState(history.state, '', viewerHref(order[index]));
+  draw();
+}
 
 function ignoreAndMove(name) {
   const ignoring = item(name).status !== 'ignored';
@@ -297,6 +311,7 @@ function onKey(e) {
   else if (key === 'x') keepOf(im);
   else if (key === 'p') publishOf(im);
   else if (key === 'i') { if (!im.draft?.rating) ignoreAndMove(im.name); }
+  else if (key === 'Delete') removeImage(im.name);
   else if (key === '1') toggleFit();
   else if (key === 'f') toggleFullscreen();
   else if (key === 'v') remixOf(im);   // V and R open the same dialog (habit)

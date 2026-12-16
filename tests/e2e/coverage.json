@@ -4,6 +4,8 @@
  "POST api/keep": "test_keep_as_example",
  "POST api/publish": "skip: publishes to the public gallery",
  "POST api/ignore": "test_ignore_and_undo",
+ "POST api/remove": "test_remove_and_undo",
+ "POST api/remove/undo": "test_remove_and_undo",
  "POST api/save": "skip: not tested yet (27 Nov 2026)",
  "POST api/cloudflare/connect": "skip: signs in to Cloudflare (outside this laptop)",
  "POST api/cloudflare/disconnect": "skip: changes the Cloudflare sign-in",
