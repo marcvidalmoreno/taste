@@ -184,9 +184,14 @@ dialog.viewer[open] { display: grid; grid-template-columns: minmax(0, 1fr) 380px
                       background: #0e0e0e; backdrop-filter: none; }
 /* The page behind a large view doesn't scroll: its scrollbar sat next to the panel's and moved nothing visible. */
 html:has(dialog.viewer[open]) { overflow: hidden; }
-/* Full screen (F): only the image and its bar; the panel comes back on Esc. */
-:root:fullscreen dialog.viewer[open] { grid-template-columns: minmax(0, 1fr); }
-:root:fullscreen dialog.viewer .panel { display: none; }
+/* The app header sits on top of the large view (17 Dec 2026): home and the main pages one click away, as on every
+   page. The image and the panel share the rest of the height. */
+dialog.viewer[open] { grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; align-items: stretch; }
+dialog.viewer > .topbar { grid-column: 1 / -1; position: static; }
+dialog.viewer[open] .stage, dialog.viewer[open] .panel { height: auto; min-height: 0; }
+/* Full screen (F): only the image and its bar; the header and the panel come back on Esc. */
+:root:fullscreen dialog.viewer[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+:root:fullscreen dialog.viewer .panel, :root:fullscreen dialog.viewer > .topbar { display: none; }
 button.ghost[aria-pressed=true] { color: var(--text); background: var(--surface-2); }
 .stage { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; height: 100vh; }
 .stage-bar { display: flex; align-items: center; gap: .75rem; padding: .4rem .75rem; }
@@ -260,7 +265,7 @@ button.ghost[aria-pressed=true] { color: var(--text); background: var(--surface-
 @media (max-width: 900px) {
   /* Narrow or zoomed-in: image fills the space above the panel, whole; the panel scrolls on its own.
      Same fix as the gallery's large view: Pico centres dialog children, which let the panel slide over the image. */
-  dialog.viewer[open] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto;
+  dialog.viewer[open] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto;
                         height: 100vh; height: 100dvh; overflow: hidden; align-items: stretch; }
   .stage { height: auto; min-height: 0; }
   .panel { height: auto; max-height: 45vh; border-left: 0; border-top: 1px solid var(--line); }
