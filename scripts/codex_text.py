@@ -391,7 +391,7 @@ def new_fields(d):
 
 
 def new_style(a):
-    images = [str(Path(p).resolve()) for p in a.images][:4]
+    images = [str(Path(p).resolve()) for p in a.images][:8]   # MAX_REFS in app.py
     if a.dry_run:
         name = a.name or 'New style (dry run)'
         return {'style': new_fields({
