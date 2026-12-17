@@ -239,6 +239,22 @@ def test_large_views_show_the_model_badge_on_the_picture(page, watch):   # 27 No
     watch.assert_clean('model badge in the large views')
 
 
+def test_large_views_keep_the_header(page, watch):   # 17 Dec 2026
+    """The header sits on top of both large views and survives a step; a header link leaves the view."""
+    name = api(page, f'batch/{B2}')['items'][0]['name']
+    on_top = "() => document.querySelector('dialog.viewer[open]')?.firstElementChild?.classList.contains('topbar')"
+    for address, link, lands in ((f'/gallery/{B2}/{name}', 'styles', '#/styles'), (f'/b/{B2}/{name}', 'batches', '#/')):
+        go(page, address, wait='dialog.viewer[open] .canvas img')
+        assert page.evaluate(on_top), (address, 'header not in the large view')
+        page.keyboard.press('ArrowRight')   # the Gallery's view rebuilds itself on every step
+        page.wait_for_timeout(300)
+        assert page.evaluate(on_top), (address, 'header lost after a step')
+        page.click(f'dialog.viewer[open] .topbar a[data-nav="{link}"]')
+        page.wait_for_function(f"() => location.hash === '{lands}' && !document.querySelector('dialog[open]')")
+        assert page.evaluate("() => document.body.firstElementChild.classList.contains('topbar')"), (address, 'header not back on the page')
+    watch.assert_clean('header in the large views')
+
+
 def test_keep_as_example(page, watch):
     go(page, f'/b/{B2}/paper-lanterns-1')
     page.wait_for_selector('dialog[open]')

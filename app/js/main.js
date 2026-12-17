@@ -40,8 +40,9 @@ async function route() {
   const { parts, query } = parseHash();
   const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', styles: 'styles', taste: 'taste', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
   const page = pages[parts[0]] || 'batches';
+  const here = page === 'batch' ? 'batches' : page;   // a batch lives under Batches
   for (const a of document.querySelectorAll('[data-nav]')) {
-    a.toggleAttribute('aria-current', a.dataset.nav === page);
+    a.toggleAttribute('aria-current', a.dataset.nav === here);
   }
   if (page !== 'batch' && closeViewer({ refocus: false })) window.scrollTo(0, 0);   // left the large view for another page
   if (page !== 'gallery') closeGalleryLarge();
@@ -69,7 +70,26 @@ window.addEventListener('hashchange', route);
 // A menu link to the page already on screen changes no address, so nothing was read again and the page looked
 // cached until Ctrl+F5 (15 Dec 2026): read it again instead.
 document.addEventListener('click', (e) => {
-  const a = e.target.closest?.('a[data-nav]');
-  if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+  const a = e.target.closest?.('.topbar a[href^="#/"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const same = a.getAttribute('href') === location.hash;
+  const large = a.closest('dialog.viewer[open]');
+  if (large) {   // a header link inside the large view leaves it for that page
+    if (same) { e.preventDefault(); closeLarge(large); route(); }
+    else window.addEventListener('hashchange', () => { if (large.open) closeLarge(large); }, { once: true });   // after the router
+  } else if (same && a.matches('[data-nav]')) { e.preventDefault(); route(); }
 });
+
+// The header rides along in the large view (17 Dec 2026): it covered the whole window, so the only way out was
+// its Back. The same element moves to the top of the open large view and back to the page when it closes, so
+// the chips stay live. The Gallery's view rebuilds its content on every image, hence the watch on its children.
+const header = document.querySelector('.topbar');
+const closeLarge = (d) => (d.classList.contains('glarge') ? d.close() : closeViewer({ refocus: false }));
+let largeViews = [];   // open large views, newest last (the Gallery's can open over a batch's)
+new MutationObserver(() => {
+  largeViews = largeViews.filter((d) => d.open);
+  for (const d of document.querySelectorAll('dialog.viewer[open]')) if (!largeViews.includes(d)) largeViews.push(d);
+  const top = largeViews.at(-1);
+  if (top ? top.firstElementChild !== header : header.parentNode !== document.body) (top || document.body).prepend(header);
+}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
 route();
