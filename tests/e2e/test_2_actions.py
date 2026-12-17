@@ -439,6 +439,27 @@ def test_subjects_written_ahead_while_a_run_draws(page, watch):
     quiet(page)
 
 
+def test_usage_limit_while_writing_subjects_holds_the_queue(page, watch):
+    """17 Dec 2026: Codex at its limit while writing subjects left 8 empty batches and a garbled message.
+    Now the run goes back to the top of the queue, the queue waits with a readable reason, the rest stay queued."""
+    quiet(page)
+    for name, hint in (('limit-a', 'e2e usage limit'), ('limit-b', '')):
+        status, body = post(page, 'run', {'kind': 'batch', 'styles': ['quiet-meadow'], 'n': 2, 'ratio': 'mixed', 'model': 'codex',
+                                          'name': name, 'hints': {'quiet-meadow': hint}})
+        assert status == 200, body
+    hold = wait_until(lambda: (api(page, 'job').get('hold') or {}).get('reason', '').startswith('Codex hit its usage limit')
+                      and api(page, 'job')['hold'], 'the queue to wait for the usage limit', timeout=60)
+    assert '�' not in hold['reason'] and 'try again at 9:45 PM' in hold['reason'], hold['reason']
+    recent = api(page, 'job').get('recent') or []
+    assert all('�' not in (r.get('error') or '') for r in recent)
+    assert [q['title'] for q in api(page, 'job')['queue']] == ['limit-a', 'limit-b']
+    go(page, '/')
+    page.click('#job-chip button.chip-log')
+    page.wait_for_selector('dialog[open] .queue p:has-text("Codex hit its usage limit")')
+    watch.assert_clean('usage limit hold')
+    quiet(page)
+
+
 def test_pause_resume_and_stop(page, watch):
     for i in range(5):
         status, body = post(page, 'run', {'kind': 'batch', 'styles': ['quiet-meadow'], 'n': 4, 'ratio': 'mixed', 'model': 'codex', 'name': f'pause-{i}'})

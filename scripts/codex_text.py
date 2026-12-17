@@ -261,6 +261,8 @@ def clean(s, n=300):
 
 def subjects(a):
     s = style_info(a.style)
+    if a.dry_run and 'e2e usage limit' in a.hint:   # the regression check's stand-in for Codex at its limit (17 Dec 2026)
+        sys.exit('Codex gave no answer (exit 1): ERROR: You’ve hit your usage limit · try again at 9:45 PM.')
     if a.dry_run:
         pool = list(s.get('subjects') or ['a quiet scene that suits the style'])
         random.shuffle(pool)
@@ -549,6 +551,7 @@ def fork_style(a):
 if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
+        sys.stderr.reconfigure(encoding='utf-8')   # errors the app shows: never in the Windows code page (17 Dec 2026)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('subjects')

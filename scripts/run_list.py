@@ -21,6 +21,7 @@ from progress import Progress, CHILD_ENV  # noqa: E402
 PY = sys.executable
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')   # errors the app shows: never in the Windows code page (17 Dec 2026)
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--out', required=True)
 ap.add_argument('--jobs', required=True)

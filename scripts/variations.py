@@ -40,6 +40,7 @@ ap.add_argument('--dry-run', action='store_true')
 a = ap.parse_args()
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')   # errors the app shows: never in the Windows code page (17 Dec 2026)
 
 seed = Path(a.seed).resolve()
 subprocess.run([PY, '-I', str(ROOT / 'scripts' / 'build_taste.py'), str(ROOT)], check=True, capture_output=True)
