@@ -479,3 +479,27 @@ def test_usage_log_records_actions(page, watch):
     report = json.loads(r.stdout)
     assert report['summary']['sessions'] >= 1 and isinstance(report['findings'], list)
     assert 'How the taste app is used' in (log / 'report.html').read_text(encoding='utf-8')
+
+
+# ---------------------------------------------------------------- new style from images
+
+def test_new_style_takes_up_to_8_images(page, watch, tmp_path):
+    """Up to 8 references (4 until 17 Dec 2026): the 9th is refused in the page and by the server."""
+    from PIL import Image
+    files = []
+    for i in range(9):
+        p = tmp_path / f'ref-{i}.png'
+        Image.new('RGB', (64, 48), (30 * i, 90, 200 - 20 * i)).save(p)
+        files.append(str(p))
+    go(page, '/styles')
+    page.click('button:has-text("New style from images")')
+    page.wait_for_selector('dialog[open] .drop-zone')
+    assert '1 to 8' in page.inner_text('dialog[open] .drop-zone')
+    page.set_input_files('dialog[open] .drop-zone input[type=file]', files)
+    wait_until(lambda: page.locator('dialog[open] .ref-tile').count() == 8, '8 reference tiles')
+    assert page.locator('dialog[open] .drop-add').count() == 0   # full: no "+ Add another"
+    assert '8 images at most' in page.inner_text('body')
+    status, text = post(page, 'style/new/propose', {'images': ['data:image/png;base64,iVBORw0KGgo='] * 9})
+    assert status == 400 and '8 images at most' in str(text)
+    page.keyboard.press('Escape')
+    watch.assert_clean('new style, 8 images')

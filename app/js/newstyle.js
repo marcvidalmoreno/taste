@@ -1,5 +1,5 @@
 // A new style from reference images (21 Nov 2026), opened from the Taste page.
-// 1. Add 1-4 images that share a look (choose, drop or paste a copied image), a name and what draws you to them.
+// 1. Add 1-8 images that share a look (choose, drop or paste a copied image), a name and what draws you to them.
 // 2. Codex looks at them and writes the style in words (~30-60 s); the palette is measured from the pixels.
 //    Every field can be edited before anything is written.
 // 3. Create style: taste/styles/<key>.json is written, the style is on the Taste page, a first run is one click away.
@@ -9,7 +9,7 @@ import { undoEdit, diffValue } from './styleedit.js';
 import { h, toast, showError, plural } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
 
-const MAX = 4;
+const MAX = 8;
 const NL = String.fromCharCode(10);
 export const TEXTS = [['description', 'Description', 3], ['camera_or_medium', 'Medium', 1], ['texture_detail', 'Detail', 2]];
 export const LISTS = [['light', 'Light'], ['composition', 'Composition'], ['mood', 'Mood'], ['prefer', 'Lean towards'],
@@ -95,7 +95,7 @@ export function openNewStyle({ onCreated } = {}) {
     const room = MAX - st.images.length;
     const pics = [...files].filter((f) => f.type.startsWith('image/'));
     if (!pics.length) return toast('Only images can be added.', { tone: 'error' });
-    if (pics.length > room) toast(`${MAX} images at most: the first ${plural(room, 'one')} added.`);
+    if (pics.length > room) toast(`${MAX} images at most: ${room === 0 ? 'none' : room === 1 ? 'only the first one' : `the first ${room}`} added.`);
     for (const f of pics.slice(0, room)) {
       try { st.images.push(await shrink(f)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
     }
@@ -120,7 +120,7 @@ export function openNewStyle({ onCreated } = {}) {
       input);
     return [
       zone,
-      h('p', { class: 'muted small' }, 'Two to four images with one look in common work best: Codex keeps what they share. They stay on this laptop.'),
+      h('p', { class: 'muted small' }, 'Two to eight images with one look in common work best: Codex keeps what they share. They stay on this laptop.'),
       h('label', { class: 'nr-label', for: 'ns-name' }, 'Name (optional: Codex suggests one)'),
       h('input', { id: 'ns-name', maxlength: 60, value: st.name, placeholder: 'e.g. Twilight tales', onInput: (e) => { st.name = e.target.value; } }),
       h('label', { class: 'nr-label', for: 'ns-notes' }, 'What draws you to them? (optional)'),

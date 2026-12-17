@@ -1939,13 +1939,13 @@ def undo_style_edit(eid):
     return rec
 
 
-# -- a new style from reference images (21 Nov 2026): Marc drops 1-4 images, Codex looks at them and writes the
+# -- a new style from reference images (21 Nov 2026): Marc drops 1-8 images (4 until 17 Dec 2026), Codex looks at them and writes the
 # words, the palette is measured from the pixels; Marc reads and edits the proposal in the page, "Create style"
 # writes taste/styles/<key>.json. The images stay in generated/codex/references/ (git-ignored).
 
 REFS = BASE / 'references'
 REMOVED = BASE / 'removed-styles'
-MAX_REFS = 4
+MAX_REFS = 8
 
 
 def save_refs(images):
@@ -3262,7 +3262,7 @@ class Handler(BaseHTTPRequestHandler):
     def post_style_new_propose(self):
         """{images: [data URL, ...], name, notes} -> Codex looks at the images and proposes a whole style
         (~30-60 s); the palette is measured from the pixels. Nothing in taste/ is written yet."""
-        body = self.read_body(limit=12_000_000)
+        body = self.read_body(limit=24_000_000)   # up to 8 images of ~1-2 MB as data URLs
         draft, paths = save_refs(body.get('images'))
         name, notes = clean(body.get('name'), 80), clean(body.get('notes'), 400)
         args = ['new', '--images', *map(str, paths)]
