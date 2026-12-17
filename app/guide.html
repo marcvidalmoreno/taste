@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 17 Dec 2026 (the header stays on top of the large view). This guide changes with the app.</p>
+<p class="muted small">Last updated 17 Dec 2026 (the queue waits when Codex hits its usage limit while writing subjects). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -768,6 +768,10 @@
     <li>The header says <strong>runs on hold</strong>: a script error would make every waiting run fail, so the queue
       waits instead. "Waits for a script fix" starts again by itself once it's fixed; "stopped on a script error"
       has a <strong>Continue</strong> button for when it's fixed.</li>
+    <li>The queue says <strong>Codex hit its usage limit (try again at …)</strong>: Codex reached its limit while
+      writing subjects, before any image. That run is back at the top of the queue and nothing else starts, so the
+      runs after it don't each fail the same way and leave empty batches. Press <strong>Continue</strong> in the Log
+      once the limit has reset.</li>
   </ol>
 
   <h3>Use an image or prompt outside the app</h3>

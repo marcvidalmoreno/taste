@@ -1082,6 +1082,28 @@ def check_failed_run():
         HOLD.update(reason=hit.split('FAILED', 1)[-1].strip(' :')[-160:], since=time.time(), auto=False)
 
 
+def failed_before_start(spec, error):
+    """A run that failed before its first image (17 Dec 2026). Its folder, still empty, goes: no blank batch on
+    Batches. If Codex's usage limit stopped it (writing subjects), the run goes back to the top of the queue and
+    the queue waits for Continue, so the runs after it don't each fail the same way."""
+    import time
+    folder = BASE / spec.get('batch', '')
+    if not DRY_RUN and spec.get('batch') and folder.is_dir() and not any(folder.iterdir()):
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
+    if 'usage limit' not in error.lower():
+        return
+    m = re.search(r'try again (at [^.]+|in [^.]+)', error, re.I)
+    with _QLOCK:
+        if not any(q is spec for q in QUEUE):
+            QUEUE.insert(0, spec)
+            save_queue()
+        HOLD.update(reason='Codex hit its usage limit' + (f' (try again {m.group(1).strip()})' if m else ''),
+                    since=time.time(), auto=False)
+
+
 def worker():
     """Starts the next queued run when nothing is running (neither from the app nor from chat)."""
     import time
@@ -1121,6 +1143,7 @@ def worker():
         except Exception as e:  # report it on the page; the queue goes on
             CUR['log'].append(f'ERROR: {e}')
             CUR.update(running=False, finished=time.time(), returncode=-1, error=str(e), phase='')
+            failed_before_start(spec, str(e))
         with _QLOCK:
             remember_finished()
             if QUEUE:
