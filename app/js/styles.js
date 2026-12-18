@@ -8,6 +8,8 @@ import { api, refreshStyles } from './api.js';
 import { h, batchHref, shortDate, plural, toast, showError } from './ui.js';
 import { galleryHref } from './gallery.js';
 import { openNewStyle } from './newstyle.js';
+import { FIELDS, diffValue, undoEdit } from './styleedit.js';
+import { openFork } from './forkstyle.js';
 
 let filter = '';
 const enc = encodeURIComponent;
@@ -128,31 +130,105 @@ function switchFor(r, redo) {
 
 // ---- history panel
 
-const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', off: 'Switched off', on: 'Switched on' };
+const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', restore: 'Restored', off: 'Switched off', on: 'Switched on' };
+const ofText = (e) => (e.of ? ` ${e.of}${e.of_version ? ', ' + shortDate(e.of_version.slice(0, 10)) : ''}` : '');
 const when = (at) => `${shortDate(at.slice(0, 10))} ${at.slice(11)}`;
 
-async function loadHistory(key, box) {
-  box.replaceChildren(h('p', { 'aria-busy': 'true', class: 'small' }, 'Reading its history…'));
+// "Style page A" (18 Dec 2026): the style reads like a document with a version history. On top the recipe (as it is
+// now, or as it was in the version being looked at), the palette and the reference images; under it the Evolution
+// rows, each with View · Restore · Fork from here. Looking at a version changes nothing. Restore is a new logged step
+// with Undo; Fork from here opens the Fork dialog filled with that version's words.
+async function loadHistory(key, box, viewing = null) {
+  if (!box.querySelector('.style-doc')) box.replaceChildren(h('p', { 'aria-busy': 'true', class: 'small' }, 'Reading its history…'));
   let d;
   try { d = await api('styles/history/' + enc(key)); } catch (err) { box.replaceChildren(h('p', {}, 'Could not read the history.')); return showError(err); }
   const t = d.total;
+  const reload = (id = null) => loadHistory(key, box, id);
+  const seen = d.events.find((e) => e.id === viewing && e.version);
+  const doc = h('div', { class: 'style-doc' });
+  const drawDoc = (ev) => doc.replaceChildren(...docBlock(d, ev, act).filter(Boolean));
+  const act = {
+    view: (e) => { drawDoc(e); doc.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); box.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === e.id))); },
+    back: () => { drawDoc(null); box.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false')); },
+    restore: async (e) => {
+      try {
+        const rec = await api('style/restore', { method: 'POST', body: { style: key, id: e.id } });
+        await refreshStyles();
+        toast(`${d.name} is back to the ${when(e.at)} version: the next images use it.`, { action: 'Undo', timeout: 12000, onAction: () => undoEdit(rec, () => reload()) });
+        reload();
+      } catch (err) { showError(err); }
+    },
+    fork: (e) => openFork({ style: key, version: { at: e.at, label: when(e.at), recipe: recipeOf(d, e.version.recipe) } }),
+  };
   box.replaceChildren(
     h('p', { class: 'small history-top' }, h('span', {}, `${plural(t.images, 'image')} · `), rateText(t), h('span', {}, t.kept ? ` · ★ ${t.kept} kept` : ''), ' · ',
       h('a', { href: '#/taste/' + enc(key) }, 'Its card in Taste'), ' · ', h('a', { href: galleryHref({ style: key }) }, 'Its images in the Gallery')),
+    doc,
     h('div', { class: 'history-cols' },
-      h('div', {}, h('h3', {}, 'Evolution'), timeline(d)),
+      h('div', {}, h('h3', {}, 'Evolution'), timeline(d, act), versionsNote(d)),
       h('div', {}, h('h3', {}, '👍 rate per batch'), chart(d), runsList(d))));
+  drawDoc(seen || null);
 }
 
-function timeline(d) {
+// The recipe a Fork needs: every editable field, null when the version did not have it (the fork drops it too)
+const recipeOf = (d, recipe) => Object.fromEntries(Object.keys(FIELDS).filter((k) => k in recipe || k in d.recipe).map((k) => [k, k in recipe ? recipe[k] : null]));
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+function docBlock(d, ev, act) {
+  const v = ev && ev.version;
+  const recipe = v ? v.recipe : d.recipe;
+  const facts = Object.entries(FIELDS).filter(([k]) => k in recipe || (v && k in d.recipe)).map(([k, label]) => {
+    const val = recipe[k];
+    const changed = v && v.changed.includes(k);
+    const differs = v && !same(val, d.recipe[k]);
+    const body = val == null || (Array.isArray(val) && !val.length) ? h('span', { class: 'muted' }, 'not in this version')
+      : changed ? diffValue(v.prev[k], val)
+      : Array.isArray(val) ? h('ul', { class: 'plain' }, val.map((x) => h('li', {}, x))) : h('span', {}, val);
+    return [h('dt', {}, label, changed && h('span', { class: 'tag' }, 'changed here'), !changed && differs && h('span', { class: 'tag quiet' }, 'not as now')), h('dd', {}, body)];
+  });
+  const refs = d.refs || [];
+  return [
+    ev && h('div', { class: 'viewing', role: 'status' },
+      h('strong', {}, `Looking at ${when(ev.at)} – nothing changed yet`),
+      h('span', { class: 'muted small' }, v.current ? 'This is the current recipe.' : ' Words marked "changed here" are what that step changed.'),
+      h('span', { class: 'spacer' }),
+      !v.current && d.on && h('button', { type: 'button', class: 'small-btn', onClick: () => act.restore(ev) }, 'Restore this version'),
+      h('button', { type: 'button', class: 'secondary outline small-btn', onClick: () => act.back() }, 'Back to now')),
+    h('div', { class: 'doc-top' },
+      h('div', { class: 'doc-palette' }, h('h3', {}, 'Palette'),
+        (d.palette || []).length ? h('div', { class: 'swatches ns-palette', role: 'list' }, d.palette.map((c) => h('span', { role: 'listitem', title: c }, h('i', { style: { background: c } }), h('code', {}, c))))
+          : h('p', { class: 'muted small' }, 'No palette on record.')),
+      refs.length > 0 && h('div', { class: 'doc-refs' }, h('h3', {}, `Made from ${plural(refs.length, 'reference image')}`),
+        h('div', { class: 'ref-strip' }, refs.map((u, i) => h('a', { href: u, target: '_blank', rel: 'noopener', title: `Reference image ${i + 1}` },
+          h('img', { src: u, alt: `Reference image ${i + 1}` })))))),
+    h('h3', {}, ev ? 'Recipe at that version' : 'Recipe now'),
+    facts.length ? h('dl', { class: 'facts-mini doc-recipe' }, facts) : h('p', { class: 'muted small' }, 'No recipe fields on record.'),
+  ];
+}
+
+function versionsNote(d) {
+  const any = d.events.some((e) => e.version);
+  return h('p', { class: 'muted small versions-note' }, any ? '' : 'No recorded versions. ',
+    'Versions are the changes made in the app (since 23 Nov 2026). Edits made by hand are not versions.');
+}
+
+function timeline(d, act) {
   if (!d.events.length) return h('p', { class: 'muted small' }, 'No recorded changes.');
   const seg = (s) => (s && s.images ? [rateText(s), h('small', { class: 'muted' }, ` · ${plural(s.images, 'image')}`)] : h('span', { class: 'muted' }, 'no images'));
+  const locked = d.on ? '' : 'Switch the style on in the list first';
   return h('ol', { class: 'timeline' }, d.events.map((e, i) => h('li', { class: e.undone ? 'is-undone' : '' },
     h('span', { class: 'ev-num', title: 'Marked on the chart with this number' }, i + 1),
-    h('div', {}, h('div', {}, h('strong', {}, KIND[e.kind] || e.kind, e.of ? ` ${e.of}` : ''), ' ', h('span', { class: 'muted small' }, `${when(e.at)}${e.undone ? ' · undone' : ''}`)),
+    h('div', {}, h('div', {}, h('strong', {}, KIND[e.kind] || e.kind, ofText(e)), ' ', h('span', { class: 'muted small' }, `${when(e.at)}${e.undone ? ' · undone' : ''}${e.version && e.version.current ? ' · current' : ''}`)),
       e.title && h('div', { class: 'small' }, e.title),
       e.detail && h('div', { class: 'small muted' }, e.detail),
-      e.before && h('div', { class: 'small ba' }, h('span', { class: 'muted' }, 'Before '), seg(e.before), h('span', { class: 'muted' }, '  →  After '), seg(e.after))))));
+      e.before && h('div', { class: 'small ba' }, h('span', { class: 'muted' }, 'Before '), seg(e.before), h('span', { class: 'muted' }, '  →  After '), seg(e.after)),
+      e.version && h('div', { class: 'ver-actions' },
+        h('button', { type: 'button', class: 'ghost small', 'data-view': e.id, 'aria-pressed': 'false', title: 'Read the recipe as it was: nothing changes',
+          onClick: () => act.view(e) }, 'View'),
+        !e.version.current && h('button', { type: 'button', class: 'ghost small', disabled: d.on ? null : true, title: locked || 'Make this the current recipe, as a new step you can undo',
+          onClick: () => act.restore(e) }, 'Restore'),
+        h('button', { type: 'button', class: 'ghost small', disabled: d.on ? null : true, title: locked || 'A new style that starts from this version',
+          onClick: () => act.fork(e) }, 'Fork from here'))))));
 }
 
 // One series, one hue: the 👍 rate of each batch (rated images only). Events are dashed vertical lines with their
@@ -171,7 +247,7 @@ function chart(d) {
   const evs = d.events.map((e, i) => {
     if (e.undone) return null;
     const ex = x(e.index - 0.5);
-    return svg('g', {}, svg('title', {}, `${i + 1}. ${KIND[e.kind] || e.kind}${e.of ? ' ' + e.of : ''}, ${when(e.at)}`),
+    return svg('g', {}, svg('title', {}, `${i + 1}. ${KIND[e.kind] || e.kind}${ofText(e)}, ${when(e.at)}`),
       svg('line', { x1: ex, x2: ex, y1: 15, y2: H - B, stroke: 'var(--pico-muted-color)', 'stroke-width': 1, 'stroke-dasharray': '3 3' }),
       svg('text', { x: ex, y: 11, 'text-anchor': 'middle', fill: 'var(--text)', 'font-size': 10, 'font-weight': 600 }, String(i + 1)));
   });

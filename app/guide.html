@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 17 Dec 2026 (the queue waits when Codex hits its usage limit while writing subjects). This guide changes with the app.</p>
+<p class="muted small">Last updated 18 Dec 2026 (a style reads like a document: its recipe at any recorded version, Restore, Fork from here). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -457,6 +457,16 @@
       each commit, each edit or suggestion applied from the app and each switch, and for each the 👍 rate of the images made
       since the event before it, then since this one, with n. The chart shows the 👍 rate per batch with the numbered events;
       <strong>Runs</strong> lists every batch with its 👍, 👎 and ★ and links to it. Reading history costs nothing.</li>
+    <li><strong>The style as a document</strong>: on top of the history sit the style's <strong>palette</strong>, the
+      <strong>reference images</strong> it was made from (only if it has any, on this laptop) and its <strong>recipe</strong>
+      (description, light, composition…). Each version in Evolution has <strong>View</strong>, <strong>Restore</strong> and
+      <strong>Fork from here</strong>. <strong>View</strong> shows the recipe as it was, with the words that step changed marked,
+      under "Looking at &lt;date&gt; – nothing changed yet": nothing is changed. <strong>Restore</strong> makes that
+      version the current recipe as a <em>new</em> step in the history (nothing is rewritten), rebuilds the prompts, and says
+      <strong>Undo</strong>; the latest version has no Restore, it is the current one. <strong>Fork from here</strong> opens
+      the Fork dialog (see Taste) filled with that version's words; the new style's history reads "Forked from &lt;style&gt;,
+      &lt;date&gt;". Versions are the changes made in the app since 23 Nov 2026; edits made by hand are not versions. A
+      switched-off style can be read but not restored or forked.</li>
   </ul>
 </section>
 
@@ -802,6 +812,7 @@
       <tr><td>Remove</td><td>The files wait 60 s in a hold folder, then go to the Windows Recycle Bin. Ratings and the run log keep their rows</td><td>Undo in the message (60 s), then the Recycle Bin</td></tr>
       <tr><td>Start a run</td><td>Joins the queue; one image at a time into a dated folder</td><td>Remove, or Stop</td></tr>
       <tr><td>Apply a style change or suggestion</td><td>Style file rewritten, prompts rebuilt, before and after logged</td><td>Undo in the message, or on the Taste card</td></tr>
+      <tr><td>Restore a past version of a style</td><td>A new step in its history; the fields that differ get that version's words, prompts rebuilt</td><td>Undo in the message, or restore a later version</td></tr>
       <tr><td>Create a new style</td><td>Style file written, prompts rebuilt, the reference images kept on your laptop</td><td>Undo on the last step, or on the Taste card</td></tr>
       <tr><td>Switch a style off or on</td><td>Its file moves to <code>taste/styles/archived/</code> (or back) and prompts are rebuilt; logged in the style history</td><td>Undo in the message, or the switch again</td></tr>
       <tr><td>Note for Claude</td><td>Waits until you say "process my app notes"</td><td>Take back, on Overview</td></tr>

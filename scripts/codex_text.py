@@ -534,6 +534,8 @@ def fork_fields(parent, d, name=''):
 
 def fork_style(a):
     parent = style_info(a.style)
+    if a.recipe:   # "Fork from here" (18 Dec 2026): the words of a past version replace the current ones
+        parent = {k: v for k, v in {**parent, **json.loads(a.recipe)}.items() if v is not None}
     name = clean(a.name, 80) or f"{parent.get('name', a.style)} (fork)"
     if a.dry_run:
         st = fork_fields(parent, {'description': f"{parent.get('description', '')} (dry run: {a.change})"}, name)
@@ -589,6 +591,7 @@ if __name__ == '__main__':
     f.add_argument('--style', required=True)
     f.add_argument('--change', required=True)
     f.add_argument('--name', default='')
+    f.add_argument('--recipe', default='')
     f.add_argument('--dry-run', action='store_true')
     for sp in (s, r, c):
         sp.add_argument('--local', action='store_true', help='a local Ollama model writes it (no tokens)')
