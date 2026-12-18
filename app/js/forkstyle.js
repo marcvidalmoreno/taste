@@ -12,10 +12,14 @@ import { isLocalOnly, LOCAL_NOTE } from './cost.js';
 
 const QUICK = ['at night', 'in winter', 'warmer colours', 'cooler colours', 'calmer, fewer elements', 'more playful', 'more melancholy'];
 
-// ctx: {style, change?, onCreated?(key | null)}: null after Undo
+// ctx: {style, change?, version?: {at, recipe}, onCreated?(key | null)}: null after Undo.
+// version ("Fork from here", 18 Dec 2026): the style as it read at that logged step; recipe holds every editable field,
+// null where the version did not have it. The fork starts from those words and its history says "Forked from <style>, <date>".
 export async function openFork(ctx) {
-  const parent = (await styles())[ctx.style];
-  if (!parent) return showError(new Error('Only a style that is on can be forked: switch it on in Styles first.'));
+  const now = (await styles())[ctx.style];
+  if (!now) return showError(new Error('Only a style that is on can be forked: switch it on in Styles first.'));
+  const parent = Object.fromEntries(Object.entries({ ...now, ...(ctx.version?.recipe || {}) }).filter(([, v]) => v != null));
+  const asOf = ctx.version ? ` as of ${ctx.version.label || ctx.version.at}` : '';
   const st = { step: 1, name: '', change: ctx.change || '', busy: 0, proposal: null, style: null, rec: null, key: '' };
   const body = h('div');
   const foot = h('footer');
@@ -25,8 +29,8 @@ export async function openFork(ctx) {
   const dlg = h('dialog', { class: 'variations style-edit new-style' }, h('article', {},
     h('header', { class: 'var-head' },
       h('span', { class: 'swatches big', 'aria-hidden': 'true' }, (parent.palette || []).slice(0, 5).map((c) => h('i', { style: { background: c } }))),
-      h('hgroup', {}, h('h3', {}, `Fork a style: ${parent.name}`),
-        h('p', {}, `A new style that starts as ${parent.name}, with the difference you describe. ${parent.name} stays as it is`))),
+      h('hgroup', {}, h('h3', {}, `Fork a style: ${parent.name}${asOf}`),
+        h('p', {}, `A new style that starts as ${parent.name}${asOf}, with the difference you describe. ${parent.name} stays as it is`))),
     body, foot));
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && mainBtn && !mainBtn.disabled) { e.preventDefault(); mainBtn.click(); } });
@@ -81,7 +85,7 @@ export async function openFork(ctx) {
     drawFoot();
     const tick = setInterval(() => { st.busy = Math.max(1, Math.round((Date.now() - t0) / 1000)); drawFoot(); }, 1000);
     try {
-      st.proposal = await api('style/fork/propose', { method: 'POST', body: { style: ctx.style, name: st.name, change: st.change, copy } });
+      st.proposal = await api('style/fork/propose', { method: 'POST', body: { style: ctx.style, name: st.name, change: st.change, copy, recipe: ctx.version?.recipe } });
       st.style = structuredClone(st.proposal.style);
       st.step = 2;
     } catch (err) {
@@ -135,7 +139,7 @@ export async function openFork(ctx) {
     mainBtn.setAttribute('aria-busy', 'true');
     try {
       st.rec = await api('style/fork/create', { method: 'POST',
-        body: { from: ctx.style, style: st.style, change: st.proposal.copy ? '' : st.change, summary: st.proposal.summary } });
+        body: { from: ctx.style, style: st.style, change: st.proposal.copy ? '' : st.change, summary: st.proposal.summary, version: ctx.version?.at } });
       st.key = st.rec.style;
       await refreshStyles();
       done(st.key);
@@ -151,7 +155,7 @@ export async function openFork(ctx) {
   // ------------------------------------------------------------ step 3: created
 
   function stepThree() {
-    return [createdBlock(st.style, `Forked from ${parent.name}. It starts with no images or ratings: a first run shows whether the difference came through.`)];
+    return [createdBlock(st.style, `Forked from ${parent.name}${asOf}. It starts with no images or ratings: a first run shows whether the difference came through.`)];
   }
 
   function footThree() {

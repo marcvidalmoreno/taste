@@ -1959,9 +1959,67 @@ def undo_style_edit(eid):
                 restored.pop(k, None)   # the field did not exist before (e.g. a first "lean towards")
             else:
                 restored[k] = v
+        if rec.get('order'):   # a Restore that dropped a field: the file comes back with its keys where they were (18 Dec 2026)
+            restored = {**{k: restored[k] for k in rec['order'] if k in restored}, **restored}
         write_style(rec['style'], restored)
         rec['undone'] = True
         write_json(STYLE_EDITS, edits)
+    return rec
+
+
+# -- versions of a style (18 Dec 2026): rebuilt from the edit log, newest first. Start from the style file as it is now
+# and step back through the log entries of the style (skipping undone ones and on / off switches), applying each
+# entry's `before` (None = the field did not exist). Hand edits made outside the app are not versions.
+
+def style_versions(current, edits):
+    """[(entry, recipe after it, [fields it changed], recipe before it)] oldest first. recipe: the editable fields."""
+    live = [e for e in edits if not e.get('undone') and e.get('how') not in ('archive', 'unarchive')]
+    state = {k: current[k] for k in EDITABLE if k in current}
+    snaps, prevs = [], []
+    for e in reversed(live):
+        snaps.append(dict(state))
+        for k, v in (e.get('before') or {}).items():
+            if k in EDITABLE:
+                if v is None:
+                    state.pop(k, None)
+                else:
+                    state[k] = v
+        prevs.append(dict(state))
+    snaps.reverse()
+    prevs.reverse()
+    return [(e, snap, [k for k in EDITABLE if snap.get(k) != prev.get(k)], prev) for e, snap, prev in zip(live, snaps, prevs)]
+
+
+def restore_style_version(style, eid):
+    """Restore = a NEW logged step (how: restore): the fields that differ get the version's values; Undo works on it
+    like on any edit. Nothing in the log is rewritten."""
+    import time
+    with LOCK:
+        now = style_file(style)
+        edits = [e for e in read_json(STYLE_EDITS, []) if e.get('style') == style]
+        hit = next(((e, snap) for e, snap, _, _ in style_versions(now, edits) if e['id'] == str(eid)), None)
+        if not hit:
+            raise ApiError(404, 'no such version, or it was undone')
+        e, snap = hit
+        diff = [k for k in EDITABLE if snap.get(k) != now.get(k)]
+        if not diff:
+            raise ApiError(400, 'that is how the style already reads')
+        before, after = {k: now.get(k) for k in diff}, {k: snap.get(k) for k in diff}
+        data = {**now}
+        for k in diff:
+            if snap.get(k) is None:
+                data.pop(k, None)
+            else:
+                data[k] = snap[k]
+        write_style(style, data)
+        edits_all = read_json(STYLE_EDITS, [])
+        what = f'the {e["at"]} version'
+        rec = {'id': f'{int(time.time() * 1000)}', 'style': style, 'at': time.strftime('%Y-%m-%d %H:%M'),
+               'change': f'Restored {what}', 'summary': 'Changed back: ' + ', '.join(FIELD_NAMES[k] for k in diff),
+               'how': 'restore', 'before': before, 'after': after, 'source': {'version': e['at'], 'of': e['id']},
+               'order': list(now), 'undone': False}
+        edits_all.append(rec)
+        write_json(STYLE_EDITS, edits_all)
     return rec
 
 
@@ -2138,11 +2196,32 @@ def check_fork_style(parent, st):
     return out
 
 
-def create_fork(parent_key, st, change, summary):
+def fork_recipe(parent, recipe):
+    """The words of a past version sent by the page: known fields only, the type the parent has."""
+    if not recipe:
+        return {}
+    if not isinstance(recipe, dict):
+        raise ApiError(400, 'recipe: fields and words')
+    out = {}
+    for k, v in recipe.items():
+        if k not in EDITABLE:
+            continue
+        if isinstance(v, list):
+            out[k] = [clean(x, 300) for x in v if clean(x, 300)]
+        elif isinstance(v, str):
+            out[k] = clean(v, 1200)
+        elif v is None:
+            out[k] = None   # the version did not have this field
+    return out
+
+
+def create_fork(parent_key, st, change, summary, version=''):
     """A new style from an existing one: the parent file's shape, the checked fields, no images or ratings.
     Lineage lives in the style-edits log (how: fork, source.from), not in the style file."""
     import time
     parent = style_file(parent_key)
+    if version:   # "Fork from here": a field that version did not have is not asked for
+        parent = {k: v for k, v in parent.items() if k not in EDITABLE or k in (st or {})}
     st = check_fork_style(parent, st)
     key = slugify(st['name'], '')
     if not key:
@@ -2154,7 +2233,8 @@ def create_fork(parent_key, st, change, summary):
         edits = read_json(STYLE_EDITS, [])
         rec = {'id': f'{int(time.time() * 1000)}', 'style': key, 'at': time.strftime('%Y-%m-%d %H:%M'),
                'change': clean(change, 400) or 'Copied as it is', 'summary': clean(summary, 300), 'how': 'fork',
-               'before': {}, 'after': st, 'source': {'from': parent_key, 'from_name': parent.get('name', parent_key)},
+               'before': {}, 'after': st, 'source': {'from': parent_key, 'from_name': parent.get('name', parent_key),
+                          **({'version': version} if version else {})},
                'undone': False}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
@@ -2486,12 +2566,18 @@ def style_history(key):
         return hit[1]
     batches = style_runs().get(key, [])
     edits = [e for e in read_json(STYLE_EDITS, []) if e.get('style') == key]
-    kinds = {'new': 'created', 'fork': 'fork', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'archive': 'off', 'unarchive': 'on'}
+    kinds = {'new': 'created', 'fork': 'fork', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'archive': 'off', 'unarchive': 'on'}
+    cur = read_json(path, {})
+    vers = {e['id']: (snap, ch, pv) for e, snap, ch, pv in style_versions(cur, edits)}
+    newest = next((e['id'] for e, *_ in reversed(style_versions(cur, edits))), None)
     events = []
     for e in edits:
         events.append({'at': e['at'], 'kind': kinds.get(e.get('how'), 'edit'), 'title': e.get('change', ''),
                        'detail': e.get('summary', ''), 'undone': bool(e.get('undone')), 'id': e.get('id'),
-                       **({'of': (e.get('source') or {}).get('from_name') or (e.get('source') or {}).get('from', '')} if e.get('how') == 'fork' else {})})
+                       **({'of': (e.get('source') or {}).get('from_name') or (e.get('source') or {}).get('from', ''),
+                           'of_version': (e.get('source') or {}).get('version', '')} if e.get('how') == 'fork' else {}),
+                       **({'version': {'recipe': vers[e['id']][0], 'changed': vers[e['id']][1], 'current': e['id'] == newest,
+                                       'prev': {k: vers[e['id']][2].get(k) for k in vers[e['id']][1]}}} if e['id'] in vers else {})})
     for e in read_json(STYLE_EDITS, []):   # forks made from this style: "Forked into <Fork>"
         if e.get('how') == 'fork' and (e.get('source') or {}).get('from') == key:
             events.append({'at': e['at'], 'kind': 'fork-out', 'title': e.get('change', ''), 'detail': e.get('summary', ''),
@@ -2517,10 +2603,19 @@ def style_history(key):
         e['index'] = sum(1 for b in batches if b['first'] < e['at'])   # it sits after this many batches
     rows = [{k: v for k, v in b.items() if k != 'imgs'} | rate_of(b['up'], b['down']) for b in batches]
     up, down = sum(b['up'] for b in batches), sum(b['down'] for b in batches)
-    ans = {'key': key, 'on': on, 'name': read_json(path, {}).get('name', key), 'events': events, 'batches': rows,
+    ans = {'key': key, 'on': on, 'name': cur.get('name', key), 'palette': cur.get('palette', []),
+           'recipe': {k: cur[k] for k in EDITABLE if k in cur}, 'events': events, 'batches': rows,
            'total': {'images': sum(b['images'] for b in batches), 'kept': sum(b['kept'] for b in batches), **rate_of(up, down)}}
     _hist[key] = (cache_key, ans)
-    return ans
+    return {**ans, 'refs': style_refs(key)}
+
+
+def style_refs(key):
+    """The reference images Marc made the style from (laptop only, git-ignored): /ref/<style>/ref-N.jpg, in order."""
+    import re
+    folder = REFS / key
+    names = [p.name for p in folder.glob('ref-*.jpg')] if not key.startswith('.') and folder.is_dir() else []
+    return [f'/ref/{key}/{n}' for n in sorted(names, key=lambda n: int(re.sub(r'\D', '', n) or 0))]
 
 
 # ---------------------------------------------------------------- HTTP
@@ -2601,6 +2696,7 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/style/propose'): 'post_style_propose',
         ('POST', 'api/style/apply'): 'post_style_apply',
         ('POST', 'api/style/undo'): 'post_style_undo',
+        ('POST', 'api/style/restore'): 'post_style_restore',
         ('POST', 'api/style/new/propose'): 'post_style_new_propose',
         ('POST', 'api/style/new/create'): 'post_style_new_create',
         ('POST', 'api/style/fork/propose'): 'post_style_fork_propose',
@@ -3285,6 +3381,12 @@ class Handler(BaseHTTPRequestHandler):
     def post_style_undo(self):
         return undo_style_edit(str(self.read_body().get('id', '')))
 
+    def post_style_restore(self):
+        """{style, id}: the style as it read after the log entry `id` (a version in its history). A new logged step
+        (how: restore), so Undo works on it. Rebuilds taste.json; the next image uses it."""
+        body = self.read_body()
+        return restore_style_version(str(body.get('style', '')), str(body.get('id', '')))
+
     def post_style_new_propose(self):
         """{images: [data URL, ...], name, notes} -> Codex looks at the images and proposes a whole style
         (~30-60 s); the palette is measured from the pixels. Nothing in taste/ is written yet."""
@@ -3314,12 +3416,16 @@ class Handler(BaseHTTPRequestHandler):
         the parent as it is, no Codex. Nothing is written."""
         body = self.read_body()
         parent = style_file(str(body.get('style', '')))
+        recipe = fork_recipe(parent, body.get('recipe'))   # "Fork from here": the words of a past version
+        parent = {k: v for k, v in {**parent, **recipe}.items() if v is not None}
         name, change = clean(body.get('name'), 80), clean(body.get('change'), 400)
         if body.get('copy'):
             return {'style': {**parent, 'name': name or f"{parent.get('name', '')} (fork)"}, 'summary': '', 'copy': True}
         if not change:
             raise ApiError(400, 'say what should be different, or copy it as it is')
         args = ['fork', '--style', str(body.get('style')), '--change', change]
+        if recipe:
+            args += ['--recipe', json.dumps(recipe, ensure_ascii=False)]
         if name:
             args += ['--name', name]
         return {**text_job(*args), 'parent': parent}
@@ -3328,7 +3434,10 @@ class Handler(BaseHTTPRequestHandler):
         """{from, style: {...}, change, summary}: Marc's Create. Writes taste/styles/<key>.json, rebuilds taste.json,
         logs it (how: fork) for Undo."""
         body = self.read_body()
-        return create_fork(str(body.get('from', '')), body.get('style'), body.get('change', ''), body.get('summary', ''))
+        version = str(body.get('version') or '')
+        if version and not re.fullmatch(r'\d{4}-\d\d-\d\d( \d\d:\d\d)?', version):
+            raise ApiError(400, 'unknown version date')
+        return create_fork(str(body.get('from', '')), body.get('style'), body.get('change', ''), body.get('summary', ''), version)
 
     def get_style_edits(self, style=''):
         """Edits made from the page, newest first (one style, or all)."""
