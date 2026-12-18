@@ -294,10 +294,13 @@ def model_end(body):
 
 # ---------------------------------------------------------------- batches and images
 
+NOT_BATCHES = {'references', 'removed-styles'}   # storage folders inside generated/codex/, not runs (18 Dec 2026)
+
+
 def is_batch(name):
-    """A batch is a folder directly inside generated/codex/ (never '..', never a hidden folder)."""
-    return bool(name) and not name.startswith('.') and '/' not in name and '\\' not in name \
-        and (BASE / name).is_dir()
+    """A batch is a folder directly inside generated/codex/ (never '..', never a hidden folder, never a storage folder)."""
+    return bool(name) and not name.startswith('.') and name not in NOT_BATCHES \
+        and '/' not in name and '\\' not in name and (BASE / name).is_dir()
 
 
 def scan_batch(batch):
