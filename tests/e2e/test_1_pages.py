@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from conftest import B1, B3, COPY, assert_no_bad_text, go
+from conftest import B1, B3, BASE, COPY, URL, assert_no_bad_text, go
 
 # route key in main.js -> addresses that open it (the default page, the batch list, has no key)
 PAGES = {
@@ -44,3 +44,11 @@ def test_page_opens(page, watch, address):
     page.wait_for_timeout(150)
     assert_no_bad_text(page, address)
     watch.assert_clean(address)
+
+
+def test_storage_folders_are_not_batches(page):
+    """generated/codex/references (and removed-styles) hold style references, not runs: no empty 'References' batch (18 Dec 2026)."""
+    (BASE / 'references' / 'some-style').mkdir(parents=True, exist_ok=True)
+    (BASE / 'removed-styles').mkdir(exist_ok=True)
+    names = [b['batch'] for b in page.request.get(f'{URL}/api/batches').json()['batches']]
+    assert 'references' not in names and 'removed-styles' not in names
