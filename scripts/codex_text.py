@@ -229,8 +229,7 @@ def ask(task, text, effort='low', images=()):
     out.unlink(missing_ok=True)
     log(task, secs, bool(answer.strip()))
     if not answer.strip():
-        tail = (res.stderr or res.stdout or '').strip().splitlines()[-1:] or ['no answer']
-        sys.exit(f'Codex gave no answer (exit {res.returncode}): {tail[0][:200]}')
+        sys.exit(no_answer(res.stderr or res.stdout or '', res.returncode))
     return answer, secs
 
 
@@ -255,6 +254,19 @@ def parse_json(answer):
         sys.exit('Codex answered with broken JSON: ' + answer.strip()[:200])
 
 
+def no_answer(raw, code):
+    """The line the app shows when Codex wrote nothing (19 Dec 2026). Its usage limit reads in plain words with when
+    to try again, found anywhere in Codex's output: the raw last line was cut before the time and carried upgrade
+    links. The app still spots "usage limit" and "try again at" in it (the queue waits, the time shows)."""
+    import re
+    if 'usage limit' in raw.lower():
+        m = re.search(r'try again (at [^.\n]+|in [^.\n]+)', raw, re.I)
+        return f'Codex hit its usage limit, try again {m.group(1).strip()}. Nothing was spent.' if m \
+            else 'Codex hit its usage limit, try again later. Nothing was spent.'
+    tail = raw.strip().splitlines()[-1:] or ['no answer']
+    return f'Codex gave no answer (exit {code}): {tail[0][:200]}'
+
+
 def clean(s, n=300):
     return ' '.join(str(s).split())[:n]
 
@@ -262,7 +274,8 @@ def clean(s, n=300):
 def subjects(a):
     s = style_info(a.style)
     if a.dry_run and 'e2e usage limit' in a.hint:   # the regression check's stand-in for Codex at its limit (17 Dec 2026)
-        sys.exit('Codex gave no answer (exit 1): ERROR: You’ve hit your usage limit · try again at 9:45 PM.')
+        sys.exit(no_answer('ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit '
+                           'https://chatgpt.com/settings/usage to purchase more credits or try again at 9:45 PM.', 1))
     if a.dry_run:
         pool = list(s.get('subjects') or ['a quiet scene that suits the style'])
         random.shuffle(pool)

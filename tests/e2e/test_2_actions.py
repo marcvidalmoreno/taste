@@ -294,6 +294,37 @@ def test_character_counter_and_cut_paste(page, watch):
     watch.assert_clean('character counter')
 
 
+def test_flicking_the_large_view_asks_only_for_the_image_it_stops_on(page, watch):   # 19 Dec 2026
+    """Next seemed dead while "More like this" and "How it got here" were measured for every image passed. Now both
+    wait until the image stays a moment, so flicking through asks only for the last one; the picture's zoom click is
+    an action in the usage log, not a dead click; and an unreachable server reads in plain words."""
+    items = api(page, f'batch/{B2}')['items']
+    assert len(items) >= 4, len(items)
+    for address in (f'/gallery/{B2}/{items[0]["name"]}', f'/b/{B2}/{items[0]["name"]}'):
+        go(page, address, wait='dialog.viewer[open] .canvas img')
+        page.reload()   # the lists are kept while the page is open: start each view with none
+        page.wait_for_selector('dialog.viewer[open] section.lineage:not([hidden])')
+        asked = []
+        def seen(r, asked=asked):
+            if '/api/similar/' in r.url or '/api/history/' in r.url:
+                asked.append(r.url)
+        page.on('request', seen)
+        for _ in range(3):
+            page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(100)
+        page.wait_for_selector('dialog.viewer[open] section.lineage:not([hidden])')
+        page.wait_for_timeout(300)
+        page.remove_listener('request', seen)
+        names = {u.rsplit('/', 1)[-1] for u in asked}
+        assert names <= {items[3]['name'], 'same'} and names, (address, sorted(names))
+        assert page.get_attribute('dialog.viewer[open] .canvas', 'data-ux') == 'Zoom picture', address
+    msg = page.evaluate("""async () => { const { api } = await import('/js/api.js'); const f = window.fetch;
+      window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+      try { await api('job'); return 'no error'; } catch (e) { return e.message; } finally { window.fetch = f; } }""")
+    assert 'Failed to fetch' not in msg and "isn't answering" in msg, msg
+    watch.assert_clean('flicking the large view')
+
+
 def test_how_it_got_here(page, watch):
     go(page, f'/b/{B3}/tin-harbour-1')
     page.wait_for_selector('dialog[open] section.lineage')
@@ -452,6 +483,7 @@ def test_usage_limit_while_writing_subjects_holds_the_queue(page, watch):
     assert '�' not in hold['reason'] and 'try again at 9:45 PM' in hold['reason'], hold['reason']
     recent = api(page, 'job').get('recent') or []
     assert all('�' not in (r.get('error') or '') for r in recent)
+    assert all('Upgrade to Pro' not in (r.get('error') or '') and 'http' not in (r.get('error') or '') for r in recent), recent   # 19 Dec 2026: plain words
     assert [q['title'] for q in api(page, 'job')['queue']] == ['limit-a', 'limit-b']
     go(page, '/')
     page.click('#job-chip button.chip-log')

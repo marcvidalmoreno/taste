@@ -30,7 +30,7 @@ export const viewerHref = (name) =>
 const current = () => item(order[index]);
 
 function build() {
-  canvas = h('div', { class: 'canvas fit', onClick: toggleFit },
+  canvas = h('div', { class: 'canvas fit', onClick: toggleFit, 'data-ux': 'Zoom picture', title: 'Click: real pixels, click again to fit (key 1)' },
     img = h('img', { alt: '' }),
     seedTag = h('span', { class: 'seed-tag', hidden: true }, 'Seed'));
   badge = cornerBadge(img, canvas);

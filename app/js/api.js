@@ -5,13 +5,26 @@ import { ux } from './ux.js';
 // permission (CORS preflight), and this server never gives it: only this page can change files.
 const WRITE_HEADERS = { 'Content-Type': 'application/json', 'X-Taste-App': '1' };
 
-export async function api(path, { method = 'GET', body } = {}) {
+// The browser's own words when the server can't be reached ("Failed to fetch") said nothing about what to do
+// (19 Dec 2026, 8 times in a week): say it in plain words. The server restarts by itself after a run.
+export const OFFLINE = "The app isn't answering right now (it may be restarting after a run). Try again in a few seconds.";
+
+// signal: an AbortController's signal, so a read nobody waits for any more (the large view moved on) is dropped.
+export async function api(path, { method = 'GET', body, signal } = {}) {
   const t0 = performance.now();
-  const res = await fetch('/api/' + path, {
-    method,
-    headers: method === 'GET' ? {} : WRITE_HEADERS,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch('/api/' + path, {
+      method,
+      headers: method === 'GET' ? {} : WRITE_HEADERS,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    ux('request', { route: `${method} ${path.split('?')[0]}`, status: 0, ms: Math.round(performance.now() - t0), error: 'offline' });
+    throw Object.assign(new Error(OFFLINE), { status: 0 });
+  }
   const data = await res.json().catch(() => ({}));
   // Usage log: every write with its time and outcome (perceived speed, failed actions), and reads slower than 1 s.
   const ms = Math.round(performance.now() - t0);

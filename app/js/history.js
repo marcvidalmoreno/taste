@@ -10,8 +10,12 @@ import { api, allStyles } from './api.js';
 import { h, thumbUrl, batchTitle, shortDate, plural, RATING_LABELS } from './ui.js';
 import { KIND } from './job.js';
 import { openLarge } from './gallery.js';
+import { SETTLE_MS } from './similar.js';
 
 const cache = new Map();   // "batch/name" -> steps
+// Like "More like this" (19 Dec 2026): ask only once the image stays on screen a moment, and drop the request of the
+// image left behind, so flicking through the large view never waits on this list.
+let inFlight = null;
 
 // What each variation type changed (scripts/variations.py), in a few words.
 const CHANGE_WORDS = { palette: 'new palette and light', subject: 'new subject', composition: 'new framing', mood: 'other time of day' };
@@ -30,20 +34,26 @@ export function historySection(im, batch) {
       h('ol', { class: 'lineage-list' }, steps.map((s, i) => stepRow(s, i === steps.length - 1, openable, names))), styleBox);
     box.hidden = false;
   };
-  if (im.style) styleStory(im, batch, styleBox);
-  if (cache.has(k)) allStyles().then((st) => show(cache.get(k), st));
-  else {
-    Promise.all([api(`history/${encodeURIComponent(batch)}/${encodeURIComponent(im.name)}`), allStyles()])
+  inFlight?.abort(); inFlight = null;
+  if (cache.has(k)) { if (im.style) styleStory(im, batch, styleBox); allStyles().then((st) => show(cache.get(k), st)); }
+  else setTimeout(() => {
+    if (!box.isConnected) return;   // moved on to another image meanwhile
+    if (im.style) styleStory(im, batch, styleBox);
+    const ctl = new AbortController();
+    inFlight = ctl;
+    Promise.all([api(`history/${encodeURIComponent(batch)}/${encodeURIComponent(im.name)}`, { signal: ctl.signal }), allStyles()])
       .then(([r, st]) => { cache.set(k, r.steps); show(r.steps, st); })
       .catch((err) => {
+        if (err.name === 'AbortError') return;
         // A server started before this feature existed doesn't know the route: say so once, quietly.
         if (err.status === 404 && err.message === 'not found') {
           box.replaceChildren(h('div', { class: 'lineage-head' }, h('strong', {}, 'How it got here')),
             h('p', { class: 'muted small' }, 'Shows up the next time the app starts.'));
           box.hidden = false;
         }
-      });
-  }
+      })
+      .finally(() => { if (inFlight === ctl) inFlight = null; });
+  }, SETTLE_MS);
   return box;
 }
 

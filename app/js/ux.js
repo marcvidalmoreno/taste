@@ -69,7 +69,9 @@ addEventListener('hashchange', onView);
 // fired it. A click on nothing clickable is a "dead click" (a sign something looked clickable and wasn't); three on
 // the same spot within a second is a "rage click" (a sign of a slow or broken response).
 
-const ACTS = 'button, a[href], [role=button], [role=tab], [role=menuitem], summary, label, input, select, textarea, [onclick], [tabindex]:not([tabindex="-1"])';
+// [data-ux]: a block whose click acts though it isn't a control, e.g. the large view's picture (zoom to real pixels);
+// without it those clicks read as dead (19 Dec 2026: 37 "dead" clicks on the picture were zooms).
+const ACTS = 'button, a[href], [role=button], [role=tab], [role=menuitem], summary, label, input, select, textarea, [onclick], [tabindex]:not([tabindex="-1"]), [data-ux]';
 let rage = { el: null, n: 0, at: 0 };
 
 document.addEventListener('click', (e) => {

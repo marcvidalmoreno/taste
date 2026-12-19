@@ -430,7 +430,7 @@ function draw() {
   const onGallery = location.hash.startsWith('#/gallery');
   if (urlSync) history.replaceState(history.state, '', galleryHref(curF, im));   // every step, "More like this" and Previous image
   const pic = h('img', { src: imgUrl(im.batch, im.file, im.mtime), alt: `${st?.name || 'No style'}, ${ratingLabel(im.rating)}` });
-  canvas = h('div', { class: `canvas ${fit ? 'fit' : 'actual'}`, onClick: toggleFit }, pic);
+  canvas = h('div', { class: `canvas ${fit ? 'fit' : 'actual'}`, onClick: toggleFit, 'data-ux': 'Zoom picture', title: 'Click: real pixels, click again to fit (key 1)' }, pic);
   badge?.stop();
   badge = cornerBadge(pic, canvas);
   badge.set(im.model ? modelBadge(im.model) : '');

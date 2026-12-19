@@ -56,6 +56,9 @@ class Watch:
         # The usage log (15 Dec 2026) sends a last batch as the page leaves; a test's next goto may cancel it. Not a break.
         if '/api/ux' in r.url and 'ERR_ABORTED' in (r.failure or ''):
             return
+        # The large view drops "More like this" and "How it got here" for an image it has left (19 Dec 2026). Not a break.
+        if ('/api/similar/' in r.url or '/api/history/' in r.url) and 'ERR_ABORTED' in (r.failure or ''):
+            return
         if image or '/api/' in r.url:
             self.problems.append(f'request failed: {r.url} ({r.failure})')
 
