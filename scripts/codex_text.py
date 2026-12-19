@@ -371,7 +371,8 @@ images show, so the style works for any subject. Never name artists, illustrator
 real people, films or the source of the images, and never write "in the style of". Plain, concrete words.
 - name: Marc's name if he gave one, else a short plain name (2-4 words)
 - description: one or two sentences, what the style is
-- palette: 5-7 hex colours seen in the references, dark to light
+- palette: 5-7 hex colours seen in the references, dark to light (up to palette_size when that is more)
+- palette_size: 7, or 8-12 only when Marc asks for more colours than usual (a rich, many-coloured palette)
 - light, composition, mood: 4 alternatives each, every one true to the references, each clearly different
 - camera_or_medium, texture_detail: one short phrase each
 - prefer: 2-4 lines for what most defines the look
@@ -382,7 +383,7 @@ Another style, for the form only:
 {example}
 Answer exactly: {{"style": {{"name": "...", "description": "...", "palette": ["#..."], "light": ["..."],
 "composition": ["..."], "camera_or_medium": "...", "mood": ["..."], "texture_detail": "...", "prefer": ["..."],
-"avoid": ["..."], "subjects": ["..."], "use": ["..."]}}, "summary": "<what the references share, under 25 words>"}}"""
+"avoid": ["..."], "subjects": ["..."], "use": ["..."], "palette_size": 7}}, "summary": "<what the references share, under 25 words>"}}"""
 
 NEW_LISTS = ('light', 'composition', 'mood', 'prefer', 'avoid', 'subjects')
 NEW_TEXTS = ('name', 'description', 'camera_or_medium', 'texture_detail')
@@ -398,7 +399,7 @@ def new_fields(d):
     for k in NEW_LISTS:
         v = d.get(k) or []
         out[k] = [clean(x, 300) for x in (v if isinstance(v, list) else [v]) if clean(x, 300)][:8]
-    out['palette'] = [x.lower() for x in (d.get('palette') or []) if re.fullmatch(r'#[0-9a-fA-F]{6}', str(x))][:7]
+    out['palette'] = [x.lower() for x in (d.get('palette') or []) if re.fullmatch(r'#[0-9a-fA-F]{6}', str(x))][:12]
     out['use'] = [u for u in (d.get('use') or []) if u in USES] or ['desktop']
     if not any('text' in a.lower() for a in out['avoid']):
         out['avoid'].append('text and logos')
@@ -417,17 +418,27 @@ def new_style(a):
             'camera_or_medium': 'flat digital illustration', 'mood': ['calm', 'wistful', 'quiet', 'hopeful'],
             'texture_detail': 'clean flat shapes, faint grain', 'prefer': ['few elements'],
             'avoid': ['busy detail'], 'subjects': ['a lighthouse on a quiet headland at dusk (dry run)'],
-            'use': ['desktop']}), 'summary': 'dry run: a stand-in style, Codex was not asked', 'seconds': 0, 'dry_run': True}
+            'use': ['desktop']}), 'summary': 'dry run: a stand-in style, Codex was not asked', 'seconds': 0, 'dry_run': True,
+            'palette_size': 12 if re.search(r'more colou?rs', a.notes or '', re.I) else 7}
     example = json.dumps({k: v for k, v in example_style().items() if k != 'palettes'}, indent=1,
                          ensure_ascii=False)
     text = NEW.format(name=a.name or 'none given', notes=a.notes or 'not said', example=example)
     answer, secs = ask('new', text, effort='medium', images=images)
     d = parse_json(answer)
     st = new_fields(d.get('style') or d)
+    size = palette_size((d.get('style') or {}).get('palette_size') or d.get('palette_size'))
     missing = [k for k in ('description', 'light', 'composition', 'mood', 'camera_or_medium') if not st[k]]
     if missing:
         sys.exit('Codex left out ' + ', '.join(missing))
-    return {'style': st, 'summary': clean(d.get('summary', ''), 300), 'seconds': secs}
+    return {'style': st, 'summary': clean(d.get('summary', ''), 300), 'seconds': secs, 'palette_size': size}
+
+
+def palette_size(v):
+    """How many colours the measured palette gets: 7, up to 12 when Marc's notes ask for more (19 Dec 2026)."""
+    try:
+        return max(7, min(12, int(v)))
+    except (TypeError, ValueError):
+        return 7
 
 
 def validated(now, d):

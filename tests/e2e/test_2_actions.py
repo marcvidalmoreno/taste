@@ -574,6 +574,31 @@ def test_new_style_takes_up_to_8_images(page, watch, tmp_path):
     watch.assert_clean('new style, 8 images')
 
 
+def test_new_style_palette_grows_when_the_notes_ask(page, watch):
+    """More colours (19 Dec 2026): a note asking for more colours than usual gets a palette of up to 12 measured
+    colours; without it the palette stays at 7 at most (the dry run stands in for Codex reading the note)."""
+    import base64, colorsys, io
+    from PIL import Image
+    imgs = []
+    for i in range(4):
+        im = Image.new('RGB', (64, 64))
+        for x in range(64):
+            for y in range(64):
+                r, g, b = colorsys.hsv_to_rgb(((x // 8) * 8 + y // 16 + i * 3) / 70 % 1, 0.4 + (y % 16) / 30, 0.5 + (x % 8) / 16)
+                im.putpixel((x, y), (int(r * 255), int(g * 255), int(b * 255)))
+        buf = io.BytesIO()
+        im.save(buf, 'PNG')
+        imgs.append('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode())
+    go(page, '/styles')
+    status, plain = post(page, 'style/new/propose', {'images': imgs, 'notes': 'the dusk light'})
+    assert status == 200 and plain['measured'], plain
+    assert 3 <= len(plain['style']['palette']) <= 7
+    status, more = post(page, 'style/new/propose', {'images': imgs, 'notes': 'I need more colours than usual in the palette'})
+    assert status == 200 and more['measured'], more
+    assert 8 <= len(more['style']['palette']) <= 12, more['style']['palette']
+    watch.assert_clean('new style, more colours')
+
+
 def test_auto_resume_after_limit(page, watch):
     """Auto-resume (19 Dec 2026): a run Codex's usage limit cut short says on Batches when it starts again, and
     queues again by itself once the time Codex gave has passed (no Resume all click)."""
