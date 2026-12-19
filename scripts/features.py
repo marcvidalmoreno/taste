@@ -47,4 +47,46 @@ def palette(thumbs, n=7):
     sat = (px.max(1) - px.min(1)) / (px.max(1) + 1e-6)
     vivid = px[(sat > 0.55) & (px.max(1) > 110)]
     acc = KMeans(n_acc, n_init=4, random_state=0).fit(vivid).cluster_centers_ if len(vivid) > 50 else []
+    if n > 7:
+        acc = hue_accents(thumbs, base, n_acc, list(acc))
     return ['#%02x%02x%02x' % tuple(int(v) for v in c) for c in list(base) + list(acc)]
+
+
+def hue_accents(thumbs, base, k, fallback, bins=12):
+    """k accents of distinct hues for a bigger palette (19 Dec 2026). Cluster means of vivid pixels came out as
+    muddy mid-tones next to one bright accent; small bright areas of other hues vanished. Here: every
+    pixel, vivid ones grouped by hue, the most common hues first (those a strong base colour already shows last),
+    each taken from its most vivid pixels, at least ~30 degrees apart and not a near-copy of a base colour.
+    Topped up from the cluster-mean accents when the images hold too few distinct hues."""
+    px = np.concatenate([t.reshape(-1, 3) for t in thumbs]).astype(float)
+    mx = px.max(1)
+    sat = (mx - px.min(1)) / (mx + 1e-6)
+    keep = (sat > 0.35) & (mx > 100)
+    v, s = px[keep], sat[keep]
+    if len(v) < 15:
+        return fallback
+    hue = lambda c: float(rgb_to_hsv(np.asarray(c, float) / 255)[0])
+    h = (rgb_to_hsv(v / 255)[:, 0] * bins).astype(int) % bins
+    counts = np.bincount(h, minlength=bins)
+    covered = {int(hue(c) * bins) % bins for c in base if (max(c) - min(c)) / (max(c) + 1e-6) > 0.5}
+    cand = [b for b in np.argsort(-counts, kind='stable') if counts[b] >= 15]
+    cand = [b for b in cand if b not in covered] + [b for b in cand if b in covered]
+    picks = []
+    for b in cand:
+        sel = v[h == b]
+        score = s[h == b] * sel.max(1)
+        picks.append(np.median(sel[score >= np.percentile(score, 85)], 0))
+    near = lambda c, others: any(np.linalg.norm(c - o) < 45 for o in others)
+    out = []
+    for gap in (0.08, 0.04):
+        for c in picks:
+            if len(out) == k:
+                return out
+            hc = hue(c)
+            if near(c, base) or near(c, out) or any(min(abs(hc - hue(o)), 1 - abs(hc - hue(o))) < gap for o in out):
+                continue
+            out.append(c)
+    for c in fallback:
+        if len(out) < k and not near(np.asarray(c), out):
+            out.append(c)
+    return out
