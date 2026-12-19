@@ -941,6 +941,123 @@ def all_limit_stopped():
     return sorted(out, key=lambda b: (b['started'], b['batch']))
 
 
+# Auto-resume (19 Dec 2026): a run Codex's usage limit cut short queues again by itself a little after the time
+# Codex gave ("try again at 4:24 PM"), so nothing waits on a Resume all click. Once per limit: a resume Marc removes
+# from the queue isn't queued again until a new limit stop. A stop older than 8 days is left to Resume all.
+AUTO_MARGIN = 120            # seconds after the reset: Codex's clock and ours may differ a little
+AUTO_DONE = {}               # dry run: batch -> reset key (a real run keeps it in run.json as auto_resumed)
+_MONTHS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')
+
+
+def limit_reset_at(text, written):
+    """When Codex said to try again, in epoch seconds, read from its message: 'try again at 4:24 PM' (that time on
+    the day the message was written, or the next day if it had passed), with a date ('Dec 25th, 2026 2:03 AM',
+    '2:03 AM on 25 Dec') or 'try again in 3 hours 5 minutes'. None when the message gives no time."""
+    import datetime as dt
+    hits = re.findall(r'try again (at|in) ([^\n]+)', text, re.I)
+    if not hits:
+        return None
+    how, rest = hits[-1][0].lower(), hits[-1][1][:80]
+    if how == 'in':
+        secs = sum(int(n) * {'d': 86400, 'h': 3600, 'm': 60, 's': 1}[u[0].lower()]
+                   for n, u in re.findall(r'(\d+)\s*(day|hour|hr|minute|min|second|sec)', rest, re.I))
+        return written + secs if secs else None
+    t = re.search(r'(\d{1,2}):(\d{2})\s*([AP]\.?M\.?)?', rest, re.I)
+    if not t:
+        return None
+    hour, minute = int(t.group(1)) % 12 if t.group(3) else int(t.group(1)), int(t.group(2))
+    if t.group(3) and t.group(3)[0].lower() == 'p':
+        hour += 12
+    base = dt.datetime.fromtimestamp(written)
+    md = (re.search(r'\b(' + '|'.join(_MONTHS) + r')[a-z]*\.?\s+(\d{1,2})', rest, re.I)
+          or re.search(r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(' + '|'.join(_MONTHS) + r')', rest, re.I))
+    try:
+        if md:
+            mon, day = (md.group(1), md.group(2)) if not md.group(1).isdigit() else (md.group(2), md.group(1))
+            year = re.search(r'\b(20\d\d)\b', rest)
+            when = base.replace(year=int(year.group(1)) if year else base.year, month=_MONTHS.index(mon[:3].lower()) + 1,
+                                day=int(day), hour=hour, minute=minute, second=0, microsecond=0)
+            if not year and when.timestamp() < written - 60:
+                when = when.replace(year=when.year + 1)
+        else:
+            when = base.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if when.timestamp() < written - 60:
+                when += dt.timedelta(days=1)
+    except ValueError:
+        return None
+    return when.timestamp()
+
+
+def batch_reset_at(batch, names):
+    """When the limit that stopped {batch} resets, from the newest of its logs that hit it (an hour after that log if
+    Codex gave no time; an hour after run.json's limit_hit once a retry overwrote the logs). None if over 8 days old."""
+    import time
+    logs = [p for p in (BASE / batch / f'{n}.codex.log' for n in names) if p.is_file()]
+    hit = [p for p in logs if 'usage limit' in p.read_text(encoding='utf-8', errors='replace')]
+    if hit:
+        p = max(hit, key=lambda q: q.stat().st_mtime)
+        written = p.stat().st_mtime
+        at = limit_reset_at(p.read_text(encoding='utf-8', errors='replace'), written)
+    else:
+        try:
+            written = time.mktime(time.strptime((run_record(batch) or {}).get('limit_hit', ''), '%Y-%m-%d %H:%M'))
+        except ValueError:
+            return None
+        at = None
+    if time.time() - written > 8 * 86400:
+        return None
+    return at if at is not None else written + 3600
+
+
+def auto_resume_plan():
+    """[(run from all_limit_stopped, when it queues again, its reset key)] for the runs that still will. _QLOCK held."""
+    out = []
+    for r in all_limit_stopped():
+        at = batch_reset_at(r['batch'], r['names'])
+        if at is None:
+            continue
+        key = str(int(at))
+        done = AUTO_DONE.get(r['batch']) if DRY_RUN else (run_record(r['batch']) or {}).get('auto_resumed')
+        if done != key:
+            out.append((r, at + AUTO_MARGIN, key))
+    return out
+
+
+def auto_resume_tick():
+    """Queue the runs whose limit has reset; lift a usage-limit hold on the queue once its time has come."""
+    import time
+    now = time.time()
+    with _QLOCK:
+        if HOLD.get('until') and now >= HOLD['until']:
+            lift_hold()
+            _WAKE.set()
+        due = [(r, key) for r, at, key in auto_resume_plan() if now >= at]
+    for r, key in due:
+        try:
+            with _QLOCK:
+                spec = spec_resume({'batch': r['batch']})
+        except ApiError:
+            continue   # its state changed meanwhile (a run started, images arrived)
+        spec['auto'] = True   # queued by itself (not shown differently yet; kept for the log)
+        if DRY_RUN:
+            AUTO_DONE[r['batch']] = key
+        else:
+            rec = run_record(r['batch'])
+            rec['auto_resumed'] = key
+            write_json(BASE / r['batch'] / 'run.json', rec)
+        enqueue(spec)
+
+
+def auto_resumer():
+    import time
+    while True:
+        time.sleep(15)
+        try:
+            auto_resume_tick()
+        except Exception as e:  # noqa: BLE001  (a bad file must not end the thread: try again next tick)
+            print(f'auto-resume: {e}', flush=True)
+
+
 # -- the queue
 
 def save_queue():
@@ -1088,7 +1205,7 @@ def check_failed_run():
 def failed_before_start(spec, error):
     """A run that failed before its first image (17 Dec 2026). Its folder, still empty, goes: no blank batch on
     Batches. If Codex's usage limit stopped it (writing subjects), the run goes back to the top of the queue and
-    the queue waits for Continue, so the runs after it don't each fail the same way."""
+    the queue waits (for Continue, or until the time Codex gave), so the runs after it don't each fail the same way."""
     import time
     folder = BASE / spec.get('batch', '')
     if not DRY_RUN and spec.get('batch') and folder.is_dir() and not any(folder.iterdir()):
@@ -1103,8 +1220,9 @@ def failed_before_start(spec, error):
         if not any(q is spec for q in QUEUE):
             QUEUE.insert(0, spec)
             save_queue()
-        HOLD.update(reason='Codex hit its usage limit' + (f' (try again {m.group(1).strip()})' if m else ''),
-                    since=time.time(), auto=False)
+        at = limit_reset_at(error, time.time())   # the queue goes on by itself then (19 Dec 2026)
+        HOLD.update(reason='Codex hit its usage limit' + (f' (try again {m.group(1).strip()}; the queue goes on by itself then)' if m else ''),
+                    since=time.time(), auto=False, **({'until': at + AUTO_MARGIN} if at else {}))
 
 
 def worker():
@@ -3164,7 +3282,12 @@ class Handler(BaseHTTPRequestHandler):
         """Runs Codex's usage limit cut short, with what each still has to make (for "Resume all")."""
         with _QLOCK:
             runs = all_limit_stopped()
-        return {'runs': runs, 'images': sum(len(r['names']) for r in runs)}
+            auto = {r['batch']: at for r, at, _ in auto_resume_plan()}
+        for r in runs:
+            r['auto_at'] = auto.get(r['batch'])   # when it queues again by itself (epoch s), or None
+        times = [r['auto_at'] for r in runs if r['auto_at']]
+        return {'runs': runs, 'images': sum(len(r['names']) for r in runs),
+                'auto_at': max(times) if times and len(times) == len(runs) else None}
 
     def post_resume_all(self):
         """Queue one resume run per batch the usage limit cut short, oldest first. One click on the Batches page."""
@@ -3878,6 +4001,7 @@ def main():
         hold_paused()
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=subject_writer, daemon=True).start()
+    threading.Thread(target=auto_resumer, daemon=True).start()
     threading.Thread(target=maybe_auto_distil, daemon=True).start()
     threading.Thread(target=restart_when_idle, args=(httpd, state_file), daemon=True).start()
     url = f'http://127.0.0.1:{port}/'

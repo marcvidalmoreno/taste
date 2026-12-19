@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 19 Dec 2026 (flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 19 Dec 2026 (runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -112,7 +112,10 @@
   <p>When Codex hits its usage limit mid-queue, every run after it stops with nothing or half made. Below Now and
     next, one line then says how many runs and images that left, with the cost. <strong>Resume all</strong> queues
     them all again, oldest first, each in its own folder with the same prompts and numbers. Images blocked by the
-    filter are not counted: they would only fail again. The line hides once nothing waits.</p>
+    filter are not counted: they would only fail again. You don't have to: the line also says when they start again
+    by themselves, a couple of minutes after the time Codex gave for its reset, and at that time the app queues them
+    itself. That happens once per limit: if you remove such a run from the queue, it waits for Resume all. The line
+    hides once nothing waits.</p>
   <h3>Images the safety filter blocked</h3>
   <p>A second line counts the images ChatGPT's safety filter blocked that no other model has tried yet. Pick a model
     in the small menu (FLUX on Cloudflare, or one of the models on this laptop; the app remembers it)
@@ -772,9 +775,9 @@
   <ol>
     <li>In the batch, the No image tile: <strong>Retry once</strong>, or <strong>Copy prompt</strong> to try it
       elsewhere.</li>
-    <li>Many missing because the run stopped (usage limit): wait for the limit to reset, then
-      <strong>Resume all</strong> on Batches (every run at once), or <strong>Finish this batch</strong> above one
-      batch's grid.</li>
+    <li>Many missing because the run stopped (usage limit): nothing to do. Once the limit resets the app queues
+      them again by itself (Batches says at what time). Sooner or by hand: <strong>Resume all</strong> on Batches
+      (every run at once), or <strong>Finish this batch</strong> above one batch's grid.</li>
     <li>Several runs failed: one message counts them all and says the reason when it's the same for all;
       <strong>Details</strong> lists each run with what it made and its log.</li>
     <li>The header says <strong>runs on hold</strong>: a script error would make every waiting run fail, so the queue

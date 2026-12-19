@@ -91,10 +91,16 @@ async function drawStopped() {
   if (!stoppedEl?.isConnected) return;
   if (!d.images) { stoppedEl.replaceChildren(); return; }
   const n = d.images;
+  // Auto-resume (19 Dec 2026): the server queues them again a little after the time Codex gave; say when.
+  const at = d.auto_at && new Date(d.auto_at * 1000);
+  const [they, them] = d.runs.length === 1 ? ['It starts', 'itself'] : ['They start', 'themselves'];
+  const auto = !at ? '' : at <= Date.now() ? ` ${they} again in a moment.`
+    : ` ${they} again by ${them} at ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      + `${at.toDateString() === new Date().toDateString() ? '' : ` on ${at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}`}, after Codex's limit resets.`;
   stoppedEl.replaceChildren(h('section', { class: 'finish-bar' },
     h('p', {},
       h('strong', {}, `${plural(d.runs.length, 'run')} stopped when Codex hit its usage limit.`),
-      ` ${plural(n, 'image')} never made.`, h('br'),
+      ` ${plural(n, 'image')} never made.${auto}`, h('br'),
       h('span', { class: 'muted small' }, `Same prompts and folders as before · about ${n * COST.minutes} min · ≈ `
         + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`)),
     h('button', { class: 'small-btn', onClick: (e) => resume(e.currentTarget) }, `Resume all (${plural(n, 'image')})`)));
