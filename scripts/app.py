@@ -627,6 +627,7 @@ def undo_removal(rid):
 
 PY = sys.executable
 CHANGES = ['palette', 'subject', 'composition', 'mood']   # the order scripts/variations.py makes them in
+PALETTE_MAX = 12          # colours a style palette may hold: 5-7 usually, more when Marc asks for them (19 Dec 2026)
 RATIO_CHOICES = ('mixed', 'wide', 'portrait', 'square')
 WEEK_RATE = 0.1           # weekly % per image when the log can't measure it yet (README "Allowance", 23 Nov 2026)
 DRY_RUN = False           # --dry-run: every run and text job is a dry run (no Codex, no allowance)
@@ -1656,7 +1657,7 @@ def spec_single(body):
 
 
 def palette_of(body):
-    pal = [str(c).lower() for c in body.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:8]
+    pal = [str(c).lower() for c in body.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX]
     if len(pal) < 2:
         raise ApiError(400, 'pick a palette')
     return pal
@@ -1704,7 +1705,7 @@ REMIX_WILD = 'Reinterpret boldly: odd angles, surreal turns, another medium. Do 
 
 
 def remix_hex(colours):
-    return [str(c).lower() for c in colours or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:8]
+    return [str(c).lower() for c in colours or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX]
 
 
 def remix_plan(body, src, model=None):
@@ -2185,11 +2186,12 @@ def save_refs(images):
     return draft, paths
 
 
-def measured_palette(paths):
-    """5 base colours + up to 2 accents from the pixels (scripts/features.py, the recipe the first styles used)."""
+def measured_palette(paths, n=7):
+    """5 base colours + up to 2 accents from the pixels (scripts/features.py, the recipe the first styles used);
+    up to n (max PALETTE_MAX) when Marc's notes ask for more colours (19 Dec 2026)."""
     try:
         import features
-        return features.palette([features.thumb64(p)[0] for p in paths])
+        return features.palette([features.thumb64(p)[0] for p in paths], n)
     except Exception:
         return []   # no numpy / scikit-learn: Codex's own palette stays
 
@@ -2211,7 +2213,7 @@ def check_new_style(st):
         raise ApiError(400, 'give the style a name')
     for k in ('description', 'camera_or_medium', 'texture_detail'):
         out[k] = clean(st.get(k), 1200)
-    pal = [str(c).lower() for c in st.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:7]
+    pal = [str(c).lower() for c in st.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX]
     if len(pal) < 3:
         raise ApiError(400, 'the palette needs at least 3 colours')
     out['palette'] = pal
@@ -3522,7 +3524,7 @@ class Handler(BaseHTTPRequestHandler):
         if notes:
             args += ['--notes', notes]
         r = text_job(*args)
-        pal = measured_palette(paths)
+        pal = measured_palette(paths, r.get('palette_size') or 7)
         if len(pal) >= 3:
             r['style']['palette'] = pal
         return {**r, 'draft': draft, 'measured': len(pal) >= 3}
@@ -3667,7 +3669,7 @@ class Handler(BaseHTTPRequestHandler):
         for folder, into in ((STYLES_DIR, out), (ARCHIVED, off)):
             for p in sorted(folder.glob('*.json')):
                 s = read_json(p, {})
-                into[p.stem] = {**s, 'name': s.get('name', p.stem), 'palette': s.get('palette', [])[:7],
+                into[p.stem] = {**s, 'name': s.get('name', p.stem), 'palette': s.get('palette', [])[:PALETTE_MAX],
                                 'description': s.get('description', '')}
                 refs = REFS / p.stem
                 if refs.is_dir():   # started from reference images in the page
