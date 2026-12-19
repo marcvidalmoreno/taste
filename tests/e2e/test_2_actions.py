@@ -572,3 +572,46 @@ def test_new_style_takes_up_to_8_images(page, watch, tmp_path):
     assert status == 400 and '8 images at most' in str(text)
     page.keyboard.press('Escape')
     watch.assert_clean('new style, 8 images')
+
+
+def test_auto_resume_after_limit(page, watch):
+    """Auto-resume (19 Dec 2026): a run Codex's usage limit cut short says on Batches when it starts again, and
+    queues again by itself once the time Codex gave has passed (no Resume all click)."""
+    import json
+    import os
+    import shutil
+
+    def stopped_run(name, written, reset):
+        folder = BASE / name
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'run.json').write_text(json.dumps({'kind': 'batch', 'title': name, 'styles': ['quiet-meadow'], 'n': 2,
+                                                     'ratio': 'mixed', 'started': time.strftime('%Y-%m-%d %H:%M', time.localtime(written)),
+                                                     'by': 'web app'}), encoding='utf-8')
+        (folder / 'subjects.json').write_text(json.dumps({'quiet-meadow': ['a lake at dawn', 'a field of rye']}), encoding='utf-8')
+        log = folder / 'quiet-meadow-1.codex.log'
+        log.write_text("ERROR: You've hit your usage limit. Upgrade to Pro or try again at "
+                       + time.strftime('%I:%M %p', time.localtime(reset)) + '.\n', encoding='utf-8')
+        os.utime(log, (written, written))
+        return folder
+
+    now = time.time()
+    later = stopped_run('2026-01-05-limit-later', now, now + 3 * 3600)   # resets in 3 hours: waits, and says so
+    try:
+        go(page, '/')
+        page.wait_for_selector('.finish-bar:has-text("again by itself at")')
+        assert api(page, 'stopped')['runs'][0]['auto_at'] > now + 3 * 3600
+        assert not any(q['batch'] == later.name for q in api(page, 'job')['queue'])
+        due = stopped_run('2026-01-06-limit-passed', now - 2 * 3600, now - 3600)   # reset an hour ago: goes by itself
+        try:
+            wait_until(lambda: any(q['batch'] == due.name for q in api(page, 'job')['queue'])
+                       or api(page, 'job').get('batch') == due.name, 'the stopped run to queue again by itself', timeout=60)
+            time.sleep(16)   # one more tick of the auto-resumer: queued once, not again
+            j = api(page, 'job')
+            assert sum(q['batch'] == due.name for q in j['queue']) <= 1
+            assert not any(q['batch'] == later.name for q in j['queue'])
+        finally:
+            quiet(page)
+            shutil.rmtree(due, ignore_errors=True)
+    finally:
+        shutil.rmtree(later, ignore_errors=True)
+    watch.assert_clean('auto-resume')
