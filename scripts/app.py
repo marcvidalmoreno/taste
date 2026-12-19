@@ -3920,7 +3920,11 @@ def code_stamp():
 class AppServer(ThreadingHTTPServer):
     """The port is ours alone. Python's server asks for SO_REUSEADDR, which on Windows lets a second server listen on
     a port that is already taken, without any error: two apps then split the requests and "next free port" never
-    happens (seen 23 Nov 2026). On Windows: exclusive use instead; elsewhere SO_REUSEADDR is harmless."""
+    happens (seen 23 Nov 2026). On Windows: exclusive use instead; elsewhere SO_REUSEADDR is harmless.
+    request_queue_size (19 Dec 2026): Python's default lets only 5 connections wait to be accepted; a page opening asks
+    for ~20 modules and thumbnails at once, and when the server is busy for a moment Windows refuses the rest
+    (ERR_CONNECTION_REFUSED: a blank page or a missing thumbnail, the regression check's flaky failures)."""
+    request_queue_size = 128
     if os.name == 'nt':
         allow_reuse_address = False
 
