@@ -464,7 +464,7 @@ def test_subjects_written_ahead_while_a_run_draws(page, watch):
     go(page, '/')
     wait_until(lambda: api(page, 'job').get('running') and any(q.get('subjects_state') == 'ready' for q in api(page, 'job')['queue']),
                'a queued batch with its subjects ready while a run draws', timeout=40)
-    page.click('#job-chip button.chip-log')
+    page.click('.now-next button[data-key="nn-log"]')
     # Pause so the queue holds still: dry runs finish in seconds and the queue used to drain before the check.
     page.click('dialog[open] button:text-is("Pause")')
     wait_until(lambda: (api(page, 'job').get('hold') or {}).get('paused'), 'the queue to wait (paused)', timeout=60)
@@ -489,7 +489,7 @@ def test_usage_limit_while_writing_subjects_holds_the_queue(page, watch):
     assert all('Upgrade to Pro' not in (r.get('error') or '') and 'http' not in (r.get('error') or '') for r in recent), recent   # 19 Dec 2026: plain words
     assert [q['title'] for q in api(page, 'job')['queue']] == ['limit-a', 'limit-b']
     go(page, '/')
-    page.click('#job-chip button.chip-log')
+    page.click('.now-next button[data-key="nn-log"]')
     page.wait_for_selector('dialog[open] .queue p:has-text("Codex hit its usage limit")')
     watch.assert_clean('usage limit hold')
     quiet(page)
@@ -501,7 +501,7 @@ def test_pause_resume_and_stop(page, watch):
         assert status == 200, body
     go(page, '/')
     wait_until(lambda: api(page, 'job').get('running') and len(api(page, 'job')['queue']) >= 1, 'a run going with others waiting')
-    page.click('#job-chip button.chip-log')   # the Log popup holds Pause, Stop and the queue
+    page.click('.now-next button[data-key="nn-log"]')   # the Log popup holds Pause, Stop and the queue
     page.click('dialog[open] button:text-is("Pause")')
     wait_until(lambda: (api(page, 'job').get('hold') or {}).get('paused'), 'the queue to wait (paused)', timeout=60)
     assert len(api(page, 'job')['queue']) >= 1

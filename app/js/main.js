@@ -41,6 +41,7 @@ async function route() {
   const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', styles: 'styles', taste: 'taste', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
   const page = pages[parts[0]] || 'batches';
   const here = page === 'batch' ? 'batches' : page;   // a batch lives under Batches
+  document.body.dataset.page = page;   // the run strip hides on the Batches list (app.css)
   for (const a of document.querySelectorAll('[data-nav]')) {
     a.toggleAttribute('aria-current', a.dataset.nav === here);
   }
