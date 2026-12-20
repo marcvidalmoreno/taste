@@ -32,7 +32,7 @@ images for my posts and wallpapers, with ChatGPT's image generation through Code
   history, how it works, decisions, how we work).
 - [`docs/how-it-works.md`](docs/how-it-works.md): how a folder of images becomes a style (thumbnails,
   numbers, clusters, tagging by eye, palettes, exemplars) and what Claude did and didn't see.
-- [`docs/progress.html`](docs/progress.html): the progress so far, by week and day, as a read-only page in an
+- [`docs/progress.html`](docs/progress.html): the progress so far (8 Nov to 20 Dec), newest week first, by week and day, as a read-only page in an
   email layout (copy or open in a mail app), plus where it's going and the idea behind it.
 
 ## How it works
@@ -148,6 +148,7 @@ A Playwright suite (pytest-playwright, `requirements-dev.txt`) tests the whole w
   10 of 39 write routes are tested, 11 are skipped because they reach outside the laptop (Codex, Cloudflare, the public
   gallery, Explorer) and 18 say `not tested yet`: that list is the backlog.
 
+- **20 Dec 2026** – [`docs/progress.html`](docs/progress.html) brought up to date: 8 Nov to 20 Dec (212 commits), newest week first, what became of the 15 Nov ideas, and a link to the local usage report instead of usage numbers (the usage log stays on the laptop). Undo: `git revert` this commit.
 - **20 Dec 2026** – Large view: flicking past an image no longer throws an error now and then. When the request for **How it got here** or **More like this** of the image left behind was cancelled while its answer was still arriving, `api()` turned the cancel into an empty answer, and **How it got here** saved and drew it ("Cannot read properties of undefined"). A cancel now stays a cancel (`api()` in `app/js/api.js`), and a reply with no steps is never saved (`app/js/history.js`). The regression check now names the file and line of an uncaught page error (`tests/e2e/conftest.py`). Found by `test_large_views_keep_the_header`, which failed about 1 run in 3. Undo: `git revert` this commit.
 ## Changelog
 - **19 Dec 2026** – Bigger palettes (8–12 colours) get accents of distinct hues. The first real one came out with three muddy mid-tones and one bright accent, while its reference images showed several bright hues: cluster averages of the vivid pixels drifted towards muddy mid-tones, and only 1 pixel in 16 was sampled, so small bright areas vanished. Now (`hue_accents` in `scripts/features.py`, only when more than 7 colours are asked for) every pixel counts, vivid ones are grouped by hue, the most common hues go first, each accent is taken from the most vivid pixels of its hue, at least ~30° from the others and not a near-copy of a base colour; topped up from the old accents when the images hold too few hues. Palettes of 7 or fewer are unchanged; styles already made keep their palette. Undo: `git revert` this commit.
