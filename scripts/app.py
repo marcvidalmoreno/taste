@@ -1857,7 +1857,7 @@ def remix_plan(body, src, model=None):
         else:
             what = f'Keep everything else of {it} as it is; change only {" and ".join(cl)}.' if cl \
                 else f'Keep {it} as it is, except for what is asked below.'
-            prompt = ((f'{base} ' if not ref else 'Wide 16:9 desktop wallpaper. ') + what + must
+            prompt = ((f'{base} ' if not ref else seed_shape(src)) + what + must
                       + (f' {tail}' if tail else '')
                       + (f' Style notes (follow them where the change leaves room): {notes}' if notes else ''))
         name = f'{i + 1}-{key.replace("+", "-")}'
@@ -1866,6 +1866,57 @@ def remix_plan(body, src, model=None):
     meta = {'style': style, 'style_name': info.get('name', style), 'changes': changes, 'palette': pal, 'extra': extra,
             'combine': combine, 'close': close, 'ref': bool(ref), 'base': base}
     return jobs, list(kind_info.values()), meta
+
+
+def seed_shape(src):
+    """The ratio line for a remix that sends the seed: the seed's own shape, so a portrait stays a portrait
+    (before 20 Dec 2026 every seeded remix asked for wide 16:9)."""
+    try:
+        from PIL import Image
+        with Image.open(src) as im:
+            w, h = im.size
+    except Exception:
+        w, h = 16, 9
+    r = w / h if h else 1.78
+    return 'Wide 16:9 desktop wallpaper. ' if r >= 1.3 else 'Portrait 4:5 image, the same shape as the seed. ' if r <= 0.9 \
+        else 'Square 1:1 image, the same shape as the seed. '
+
+
+def save_picture(body):
+    """A picture of Marc's own, so Remix can open on it (20 Dec 2026): {image: data URL} (choose, drop, paste) or
+    {style, ref: 'ref-N.jpg'} (a picture a style started from). Saved again with Pillow (max 1600 px) as
+    generated/codex/<today>-my-pictures/picture-N.png, a batch like any other. Returns {batch, file, style}."""
+    import base64, datetime, io
+    from PIL import Image
+    style = str(body.get('style') or '')
+    if body.get('ref'):
+        ref = str(body['ref'])
+        if not re.fullmatch(r'[\w-]+', style) or not re.fullmatch(r'ref-\d+\.jpg', ref) or not (REFS / style / ref).is_file():
+            raise ApiError(404, 'no such reference picture')
+        im = Image.open(REFS / style / ref).convert('RGB')
+    else:
+        style = style if re.fullmatch(r'[\w-]+', style) and (ROOT / 'taste' / 'styles' / f'{style}.json').is_file() else ''
+        head, _, data = str(body.get('image') or '').partition(',')
+        if not head.startswith('data:image/') or ';base64' not in head:
+            raise ApiError(400, 'pictures only')
+        try:
+            im = Image.open(io.BytesIO(base64.b64decode(data, validate=True))).convert('RGB')
+        except Exception:
+            raise ApiError(400, 'the picture could not be read')
+    im.thumbnail((1600, 1600))
+    batch = f'{datetime.date.today():%Y-%m-%d}-my-pictures'
+    folder = BASE / batch
+    folder.mkdir(parents=True, exist_ok=True)
+    buf = io.BytesIO()
+    im.save(buf, 'PNG')
+    data = buf.getvalue()
+    n = 1
+    while (folder / f'picture-{n}.png').exists():
+        if (folder / f'picture-{n}.png').read_bytes() == data:   # the same picture again today: reuse it
+            return {'batch': batch, 'file': f'picture-{n}.png', 'style': style}
+        n += 1
+    (folder / f'picture-{n}.png').write_bytes(data)
+    return {'batch': batch, 'file': f'picture-{n}.png', 'style': style}
 
 
 def spec_remix(body):
@@ -3001,6 +3052,7 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/variations'): 'post_variations',
         ('POST', 'api/remix'): 'post_remix',
         ('POST', 'api/remix/plan'): 'post_remix_plan',
+        ('POST', 'api/picture'): 'post_picture',
         ('GET', 'api/remix/palettes'): 'get_remix_palettes',
         ('POST', 'api/run'): 'post_run',
         ('GET', 'api/stopped'): 'get_stopped',
@@ -3397,6 +3449,10 @@ class Handler(BaseHTTPRequestHandler):
             res = enqueue(with_model(spec, {**body, 'model': m}), now=now)
             ids.append(res['queued_id'])
         return {**res, 'queued_ids': ids, 'runs': len(ids)}
+
+    def post_picture(self):
+        """Add a picture of yours (or a style's reference) as an image Remix can open on: see save_picture."""
+        return save_picture(self.read_body(limit=25_000_000))
 
     def post_remix_plan(self):
         """What a Remix would make, without making anything: the kinds of image (one prompt each), for the page's
