@@ -41,7 +41,7 @@ class Watch:
         self.problems = []
         page.on('request', lambda r: hit(r.method, r.url))
         page.on('console', lambda m: self.problems.append(f'console {m.type}: {m.text}') if m.type == 'error' and 'favicon' not in m.text and 'Failed to load resource' not in m.text else None)
-        page.on('pageerror', lambda e: self.problems.append(f'uncaught: {e}'))
+        page.on('pageerror', lambda e: self.problems.append(f'uncaught: {e}' + (f' at {(e.stack or "").splitlines()[1].strip()}' if len((e.stack or '').splitlines()) > 1 else '')))
         page.on('requestfailed', self._failed)
         page.on('response', lambda r: self.problems.append(f'HTTP {r.status}: {r.url}') if r.status >= 400 and 'favicon' not in r.url and (self.strict or '/img/' in r.url or '/thumb/' in r.url) else None)
     strict = True

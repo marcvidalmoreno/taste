@@ -25,7 +25,9 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     ux('request', { route: `${method} ${path.split('?')[0]}`, status: 0, ms: Math.round(performance.now() - t0), error: 'offline' });
     throw Object.assign(new Error(OFFLINE), { status: 0 });
   }
-  const data = await res.json().catch(() => ({}));
+  // A cancel that lands while the body is still arriving is a cancel, not an empty answer (20 Dec 2026): returning {}
+  // here let "How it got here" cache and draw an answer with no steps.
+  const data = await res.json().catch((err) => { if (err.name === 'AbortError') throw err; return {}; });
   // Usage log: every write with its time and outcome (perceived speed, failed actions), and reads slower than 1 s.
   const ms = Math.round(performance.now() - t0);
   if (method !== 'GET' || ms > 1000 || !res.ok) {
