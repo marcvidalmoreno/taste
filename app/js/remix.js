@@ -3,7 +3,7 @@
 // choose how close the result stays and how many, and which models make it. Template prompts, nothing spent before Make.
 // "More options": read and edit the prompts first (Codex writes them, ~15 s each), or write them yourself.
 // wordDiff is also used by the style editor.
-import { api, allStyles } from './api.js';
+import { api, allStyles, styles } from './api.js';
 import { allowance, meter, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
@@ -86,7 +86,13 @@ export function remixPictureButton() {
 
 export async function openRemix(src) {
   const all = await allStyles();
-  const styleName = all[src.style]?.name || '';
+  // A picture with no style (one of yours, or an older image): a Style picker at the top, "No style" first
+  // (20 Dec 2026). The pick goes into every image, so Keep works and the palette and subjects come from it.
+  src = { ...src, style: src.style || '' };
+  const pickable = src.style ? null : await styles();
+  const styleName = () => all[src.style]?.name || '';
+  const sub = () => (styleName() ? `${styleName()} · more images from this one, in its style` : 'more images from this one');
+  const subP = h('p', {}, sub());
   resetPreselect();
   const st = { axes: [], pal: 'random', combo: 'separate', extra: '', close: 'close', n: 3, models: [model()], touched: false, review: false, own: false,
     more: false, alw: null, pals: null, step: 1, kinds: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
@@ -97,7 +103,7 @@ export async function openRemix(src) {
     h('header', { class: 'var-head' },
       h('img', { src: thumbUrl(src.batch, src.file), alt: '' }),
       h('hgroup', {}, h('h3', {}, `Remix ${src.label}`),
-        h('p', {}, [styleName, styleName ? 'more images from this one, in its style' : 'more images from this one'].filter(Boolean).join(' · ')))),
+        subP)),
     body, foot));
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('keydown', (e) => {
@@ -138,6 +144,7 @@ export async function openRemix(src) {
     const total = st.n * Math.max(1, st.models.length);
     const extra = st.extra.trim();
     body.replaceChildren(...[
+      pickable && stylePanel(),
       // 1. what changes
       h('div', { class: 'rx-row' },
         h('span', { class: 'rx-label', id: 'rx-lbl-change' }, 'Change ', h('span', { class: 'muted small' }, '· pick none and you get one of each')),
@@ -185,7 +192,7 @@ export async function openRemix(src) {
         ])),
         h('p', { class: 'rx-will' }, h('strong', {}, `Will make ${plural(total, 'image')}`),
           st.models.length > 1 ? ` (${plural(st.n, 'image')} × ${st.models.length} models)` : '',
-          `: ${willWhat(p, extra)}. ${styleName ? `In the ${styleName} style; ` : ''}everything not picked stays; ${CLOSE_WORD[st.close]}.`,
+          `: ${willWhat(p, extra)}. ${styleName() ? `In the ${styleName()} style; ` : ''}everything not picked stays; ${CLOSE_WORD[st.close]}.`,
           st.review ? h('span', { class: 'muted' }, ' You read the prompts first.') : '',
           !src.prompt && !st.own ? h('span', { class: 'muted' }, ' The original has no prompt on record, so Codex reads the image first (about 30 s).') : '')),
       costBox(),
@@ -231,6 +238,26 @@ export async function openRemix(src) {
     return '';
   }
 
+  // ------------------------------------------------------------ style (only when the image has none)
+  function stylePanel() {
+    const keys = Object.keys(pickable).sort((a, b) => pickable[a].name.localeCompare(pickable[b].name));
+    const info = pickable[src.style];
+    return h('div', { class: 'rx-row' },
+      h('label', { class: 'rx-label', for: 'rx-style' }, 'Style ', h('span', { class: 'muted small' }, '· this picture has none yet')),
+      h('select', { id: 'rx-style', onChange: (e) => {
+        src.style = e.target.value;
+        subP.textContent = sub();
+        st.pals = null; st.pal = 'random';
+        if (src.style && !st.touched) { preselect(src.style); st.models = [model()]; }
+        if (st.axes.includes('palette')) loadPalettes();
+        draw('#rx-style');
+      } },
+      h('option', { value: '', selected: !src.style }, 'No style'),
+      keys.map((k) => h('option', { value: k, selected: k === src.style }, pickable[k].name))),
+      h('p', { class: 'muted small rx-hint' }, info ? (info.description || `Every image follows the ${info.name} style.`)
+        : 'Kept close to the picture, with no style rules. Pick a style to make the images in it (and to keep them as its examples).'));
+  }
+
   // ------------------------------------------------------------ palette and combine
   async function loadPalettes() {
     if (st.pals) return;
@@ -255,7 +282,7 @@ export async function openRemix(src) {
         pals.map((p, i) => h('button', { type: 'button', class: 'rx-pal', 'aria-pressed': String(st.pal === i), 'data-focus': `pal-${i}`, title: p.c.join(' '),
           onClick: () => { st.pal = i; draw(`[data-focus="pal-${i}"]`); }, 'aria-label': liked(p) ? `Palette from a liked image (${p.c.join(' ')})` : null }, sw(p.c), liked(p) ? '' : p.name))),
       h('p', { class: 'rx-hint muted small' }, !chosenPal()
-        ? 'A different palette per image, chosen to suit the style. Subject, framing and light stay.'
+        ? `A different palette per image, chosen to suit the ${src.style ? 'style' : 'picture'}. Subject, framing and light stay.`
         : (liked(chosenPal()) ? 'Every palette image uses this palette, taken from an image of this style you liked.'
           : `Every palette image uses ${chosenPal().name}, one of the style's other palettes.`)));
   }
