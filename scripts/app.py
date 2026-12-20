@@ -1545,10 +1545,22 @@ def pause_current(now=False, yields=False):
         threading.Thread(target=_pause_watch, args=(run_id, _pause_count()), daemon=True).start()
 
 
+def _image_logged(since):
+    """The image being made when Pause was pressed is written down too: Codex saves the PNG a few seconds before
+    its runs.csv row (style, prompt), and a run stopped in between left a picture with "no style" and Keep greyed
+    out (20 Dec 2026). The row is in once progress.py has no image in hand, or began the next one after `since`."""
+    prog = chat_run() or {}
+    if prog.get('batch') != CUR.get('batch') or not prog.get('running'):
+        return True
+    cur = prog.get('current')
+    return not cur or (cur.get('since') or 0) > since
+
+
 def _pause_watch(run_id, base):
     import time
+    since = time.time()
     while CUR.get('id') == run_id and CUR.get('running') and not CUR.get('paused'):
-        if _pause_count() > base:
+        if _pause_count() > base and _image_logged(since):
             return finish_pause(run_id, cut=True)
         time.sleep(1)
     finish_pause(run_id, cut=False)   # it ended by itself: nothing to queue again
@@ -1586,6 +1598,7 @@ def finish_pause(run_id, cut):
     started = bool(proc)
     if killed and spec.get('id') == run_id:   # a run that ended by itself has nothing to queue again
         folder = BASE / (spec.get('batch') or '')
+        log_unlogged(spec)
         names = [n for n in spec.get('expected') or [] if not (folder / f'{n}.png').exists() and n not in failed]
         if names:
             rest = rest_of(spec, names, started)
@@ -1608,6 +1621,34 @@ def finish_pause(run_id, cut):
         if CUR.get('id') == run_id:
             CUR['pausing'] = CUR['yielding'] = False
     _WAKE.set()
+
+
+def log_unlogged(spec):
+    """A run stopped between Codex saving a PNG and writing its runs.csv row (Pause now) leaves a picture with no
+    style: write the row for it, style from the run's own spec, so it rates and keeps like the others (20 Dec 2026)."""
+    batch = spec.get('batch') or ''
+    if DRY_RUN or not batch or not rate.RUNS.exists():
+        return
+    folder, rows = BASE / batch, batch_runs(batch)
+    jobs = {j.get('name'): j for j in spec.get('jobs') or []}
+    styles = spec.get('all_styles') or spec.get('styles') or []
+    for n in spec.get('expected') or []:
+        if n in rows or not (folder / f'{n}.png').exists():
+            continue
+        job = jobs.get(n) or {}
+        style = job.get('style') or next((st for st in styles if n.startswith(st + '-') and n[len(st) + 1:].isdigit()), '')
+        try:
+            from PIL import Image
+            w, h = Image.open(folder / f'{n}.png').size
+        except Exception:
+            w = h = ''
+        now = time.localtime()
+        import codex_run
+        row = {'date': time.strftime('%Y-%m-%d', now), 'time': time.strftime('%H:%M', now), 'batch': batch, 'name': n,
+               'mode': job.get('mode') or 'test', 'style': style, 'change': job.get('change') or '', 'ok': 'yes',
+               'width': w, 'height': h, 'prompt': job.get('prompt') or '', 'route': spec.get('route') or 'codex'}
+        with open(rate.RUNS, 'a', encoding='utf-8', newline='') as fh:   # rate.RUNS: the e2e check's fake copy too
+            csv.writer(fh).writerow([row.get(k, '') for k in codex_run.HEADER])
 
 
 def rest_of(spec, names, started):
