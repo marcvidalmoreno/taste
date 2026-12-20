@@ -3,14 +3,20 @@
 // ~15 s), shown field by field with the changed words marked; untick what you don't want, then apply. Or skip
 // Codex and add your words as they are, as a "lean towards" or an "avoid" line. Applying rewrites
 // taste/styles/<style>.json, rebuilds taste.json, and every image made after that uses it. Each edit can be undone.
+// Pictures (20 Dec 2026): add 1-8 pictures (choose, drop, paste, or "Use this image" when opened from an image) and
+// Codex shifts the style's words towards them in one clear step, the palette moves ~60% towards their colours; the
+// pictures join the style's reference images. Words are optional then. Undo takes the pictures out again.
 import { api, styles, archivedStyles, refreshStyles } from './api.js';
+import { shrink } from './newstyle.js';
 import { wordDiff } from './remix.js';
 import { openFork } from './forkstyle.js';
-import { h, thumbUrl, toast, showError } from './ui.js';
+import { h, thumbUrl, imgUrl, toast, showError, plural } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
 
 export const FIELDS = { description: 'Description', light: 'Light', composition: 'Composition', camera_or_medium: 'Medium',
   mood: 'Mood', texture_detail: 'Detail', prefer: 'Lean towards', avoid: 'Avoid', subjects: 'Subjects' };
+export const fieldLabel = (k) => (k === 'palette' ? 'Palette' : FIELDS[k] || k);
+const MAX = 8;   // MAX_REFS in app.py
 const QUICK = ['fewer elements, more empty space', 'less repetition of the same motif', 'more variety between images',
   'simpler compositions', 'less busy detail', 'calmer, fewer colours'];
 
@@ -22,7 +28,7 @@ export async function openStyleEdit(ctx) {
     const off = (await archivedStyles())[ctx.style];
     return showError(new Error(off ? `${off.name} is switched off. Switch it on in Styles to change it.` : 'This image has no style on record.'));
   }
-  const st = { step: 1, change: '', busy: 0, proposal: null, how: 'codex', words: 'prefer', skip: new Set() };
+  const st = { step: 1, change: '', busy: 0, proposal: null, how: 'codex', words: 'prefer', skip: new Set(), images: [], useThis: false, shown: [] };
   const body = h('div');
   const foot = h('footer');
   let mainBtn;
@@ -34,6 +40,10 @@ export async function openStyleEdit(ctx) {
         h('p', {}, 'Every image made in this style after you apply it'))),
     body, foot));
   dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+    if (files.length && st.step === 1) { e.preventDefault(); add(files); }
+  });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && mainBtn && !mainBtn.disabled) { e.preventDefault(); mainBtn.click(); } });
   document.body.append(dlg);
   dlg.showModal();
@@ -51,14 +61,53 @@ export async function openStyleEdit(ctx) {
   function stepOne() {
     return [
       h('label', { class: 'nr-label', for: 'se-change' }, `What should change in ${s.name}?`),
-      h('textarea', { id: 'se-change', rows: 3, maxlength: 400, placeholder: 'e.g. fewer elements in the frame, less repetition of the same tower',
+      h('textarea', { id: 'se-change', rows: 3, maxlength: 400,
+        placeholder: count() ? 'Optional: what to take from the pictures, e.g. their light and calm, not the subject' : 'e.g. fewer elements in the frame, less repetition of the same tower',
         onInput: (e) => { st.change = e.target.value; drawFoot(); } }, st.change),
       h('div', { class: 'quick', 'aria-label': 'Quick picks: add to the change' }, QUICK.map((q) => h('button', { type: 'button', class: 'chip-btn',
         onClick: () => { st.change = st.change.trim() ? `${st.change.trim().replace(/[,.]$/, '')}, ${q}` : q; draw('#se-change'); } }, '+ ', q))),
-      h('p', { class: 'muted small' }, 'Codex reads the whole style and proposes the smallest edit that makes this felt in every image. You see it before anything changes.'),
+      picturesArea(),
+      h('p', { class: 'muted small' }, count() ? 'Codex looks at the pictures and shifts the style clearly towards them: words and colours. You see it before anything changes; the pictures then stay with the style as its references.'
+        : 'Codex reads the whole style and proposes the smallest edit that makes this felt in every image. You see it before anything changes.'),
       isLocalOnly() && h('p', { class: 'notice small local-note' }, LOCAL_NOTE, ' ', h('a', { href: '#/models' }, 'Models page')),
       h('details', { class: 'small current' }, h('summary', {}, 'How the style reads now'), currentFacts()),
     ];
+  }
+
+  // ------------------------------------------------------------ pictures that shift the style
+
+  function count() { return st.images.length + (st.useThis ? 1 : 0); }
+
+  async function add(files) {
+    const room = MAX - count();
+    const pics = [...files].filter((f) => f.type.startsWith('image/'));
+    if (!pics.length) return toast('Only images can be added.', { tone: 'error' });
+    if (pics.length > room) toast(`${MAX} pictures at most: ${room <= 0 ? 'none' : room === 1 ? 'only the first one' : `the first ${room}`} added.`);
+    for (const f of pics.slice(0, Math.max(0, room))) {
+      try { st.images.push(await shrink(f)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
+    }
+    draw();
+  }
+
+  function picturesArea() {
+    const input = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, id: 'se-pics',
+      onChange: (e) => { add(e.target.files); e.target.value = ''; } });
+    const zone = h('div', { class: 'drop-zone se-pics' + (st.images.length ? ' has-images' : ''),
+      onDragover: (e) => { e.preventDefault(); zone.classList.add('is-over'); },
+      onDragleave: () => zone.classList.remove('is-over'),
+      onDrop: (e) => { e.preventDefault(); zone.classList.remove('is-over'); add(e.dataTransfer.files); } },
+      st.images.map((src, i) => h('figure', { class: 'ref-tile' }, h('img', { src, alt: `Picture ${i + 1}` }),
+        h('button', { type: 'button', class: 'ref-remove', 'aria-label': `Remove picture ${i + 1}`,
+          onClick: () => { st.images.splice(i, 1); draw(); } }, '×'))),
+      count() < MAX && h('button', { type: 'button', class: 'drop-add', onClick: () => input.click() },
+        h('strong', {}, st.images.length ? '+ Add another' : 'Add pictures'),
+        h('span', { class: 'muted small' }, st.images.length ? `up to ${MAX}` : `choose, drop or paste · up to ${MAX}`)),
+      input);
+    return h('div', { class: 'se-pictures' },
+      h('span', { class: 'nr-label' }, 'Pictures that show where it should go (optional)', count() ? h('span', { class: 'muted small' }, ` · ${count()} of ${MAX}`) : ''),
+      ctx.file && h('label', { class: 'nr-check se-use' }, h('input', { type: 'checkbox', id: 'se-use-this', checked: st.useThis, disabled: !st.useThis && count() >= MAX,
+        onChange: (e) => { st.useThis = e.target.checked; draw(); } }), h('img', { src: thumbUrl(ctx.batch, ctx.file), alt: '' }), ' Use this image'),
+      zone);
   }
 
   function currentFacts() {
@@ -67,7 +116,7 @@ export async function openStyleEdit(ctx) {
   }
 
   function footOne() {
-    mainBtn = h('button', { onClick: propose });
+    mainBtn = h('button', { onClick: propose, id: 'se-propose' });
     const words = h('button', { class: 'secondary outline', onClick: () => { st.how = 'words'; st.step = 2; draw(); },
       title: 'No Codex: your words go into the style as they are' }, 'Add my words as they are');
     queueMicrotask(drawFoot);
@@ -78,12 +127,16 @@ export async function openStyleEdit(ctx) {
 
   function drawFoot() {
     if (st.step !== 1 || !mainBtn) return;
-    const ready = !!st.change.trim();
+    const ready = !!st.change.trim() || count() > 0;
     mainBtn.disabled = !ready || !!st.busy || isLocalOnly();
     mainBtn.title = isLocalOnly() ? LOCAL_NOTE : '';
     mainBtn.setAttribute('aria-busy', st.busy ? 'true' : 'false');
-    mainBtn.textContent = st.busy ? `Codex is reading the style… ${st.busy} s` : 'Propose the edit';
-    foot.querySelector('.secondary.outline').disabled = !ready || !!st.busy;
+    mainBtn.textContent = st.busy ? `Codex is ${count() ? 'looking at the pictures' : 'reading the style'}… ${st.busy} s` : 'Propose the edit';
+    const words = foot.querySelector('.secondary.outline');   // words as they are: words only, never with pictures
+    words.disabled = !st.change.trim() || !!st.busy || count() > 0;
+    words.title = count() ? 'Pictures need Codex: remove them to add your words as they are' : 'No Codex: your words go into the style as they are';
+    const fork = foot.querySelector('.ghost.small');
+    if (fork) fork.disabled = count() > 0 || !!st.busy;
   }
 
   async function propose() {
@@ -92,8 +145,10 @@ export async function openStyleEdit(ctx) {
     drawFoot();
     const tick = setInterval(() => { st.busy = Math.max(1, Math.round((Date.now() - t0) / 1000)); drawFoot(); }, 1000);
     try {
-      st.proposal = await api('style/propose', { method: 'POST', body: { style: ctx.style, change: st.change } });
-      st.how = 'codex';
+      const images = [...(st.useThis ? [await thisImage()] : []), ...st.images];
+      st.proposal = await api('style/propose', { method: 'POST', body: { style: ctx.style, change: st.change, ...(images.length ? { images } : {}) } });
+      st.how = st.proposal.draft ? 'pictures' : 'codex';
+      st.shown = images;
       st.skip = new Set();
       st.step = 2;
     } catch (err) {
@@ -103,6 +158,12 @@ export async function openStyleEdit(ctx) {
       st.busy = 0;
       draw();
     }
+  }
+
+  async function thisImage() {   // the image the dialog was opened from, shrunk like the others
+    const r = await fetch(imgUrl(ctx.batch, ctx.file));
+    if (!r.ok) throw new Error('This image could not be read.');
+    return shrink(await r.blob());
   }
 
   // ------------------------------------------------------------ step 2: read the edit, choose, apply
@@ -129,6 +190,8 @@ export async function openStyleEdit(ctx) {
     }
     const p = st.proposal;
     return [
+      st.how === 'pictures' && h('div', { class: 'ref-strip', 'aria-label': 'Your pictures' }, st.shown.map((src) => h('img', { src, alt: '' }))),
+      st.how === 'pictures' && h('p', { class: 'muted small' }, `${plural(st.shown.length, 'picture')} will join ${s.name}'s reference images. Undo takes them out again.`),
       p.summary && h('p', { class: 'remix-summary' }, h('strong', {}, 'Codex: '), p.summary, p.dry_run ? '' : h('span', { class: 'muted' }, ` · ${p.seconds} s`)),
       h('p', { class: 'muted small' }, 'Added words marked, removed ones struck through. Untick a field to leave it as it is.'),
       ...Object.entries(p.changes).map(([k, v]) => fieldDiff(k, p.before[k], v, true)),
@@ -139,10 +202,11 @@ export async function openStyleEdit(ctx) {
     const on = !st.skip.has(k);
     return h('section', { class: 'field-diff' + (on ? '' : ' is-off') },
       h('div', { class: 'field-head' },
-        tickable ? h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', checked: on,
-          onChange: (e) => { e.target.checked ? st.skip.delete(k) : st.skip.add(k); draw(); } }), h('strong', {}, FIELDS[k] || k))
-          : h('strong', {}, FIELDS[k] || k)),
-      diffValue(before, after));
+        tickable ? h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', checked: on, 'data-field': k,
+          onChange: (e) => { e.target.checked ? st.skip.delete(k) : st.skip.add(k); draw(); } }), h('strong', {}, fieldLabel(k)),
+          k === 'palette' && h('span', { class: 'muted small' }, ' · about 60% of the way towards the pictures'))
+          : h('strong', {}, fieldLabel(k))),
+      changeDiff(k, before, after));
   }
 
   function footTwo() {
@@ -156,7 +220,8 @@ export async function openStyleEdit(ctx) {
     mainBtn.setAttribute('aria-busy', 'true');
     try {
       const rec = await api('style/apply', { method: 'POST', body: { style: ctx.style, changes: changes(), change: st.change,
-        summary: st.how === 'codex' ? st.proposal.summary : '', how: st.how, source: ctx.batch ? { batch: ctx.batch, name: ctx.name } : null } });
+        summary: st.how === 'words' ? '' : st.proposal.summary, how: st.how, draft: st.how === 'pictures' ? st.proposal.draft : undefined,
+        source: ctx.batch ? { batch: ctx.batch, name: ctx.name } : null } });
       await refreshStyles();
       dlg.close();
       ctx.onApplied?.(rec);
@@ -174,8 +239,17 @@ export async function undoEdit(rec, after) {
     await api('style/undo', { method: 'POST', body: { id: rec.id } });
     await refreshStyles();
     after?.();
-    toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is off the Taste page' : 'Style edit undone');
+    toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is off the Taste page'
+      : rec.how === 'pictures' ? 'Style edit undone: its pictures are out of the references' : 'Style edit undone');
   } catch (err) { showError(err); }
+}
+
+// A palette as before / after swatches; every other field as marked words (diffValue).
+export function changeDiff(k, before, after) {
+  if (k !== 'palette') return diffValue(before, after);
+  const row = (label, cols) => h('div', { class: 'pal-row' }, h('span', { class: 'muted small' }, label),
+    h('div', { class: 'swatches ns-palette', role: 'list', 'aria-label': label }, (cols || []).map((c) => h('span', { role: 'listitem', title: c }, h('i', { style: { background: c } }), h('code', {}, c)))));
+  return h('div', { class: 'pal-diff' }, row('Before', before), row('After', after));
 }
 
 // Before / after of one field: text with words marked; a list item by item (same length: paired; else kept,

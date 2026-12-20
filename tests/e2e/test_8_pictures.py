@@ -1,0 +1,128 @@
+"""Change the style with pictures (20 Dec 2026): 1-8 pictures shift a style's words and palette (Codex is never asked
+here: the check's app runs with --dry-run, a stand-in). Apply writes the style file, keeps the pictures as the style's
+references and logs `how: pictures` + `fed`; Undo restores the file and moves the pictures aside, never deletes them."""
+import colorsys, json
+
+from conftest import B1, BASE, COPY, api, assert_no_bad_text, go, post
+
+TIN, MEADOW = 'tin-harbour', 'quiet-meadow'
+
+
+def style_json(key):
+    return json.loads((COPY / 'taste' / 'styles' / f'{key}.json').read_text(encoding='utf-8'))
+
+
+def pictures(tmp_path, n, hue=0.07):
+    """n warm, busy pictures (many colours, so a palette can be measured from them)."""
+    from PIL import Image
+    out = []
+    for i in range(n):
+        im = Image.new('RGB', (64, 64))
+        for x in range(64):
+            for y in range(64):
+                r, g, b = colorsys.hsv_to_rgb((hue + ((x // 8) * 0.03 + y // 16 * 0.02) + i * 0.01) % 1, 0.45 + (y % 16) / 30, 0.45 + (x % 8) / 14)
+                im.putpixel((x, y), (int(r * 255), int(g * 255), int(b * 255)))
+        p = tmp_path / f'shift-{i}.png'
+        im.save(p)
+        out.append(str(p))
+    return out
+
+
+def log_entry(eid):
+    return next(e for e in json.loads((BASE / 'style-edits.json').read_text(encoding='utf-8')) if e['id'] == eid)
+
+
+def refs(key):
+    folder = BASE / 'references' / key
+    return sorted(p.name for p in folder.glob('ref-*.jpg')) if folder.is_dir() else []
+
+
+def test_pictures_shift_a_style_from_a_taste_card_then_undo(page, watch, tmp_path):
+    original = style_json(TIN)
+    files = pictures(tmp_path, 2)
+    refs_before = refs(TIN)
+    go(page, '/taste')
+    page.locator(f'#style-{TIN}').locator('button', has_text='Change this style…').click()
+    page.wait_for_selector('dialog[open] .se-pics')
+    assert page.locator('dialog[open] #se-use-this').count() == 0   # opened from a card: no image to use
+    assert page.locator('#se-propose').is_disabled()                # no words and no pictures
+    page.set_input_files('dialog[open] #se-pics', files)
+    page.wait_for_function("() => document.querySelectorAll('dialog[open] .se-pics .ref-tile').length === 2")
+    assert page.locator('#se-propose').is_enabled()                 # pictures alone are enough
+    assert page.locator('dialog[open] footer .secondary.outline').is_disabled()   # "words as they are" is words only
+    page.click('#se-propose')
+    page.wait_for_selector('dialog[open] .pal-diff', timeout=30000)
+    text = page.inner_text('dialog[open]')
+    assert '2 pictures will join' in text and 'about 60%' in text, text[:400]
+    assert page.locator('dialog[open] .pal-diff .swatches i').count() == 2 * len(original['palette'])   # same number of colours, before and after
+    page.click('dialog[open] footer button:has-text("Apply to the style")')
+    page.wait_for_selector('#toasts button:has-text("Undo")', timeout=15000)
+
+    now = style_json(TIN)
+    assert now['palette'] != original['palette'] and len(now['palette']) == len(original['palette'])
+    assert now['prefer'] != original.get('prefer') and now['description'] != original['description']
+    rec = next(e for e in reversed(json.loads((BASE / 'style-edits.json').read_text(encoding='utf-8'))) if e['style'] == TIN)
+    assert rec['how'] == 'pictures' and len(rec['fed']) == 2 and 'palette' in rec['before'] and 'palette' in rec['after'], rec
+    assert refs(TIN) == sorted(refs_before + rec['fed']) and all(f.startswith('ref-') for f in rec['fed'])
+
+    go(page, f'/styles/{TIN}')
+    tl = page.inner_text('.timeline')
+    assert 'Fed 2 pictures' in tl, tl
+    assert page.locator('.timeline .fed-strip img').count() == 2
+    assert page.locator('.doc-refs img').count() == len(refs(TIN))   # the style page's references include the fed ones
+    assert_no_bad_text(page, 'style page after pictures')
+
+    page.locator('.timeline li', has_text='Fed 2 pictures').locator('button', has_text='View').click()   # a version: the palette of that step
+    page.wait_for_selector('.viewing')
+    watch.assert_clean('pictures: card to style page')
+
+    status, undone = post(page, 'style/undo', {'id': rec['id']})
+    assert status == 200 and undone['undone'], undone
+    assert style_json(TIN) == original, 'Undo must leave the style file as it was'
+    assert refs(TIN) == sorted(refs_before)
+    aside = sorted(p.name for p in (BASE / 'removed-styles' / f'{TIN}-{rec["id"]}-fed').glob('ref-*.jpg'))
+    assert aside == sorted(rec['fed']), 'the pictures are moved aside, not deleted'
+    assert log_entry(rec['id'])['undone'] is True
+    hist = api(page, f'styles/history/{TIN}')
+    assert not [e for e in hist['events'] if e['id'] == rec['id'] and e.get('fed')]   # no thumbnails of pictures that left
+
+
+def test_use_this_image_and_unticking_the_palette(page, watch, tmp_path):
+    original = style_json(MEADOW)
+    name = api(page, f'batch/{B1}')['items'][0]['name']
+    go(page, f'/b/{B1}/{name}', wait='dialog.viewer[open] .canvas img')
+    page.keyboard.press('e')
+    page.wait_for_selector('dialog.style-edit[open] #se-use-this')
+    assert page.locator('#se-propose').is_disabled()
+    page.check('#se-use-this')
+    assert page.locator('#se-propose').is_enabled()                 # this image alone is a picture
+    page.set_input_files('dialog.style-edit[open] #se-pics', pictures(tmp_path, 1, hue=0.55))
+    page.wait_for_function("() => document.querySelectorAll('dialog.style-edit[open] .se-pics .ref-tile').length === 1")
+    page.fill('#se-change', 'take the cool light, not the subject')
+    page.click('#se-propose')
+    page.wait_for_selector('dialog.style-edit[open] .pal-diff', timeout=30000)
+    assert '2 pictures will join' in page.inner_text('dialog.style-edit[open]')
+    page.uncheck('dialog.style-edit[open] input[data-field="palette"]')       # the palette can be left as it is, like any field
+    page.click('dialog.style-edit[open] footer button:has-text("Apply to the style")')
+    page.wait_for_selector('#toasts button:has-text("Undo")', timeout=15000)
+    now = style_json(MEADOW)
+    assert now['palette'] == original['palette'], 'an unticked palette stays'
+    rec = next(e for e in reversed(json.loads((BASE / 'style-edits.json').read_text(encoding='utf-8'))) if e['style'] == MEADOW)
+    assert rec['how'] == 'pictures' and len(rec['fed']) == 2 and 'palette' not in rec['after'] and rec['source']['batch'] == B1, rec
+    page.click('#toasts button:has-text("Undo")')
+    page.wait_for_function("() => /Style edit undone/.test(document.body.innerText)", timeout=10000)
+    assert style_json(MEADOW) == original and not [f for f in refs(MEADOW) if f in rec['fed']]
+    watch.assert_clean('use this image')
+
+
+def test_the_palette_only_changes_for_edits_from_pictures(page):
+    """Words and Codex edits cannot touch the colours; pictures need a draft; a pictures edit cannot fake palettes."""
+    status, text = post(page, 'style/apply', {'style': TIN, 'changes': {'palette': ['#111111', '#222222', '#333333']}, 'change': 'x', 'how': 'words'})
+    assert status == 400 and 'cannot be edited' in str(text), text
+    status, text = post(page, 'style/apply', {'style': TIN, 'changes': {'palette': ['#111111', '#222222', '#333333']}, 'change': 'x',
+                                              'how': 'pictures', 'draft': '123'})
+    assert status == 404 and 'gone' in str(text), text
+    status, text = post(page, 'style/propose', {'style': TIN, 'images': ['data:image/png;base64,iVBORw0KGgo='] * 9})
+    assert status == 400 and '8 images at most' in str(text)
+    status, text = post(page, 'style/propose', {'style': TIN})
+    assert status == 400 and 'say what should change' in str(text)

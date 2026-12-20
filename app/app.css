@@ -979,3 +979,15 @@ dialog.remix .rx-chips[role=group], dialog.remix .rx-pals[role=group] { display:
 /* Character counter under limited text boxes (27 Nov 2026): quiet until 60 % full, amber from 90 % or after a cut paste. */
 .char-count { display: block; text-align: right; font-size: .75rem; line-height: 1.2; color: var(--pico-muted-color); font-variant-numeric: tabular-nums; }
 .char-count.near { color: var(--almost); }
+
+/* Change the style, with pictures (20 Dec 2026): smaller tiles so 8 fit, before / after swatches, the strip of fed pictures */
+.style-edit .se-pics .ref-tile { flex: 0 1 6.5rem; min-width: 0; }
+.style-edit .se-pics .ref-tile img { height: 5rem; }
+.style-edit .se-pics .drop-add { flex: 1 1 8rem; min-width: 0; }
+.style-edit .se-use { display: flex; align-items: center; gap: .5rem; margin: .25rem 0 .5rem; }
+.style-edit .se-use img { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: 4px; }
+.style-edit .ref-strip img { height: 3.6rem; width: 3.6rem; max-width: 100%; }
+.pal-diff { display: grid; gap: .5rem; }
+.pal-row { display: grid; grid-template-columns: 3.5rem 1fr; align-items: center; gap: .5rem; min-width: 0; }
+.fed-strip { margin: .35rem 0 0; }
+.fed-strip img { width: 2.6rem; height: 2.6rem; }

@@ -16,7 +16,7 @@ export const LISTS = [['light', 'Light'], ['composition', 'Composition'], ['mood
   ['avoid', 'Avoid'], ['subjects', 'Subjects']];
 
 // Shrink in the browser (longest side 1280 px, JPEG): a phone photo of 8 MB travels as ~300 KB.
-async function shrink(file) {
+export async function shrink(file) {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });

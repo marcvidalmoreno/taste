@@ -28,7 +28,7 @@
  "POST api/reveal": "skip: opens Windows Explorer",
  "POST api/notes/delete": "skip: not tested yet (27 Nov 2026)",
  "POST api/notes": "test_leave_a_note",
- "POST api/style/propose": "skip: asks Codex (allowance)",
+ "POST api/style/propose": "test_pictures_shift_a_style_from_a_taste_card_then_undo",
  "POST api/style/apply": "test_view_restore_and_undo_leave_the_file_as_it_was",
  "POST api/style/undo": "test_view_restore_and_undo_leave_the_file_as_it_was",
  "POST api/style/new/propose": "test_new_style_palette_grows_when_the_notes_ask",

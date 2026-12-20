@@ -130,7 +130,7 @@ function switchFor(r, redo) {
 
 // ---- history panel
 
-const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', merge: 'Made from', 'merge-out': 'Merged into', commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', restore: 'Restored', off: 'Switched off', on: 'Switched on' };
+const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', merge: 'Made from', 'merge-out': 'Merged into', commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', restore: 'Restored', pictures: 'Fed pictures', off: 'Switched off', on: 'Switched on' };
 const ofText = (e) => (e.of ? ` ${e.of}${e.of_version ? ', ' + shortDate(e.of_version.slice(0, 10)) : ''}` : '');
 const when = (at) => `${shortDate(at.slice(0, 10))} ${at.slice(11)}`;
 
@@ -196,7 +196,7 @@ function docBlock(d, ev, act) {
       h('button', { type: 'button', class: 'secondary outline small-btn', onClick: () => act.back() }, 'Back to now')),
     h('div', { class: 'doc-top' },
       h('div', { class: 'doc-palette' }, h('h3', {}, 'Palette'),
-        (d.palette || []).length ? h('div', { class: 'swatches ns-palette', role: 'list' }, d.palette.map((c) => h('span', { role: 'listitem', title: c }, h('i', { style: { background: c } }), h('code', {}, c))))
+        ((v && v.recipe.palette) || d.palette || []).length ? h('div', { class: 'swatches ns-palette', role: 'list' }, ((v && v.recipe.palette) || d.palette).map((c) => h('span', { role: 'listitem', title: c }, h('i', { style: { background: c } }), h('code', {}, c))))
           : h('p', { class: 'muted small' }, 'No palette on record.')),
       refs.length > 0 && h('div', { class: 'doc-refs' }, h('h3', {}, `Made from ${plural(refs.length, 'reference image')}`),
         h('div', { class: 'ref-strip' }, refs.map((u, i) => h('a', { href: u, target: '_blank', rel: 'noopener', title: `Reference image ${i + 1}` },
@@ -218,8 +218,9 @@ function timeline(d, act) {
   const locked = d.on ? '' : 'Switch the style on in the list first';
   return h('ol', { class: 'timeline' }, d.events.map((e, i) => h('li', { class: e.undone ? 'is-undone' : '' },
     h('span', { class: 'ev-num', title: 'Marked on the chart with this number' }, i + 1),
-    h('div', {}, h('div', {}, h('strong', {}, KIND[e.kind] || e.kind, ofText(e)), ' ', h('span', { class: 'muted small' }, `${when(e.at)}${e.undone ? ' · undone' : ''}${e.version && e.version.current ? ' · current' : ''}`)),
+    h('div', {}, h('div', {}, h('strong', {}, e.kind === 'pictures' ? `Fed ${plural(e.fed_n || 0, 'picture')}` : KIND[e.kind] || e.kind, ofText(e)), ' ', h('span', { class: 'muted small' }, `${when(e.at)}${e.undone ? ' · undone' : ''}${e.version && e.version.current ? ' · current' : ''}`)),
       e.title && h('div', { class: 'small' }, e.title),
+      e.fed?.length > 0 && h('div', { class: 'ref-strip fed-strip', 'aria-label': 'The pictures it was fed' }, e.fed.map((u, i) => h('a', { href: u, target: '_blank', rel: 'noopener', title: `Picture ${i + 1}` }, h('img', { src: u, alt: `Fed picture ${i + 1}`, loading: 'lazy' })))),
       e.detail && h('div', { class: 'small muted' }, e.detail),
       e.before && h('div', { class: 'small ba' }, h('span', { class: 'muted' }, 'Before '), seg(e.before), h('span', { class: 'muted' }, '  →  After '), seg(e.after)),
       e.version && h('div', { class: 'ver-actions' },

@@ -6,7 +6,7 @@
 import { h, thumbUrl, plural, RATING_LABELS, showError, toast } from './ui.js';
 import { loadGallery, openLarge, galleryHref } from './gallery.js';
 import { openNote } from './notes.js';
-import { openStyleEdit, undoEdit, diffValue, FIELDS } from './styleedit.js';
+import { openStyleEdit, undoEdit, diffValue, changeDiff, fieldLabel } from './styleedit.js';
 import { api, refreshStyles } from './api.js';
 import { openNewStyle } from './newstyle.js';
 import { openFork } from './forkstyle.js';
@@ -135,12 +135,12 @@ function editsSlot(key) {
         return `Changed from the app: ${plural(on, 'edit')}${off ? ` (${off} undone)` : ''}`; })()),
       h('ul', { class: 'plain' }, edits.map((e) => h('li', { class: e.undone ? 'is-undone' : '' },
         h('div', { class: 'edit-line' },
-          h('span', {}, h('strong', {}, `“${e.change}”`), ' ', h('span', { class: 'muted small' },
-            `${e.at.slice(8, 10)}/${e.at.slice(5, 7)} ${e.at.slice(11)} · ${{ codex: 'Codex edit', new: 'created from references', fork: 'forked', merge: 'merged' }[e.how] || 'your words'}${e.undone ? ' · undone' : ''}`)),
+          h('span', {}, h('strong', {}, e.change ? `“${e.change}”` : `Fed ${plural((e.fed || []).length, 'picture')}`), ' ', h('span', { class: 'muted small' },
+            `${e.at.slice(8, 10)}/${e.at.slice(5, 7)} ${e.at.slice(11)} · ${{ codex: 'Codex edit', pictures: 'fed pictures', new: 'created from references', fork: 'forked', merge: 'merged' }[e.how] || 'your words'}${e.undone ? ' · undone' : ''}`)),
           !e.undone && h('button', { class: 'ghost small', onClick: () => undoEdit(e, () => renderTaste(document.getElementById('view'), key)) }, 'Undo')),
         e.how === 'new' || e.how === 'fork' || e.how === 'merge' ? (e.summary && h('p', { class: 'muted small' }, e.summary))
-          : h('details', { class: 'small' }, h('summary', {}, e.summary || Object.keys(e.after).map((k) => FIELDS[k] || k).join(', ')),
-            Object.keys(e.after).map((k) => [h('p', { class: 'muted' }, FIELDS[k] || k), diffValue(e.before[k], e.after[k])])))))));
+          : h('details', { class: 'small' }, h('summary', {}, e.summary || Object.keys(e.after).map(fieldLabel).join(', ')),
+            Object.keys(e.after).map((k) => [h('p', { class: 'muted' }, fieldLabel(k)), changeDiff(k, e.before[k], e.after[k])])))))));
   }).catch(() => {});
   return box;
 }

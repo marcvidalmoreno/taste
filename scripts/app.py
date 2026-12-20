@@ -1995,17 +1995,30 @@ def spec_variations(body):
 STYLE_EDITS = BASE / 'style-edits.json'   # [{id, style, at, change, summary, before, after, source, undone}]
 EDITABLE = ('description', 'light', 'composition', 'camera_or_medium', 'mood', 'texture_detail', 'prefer', 'avoid',
             'subjects')
-FIELD_NAMES = {'description': 'Description', 'light': 'Light', 'composition': 'Composition', 'camera_or_medium': 'Medium',
+PICTURE_ONLY = ('palette', 'palettes')   # a style edit may change the colours only when it came from pictures (20 Dec 2026)
+VERSIONED = EDITABLE + PICTURE_ONLY      # what the edit log steps back through (so View / Restore get the colours right)
+FIELD_NAMES = {'palette': 'Palette', 'palettes': 'Palettes', 'description': 'Description', 'light': 'Light', 'composition': 'Composition', 'camera_or_medium': 'Medium',
                'mood': 'Mood', 'texture_detail': 'Detail', 'prefer': 'Lean towards', 'avoid': 'Avoid', 'subjects': 'Subjects'}
 
 
-def check_changes(style, changes):
-    """Only known fields, same type as now (a list stays a list of short phrases), something really different."""
+def check_changes(style, changes, pictures=False):
+    """Only known fields, same type as now (a list stays a list of short phrases), something really different.
+    pictures: the edit came from pictures, so the palette may change too; palettes[0] then follows it (never taken
+    from the page)."""
     now = style_file(style)
     if not isinstance(changes, dict) or not changes:
         raise ApiError(400, 'nothing to change')
     out = {}
     for k, v in changes.items():
+        if pictures and k in PICTURE_ONLY:
+            if k == 'palettes':
+                continue
+            pal = [str(c).lower() for c in v if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX] if isinstance(v, list) else []
+            if len(pal) < 3:
+                raise ApiError(400, 'the palette needs at least 3 colours')
+            if pal != now.get('palette'):
+                out['palette'] = pal
+            continue
         if k not in EDITABLE:
             raise ApiError(400, f'"{k}" cannot be edited here')
         if isinstance(v, list):
@@ -2024,6 +2037,8 @@ def check_changes(style, changes):
             out[k] = v
     if not out:
         raise ApiError(400, 'that is how the style already reads')
+    if 'palette' in out and isinstance(now.get('palettes'), list) and now['palettes']:
+        out['palettes'] = [out['palette']] + now['palettes'][1:]
     return now, out
 
 
@@ -2041,16 +2056,59 @@ def write_style(style, data):
         raise ApiError(500, 'build_taste.py failed: ' + (r.stderr or r.stdout).strip()[-300:])
 
 
-def apply_style_edit(style, changes, change_text, summary, source, how):
+def blend_palette(current, measured, share=0.6):
+    """The style's palette moved `share` of the way towards colours measured from pictures (20 Dec 2026): each current
+    colour is paired with its nearest measured colour (each used once while there are enough, nearest pairs first)
+    and mixed in RGB. The count and the order stay those of the current palette."""
+    rgb = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]  # noqa: E731
+    cur, pic = [rgb(c) for c in current], [rgb(c) for c in measured]
+    dist = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b))  # noqa: E731
+    pairs = sorted(((dist(c, p), i, j) for i, c in enumerate(cur) for j, p in enumerate(pic)))
+    pick, used = {}, set()
+    for _, i, j in pairs:
+        if i not in pick and j not in used:
+            pick[i] = j
+            used.add(j)
+    for i, c in enumerate(cur):   # more current colours than measured ones: the nearest one again
+        if i not in pick:
+            pick[i] = min(range(len(pic)), key=lambda j: dist(c, pic[j]))
+    mix = lambda c, p: '#%02x%02x%02x' % tuple(round(a * (1 - share) + b * share) for a, b in zip(c, p))  # noqa: E731
+    return [mix(c, pic[pick[i]]) for i, c in enumerate(cur)]
+
+
+def move_fed(style, draft):
+    """The draft's pictures join the style's references as the next ref-N.jpg numbers; returns their file names."""
+    import re as _re
+    folder = draft_folder(draft)
+    dest = REFS / style
+    dest.mkdir(parents=True, exist_ok=True)
+    top = max([int(_re.sub(r'\D', '', p.name) or 0) for p in dest.glob('ref-*.jpg')] or [0])
+    fed = []
+    for p in sorted(folder.glob('ref-*.jpg'), key=lambda p: int(_re.sub(r'\D', '', p.name) or 0)):
+        top += 1
+        os.replace(p, dest / f'ref-{top}.jpg')
+        fed.append(f'ref-{top}.jpg')
+    try:
+        folder.rmdir()
+    except OSError:
+        pass
+    return fed
+
+
+def apply_style_edit(style, changes, change_text, summary, source, how, draft=None):
     import time
     with LOCK:
-        now, changes = check_changes(style, changes)
+        pictures = how == 'pictures'
+        if pictures:
+            draft_folder(draft)   # the pictures must still be there
+        now, changes = check_changes(style, changes, pictures)
         before = {k: now.get(k) for k in changes}
         write_style(style, {**now, **changes})
+        fed = move_fed(style, draft) if pictures else None
         edits = read_json(STYLE_EDITS, [])
         rec = {'id': f'{int(time.time() * 1000)}', 'style': style, 'at': time.strftime('%Y-%m-%d %H:%M'),
                'change': clean(change_text, 400), 'summary': clean(summary, 200), 'how': how,
-               'before': before, 'after': changes, 'source': source, 'undone': False}
+               'before': before, 'after': changes, 'source': source, 'undone': False, **({'fed': fed} if pictures else {})}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
     return rec
@@ -2081,6 +2139,14 @@ def undo_style_edit(eid):
         if rec.get('order'):   # a Restore that dropped a field: the file comes back with its keys where they were (18 Dec 2026)
             restored = {**{k: restored[k] for k in rec['order'] if k in restored}, **restored}
         write_style(rec['style'], restored)
+        if rec.get('fed'):   # the pictures it added leave the references: moved aside, never deleted
+            REMOVED.mkdir(parents=True, exist_ok=True)
+            aside = REMOVED / f'{rec["style"]}-{rec["id"]}-fed'
+            aside.mkdir(parents=True, exist_ok=True)
+            for n in rec['fed']:
+                src = REFS / rec['style'] / n
+                if src.is_file():
+                    os.replace(src, aside / n)
         rec['undone'] = True
         write_json(STYLE_EDITS, edits)
     return rec
@@ -2093,12 +2159,12 @@ def undo_style_edit(eid):
 def style_versions(current, edits):
     """[(entry, recipe after it, [fields it changed], recipe before it)] oldest first. recipe: the editable fields."""
     live = [e for e in edits if not e.get('undone') and e.get('how') not in ('archive', 'unarchive')]
-    state = {k: current[k] for k in EDITABLE if k in current}
+    state = {k: current[k] for k in VERSIONED if k in current}
     snaps, prevs = [], []
     for e in reversed(live):
         snaps.append(dict(state))
         for k, v in (e.get('before') or {}).items():
-            if k in EDITABLE:
+            if k in VERSIONED:
                 if v is None:
                     state.pop(k, None)
                 else:
@@ -2106,7 +2172,7 @@ def style_versions(current, edits):
         prevs.append(dict(state))
     snaps.reverse()
     prevs.reverse()
-    return [(e, snap, [k for k in EDITABLE if snap.get(k) != prev.get(k)], prev) for e, snap, prev in zip(live, snaps, prevs)]
+    return [(e, snap, [k for k in VERSIONED if snap.get(k) != prev.get(k)], prev) for e, snap, prev in zip(live, snaps, prevs)]
 
 
 def restore_style_version(style, eid):
@@ -2120,7 +2186,7 @@ def restore_style_version(style, eid):
         if not hit:
             raise ApiError(404, 'no such version, or it was undone')
         e, snap = hit
-        diff = [k for k in EDITABLE if snap.get(k) != now.get(k)]
+        diff = [k for k in VERSIONED if snap.get(k) != now.get(k)]
         if not diff:
             raise ApiError(400, 'that is how the style already reads')
         before, after = {k: now.get(k) for k in diff}, {k: snap.get(k) for k in diff}
@@ -2735,7 +2801,7 @@ def style_history(key):
         return hit[1]
     batches = style_runs().get(key, [])
     edits = [e for e in read_json(STYLE_EDITS, []) if e.get('style') == key]
-    kinds = {'new': 'created', 'fork': 'fork', 'merge': 'merge', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'archive': 'off', 'unarchive': 'on'}
+    kinds = {'new': 'created', 'fork': 'fork', 'merge': 'merge', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'pictures': 'pictures', 'archive': 'off', 'unarchive': 'on'}
     cur = read_json(path, {})
     vers = {e['id']: (snap, ch, pv) for e, snap, ch, pv in style_versions(cur, edits)}
     newest = next((e['id'] for e, *_ in reversed(style_versions(cur, edits))), None)
@@ -2743,6 +2809,8 @@ def style_history(key):
     for e in edits:
         events.append({'at': e['at'], 'kind': kinds.get(e.get('how'), 'edit'), 'title': e.get('change', ''),
                        'detail': e.get('summary', ''), 'undone': bool(e.get('undone')), 'id': e.get('id'),
+                       **({'fed': [f'/ref/{key}/{n}' for n in e.get('fed') or [] if (REFS / key / n).is_file()], 'fed_n': len(e.get('fed') or [])}
+                          if e.get('how') == 'pictures' else {}),
                        **({'of': (e.get('source') or {}).get('from_name') or (e.get('source') or {}).get('from', ''),
                            'of_version': (e.get('source') or {}).get('version', '')} if e.get('how') == 'fork' else
                           {'of': ' + '.join((e.get('source') or {}).get('from_names') or (e.get('source') or {}).get('from') or [])}
@@ -3541,23 +3609,41 @@ class Handler(BaseHTTPRequestHandler):
         return {'ok': True}
 
     def post_style_propose(self):
-        """Codex proposes an edit to one style: {style, change}. Read-only, ~15 s; nothing is written."""
-        body = self.read_body()
+        """Codex proposes an edit to one style: {style, change?, images?}. Read-only, ~15 s (30-60 s with pictures);
+        nothing is written. With pictures (1-8 data URLs, saved as a draft) it is a clear shift towards them: the words
+        are optional, and the palette comes back moved ~60% towards the colours measured from them."""
+        body = self.read_body(limit=24_000_000)   # up to 8 images of ~1-2 MB as data URLs
         style, change = str(body.get('style', '')), clean(body.get('change'), 400)
         now = style_file(style)
-        if not change:
-            raise ApiError(400, 'say what should change')
-        r = text_job('style', '--style', style, '--change', change)
-        return {**r, 'before': {k: now.get(k) for k in r['changes']}}
+        images = body.get('images')
+        if not images:
+            if not change:
+                raise ApiError(400, 'say what should change')
+            r = text_job('style', '--style', style, '--change', change)
+            return {**r, 'before': {k: now.get(k) for k in r['changes']}}
+        draft, paths = save_refs(images)
+        args = ['style', '--style', style, '--images', *map(str, paths)]
+        if change:
+            args += ['--change', change]
+        r = text_job(*args)
+        cur = [c for c in now.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))]
+        measured = measured_palette(paths, max(5, len(cur)))
+        if len(cur) >= 3 and len(measured) >= 3:
+            blended = blend_palette(cur, measured)
+            if blended != cur:
+                r['changes'] = {**r['changes'], 'palette': blended}
+        return {**r, 'draft': draft, 'fed': len(paths), 'before': {k: now.get(k) for k in r['changes']}}
 
     def post_style_apply(self):
-        """Apply an edit Marc approved: {style, changes: {field: value}, change, summary, how: codex|words,
-        source: {batch, name}}. Rebuilds taste.json; the next image in this style uses it."""
+        """Apply an edit Marc approved: {style, changes: {field: value}, change, summary, how: codex|words|pictures,
+        source: {batch, name}, draft (pictures)}. Rebuilds taste.json; the next image in this style uses it.
+        how: pictures may change the palette too, and the draft's pictures join the style's references."""
         body = self.read_body()
         src = body.get('source') or {}
         source = {'batch': str(src.get('batch', '')), 'name': str(src.get('name', ''))} if src.get('batch') else None
+        how = body.get('how') if body.get('how') in ('codex', 'pictures') else 'words'
         rec = apply_style_edit(str(body.get('style', '')), body.get('changes'), body.get('change', ''),
-                               body.get('summary', ''), source, 'codex' if body.get('how') == 'codex' else 'words')
+                               body.get('summary', ''), source, how, str(body.get('draft', '')))
         return rec
 
     def post_style_undo(self):
