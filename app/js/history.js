@@ -42,7 +42,7 @@ export function historySection(im, batch) {
     const ctl = new AbortController();
     inFlight = ctl;
     Promise.all([api(`history/${encodeURIComponent(batch)}/${encodeURIComponent(im.name)}`, { signal: ctl.signal }), allStyles()])
-      .then(([r, st]) => { cache.set(k, r.steps); show(r.steps, st); })
+      .then(([r, st]) => { if (!Array.isArray(r.steps)) return; cache.set(k, r.steps); show(r.steps, st); })
       .catch((err) => {
         if (err.name === 'AbortError') return;
         // A server started before this feature existed doesn't know the route: say so once, quietly.
