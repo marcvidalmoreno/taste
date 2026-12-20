@@ -386,7 +386,9 @@
       again, and on every waiting row. That run goes first. The run being made finishes the image it is on, steps
       aside (what it has left goes right after the new run, in its own folder) and goes on by itself afterwards; the
       queue is not paused. A paused queue lets a Run now through and stays paused after it. A run started from chat
-      can't step aside: Run now then starts right after it.</li>
+      can't step aside: Run now then starts right after it. While it waits for that image, its row says
+      <em>Starts next, once the image being made is done</em> and the run going shows <em>Making way</em> with its
+      Pause greyed out.</li>
     <li><strong>Start</strong> on a paused row, or <strong>Start again</strong> on a paused or unfinished batch: goes on
       with the images it has left. Never a second run for the same batch.</li>
     <li><strong>Stop</strong>: asks first; the image being made is lost, the ones already made stay.</li>
