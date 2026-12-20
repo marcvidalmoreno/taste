@@ -39,7 +39,7 @@
     <dt>From</dt><dd>the taste repo</dd>
     <dt>To</dt><dd>Marc</dd>
     <dt>Date</dt><dd>Sun 20 Dec 2026</dd>
-    <dt>Covers</dt><dd>212 commits, 22 working days, 7 weeks (newest week first)</dd>
+    <dt>Covers</dt><dd>218 commits, 22 working days, 7 weeks (newest week first)</dd>
   </dl>
   <div class="actions">
     <a class="primary" id="mail" href="#">Open in my mail app</a>
@@ -52,12 +52,12 @@
 <section class="glance">
   <strong>At a glance</strong>
   <ul>
-    <li><strong>Where it stands (20 Dec):</strong> 31 styles, nine image models (GPT Image through Codex, FLUX on
-      Cloudflare's free allowance, and seven on this laptop), about 6,000 images made and 1,580 rated. Everything
+    <li><strong>Where it stands (20 Dec):</strong> 34 styles, nine image models (GPT Image through Codex, FLUX on
+      Cloudflare's free allowance, and seven on this laptop), about 6,350 images made and 1,650 rated. Everything
       happens in the web app: start runs, rate with thumbs, remix, change or fork a style, distil.</li>
     <li><strong>Biggest shift since 15 Nov:</strong> on 21 Nov the app stopped being a place to rate and became the
       interface. Marc gives feedback where he feels it; Claude and Codex do the rest behind the scenes.</li>
-    <li><strong>Guarded:</strong> since 26 Nov a regression check (70 tests on a fake-data copy) runs after every
+    <li><strong>Guarded:</strong> since 26 Nov a regression check (81 tests on a fake-data copy) runs after every
       commit; since 15 Dec a local usage log shows where the app gets in the way.</li>
     <li><strong>Private by design:</strong> the styles moved to a private repo on 23 Nov. Only picked images and
       counts reach the public gallery.</li>
@@ -69,7 +69,7 @@
 numbers. On the laptop: <a href="../generated/ux/report.html">generated/ux/report.html</a>, rebuilt by asking
 Claude for a "UX review of my usage".</p>
 
-<h2>Week of 14 to 20 Dec <small>· 22 commits</small></h2>
+<h2>Week of 14 to 20 Dec <small>· 28 commits</small></h2>
 
 <h3>Tue 15 Dec <small>· watching how the app is used · 10 commits</small></h3>
 <ul>
@@ -98,6 +98,19 @@ Claude for a "UX review of my usage".</p>
   <li>Palettes of up to 12 colours, with accents of distinct hues instead of muddy averages.</li>
   <li>Two fixes behind flaky check results: the server lets 128 connections wait instead of 5, and a cancelled
     request no longer comes back as an empty answer.</li>
+</ul>
+
+<h3>Sun 20 Dec, later <small>· styles and the queue · 6 commits</small></h3>
+<ul>
+  <li><strong>Merge…</strong> on the Taste card: Codex proposes one new style from 2 to 4 styles, its history reads
+    Made from / Merged into, with Undo.</li>
+  <li><strong>Change the style takes 1 to 8 pictures:</strong> the words shift, the palette moves towards them, and
+    the pictures join the style's references (Undo takes them out).</li>
+  <li><strong>Queue manager on Batches:</strong> one row per run, one big Pause / Resume / Run button, Run now
+    wherever a run starts (it says what is happening while the current image finishes), Start again on unfinished
+    batches.</li>
+  <li><strong>Remix a picture of yours</strong> from Batches or under any Started from picture. A small fix to the
+    Remix footer.</li>
 </ul>
 
 <h2>30 Nov to 13 Dec <small>· quiet · 5 commits</small></h2>
@@ -225,7 +238,8 @@ Claude for a "UX review of my usage".</p>
 <h2>Where this is going <small>· the ideas of 15 Nov, and what became of them</small></h2>
 <p class="note">By 20 Dec: thumbs steer a style's next runs at once (21 Nov), styles can be forked and remixed (24–25
 Nov), New style from images turns a few pictures into a style (21 Nov), and anyone can start from the public
-gallery's starter kit (23 Nov). The copy check on every image and crossing two styles in one image are still open.</p>
+gallery's starter kit (23 Nov). Merge… crosses 2 to 4 styles into a new one (20 Dec). The copy check on every image
+and crossing two styles inside one image are still open.</p>
 <p>On 15 Nov the system learned slowly and only when asked: ratings piled up, and every ~20 a distil proposed edits.
 The ideas were to make that loop tighter and more of a conversation:</p>
 <ul>
