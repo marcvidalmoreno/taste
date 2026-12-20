@@ -92,7 +92,7 @@ function stepRow(s, isMe, openable, names) {
 
 // ---- the style's story, cut at the moment this image was made
 
-const EVENT = { created: 'Created', fork: 'Made from', merge: 'Made from', commit: 'Edited with Claude', edit: 'Changed in your words',
+const EVENT = { created: 'Created', fork: 'Made from', merge: 'Made from', commit: 'Edited with Claude', edit: 'Changed in your words', pictures: 'Shifted by pictures',
   distil: 'Distilled from your ratings', off: 'Switched off', on: 'Switched on' };
 const EARLIER_SHOWN = 3;   // the changes just before the image; older ones wait behind the full-history link
 const when = (at) => `${shortDate(at.slice(0, 10))} ${at.slice(11)}`;

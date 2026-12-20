@@ -119,6 +119,25 @@ line in "prefer" or "avoid"). Keep each field's type (a list stays a list of sho
 plain and concrete. Never add text, logos, real named people or named artists.
 Answer exactly: {{"changes": {{"<field>": <new value>, ...}}, "summary": "<what you changed, under 20 words>"}}"""
 
+STYLE_PICTURES = """You shift the written description of one visual style that an image model follows, towards some
+pictures. Do not run commands, do not read or write files. Answer with JSON only.
+
+The style now (JSON):
+{style}
+
+The attached pictures show where Marc wants the style to go: a clear shift towards what they share (medium, line and
+edge, light, colour, composition, mood, texture), not a copy of them and not a new style. What Marc says about them
+(may be empty; his words steer what to take from the pictures): {change}
+
+Rewrite every field the pictures touch, so the shift is felt in every image made with the style (the model reads
+description, light, composition, medium, mood, detail, prefer and avoid; light, composition and mood are lists of
+alternatives, one picked per image, so a shift meant for every image may need each item, or a line in "prefer" or
+"avoid"). Keep every field the pictures do not touch word for word, and leave it out of the answer. Keep each field's
+type (a list stays a list of short phrases). Describe the look itself, so the style still works for any subject.
+Plain, concrete words. Never add text, logos, real named people or named artists, and never write "in the style of".
+The colours are handled elsewhere: do not write a palette.
+Answer exactly: {{"changes": {{"<field>": <new value>, ...}}, "summary": "<what shifted, under 25 words>"}}"""
+
 EDITABLE = ('description', 'light', 'composition', 'camera_or_medium', 'mood', 'texture_detail', 'prefer', 'avoid',
             'subjects')
 
@@ -485,27 +504,23 @@ def distil(a):
 def style_edit(a):
     s = style_info(a.style)
     now = {k: s[k] for k in EDITABLE if k in s}
+    images = [str(Path(p).resolve()) for p in (a.images or [])][:8]   # MAX_REFS in app.py
     if a.dry_run:
-        return {'changes': {'prefer': list(s.get('prefer') or []) + [a.change]},
-                'summary': f'dry run: added "{a.change}" to lean towards', 'seconds': 0, 'dry_run': True}
-    answer, secs = ask(f'style:{a.style}', STYLE.format(style=json.dumps(now, indent=1, ensure_ascii=False), change=a.change))
+        line = a.change or f'dry run: shifted towards {len(images)} picture{"s" if len(images) != 1 else ""}'
+        out = {'prefer': list(s.get('prefer') or []) + [line]}
+        if images:   # pictures rewrite more than one field
+            out['description'] = clean(f"{s.get('description', '')} (dry run: leans towards {len(images)} picture{'s' if len(images) != 1 else ''})", 1200)
+        return {'changes': out, 'summary': f'dry run: added "{line}" to lean towards' if not images
+                else f'dry run: a stand-in shift towards {len(images)} picture{"s" if len(images) != 1 else ""}; Codex was not asked',
+                'seconds': 0, 'dry_run': True}
+    style = json.dumps(now, indent=1, ensure_ascii=False)
+    if images:
+        text, effort = STYLE_PICTURES.format(style=style, change=a.change or '(none)'), 'medium'
+    else:
+        text, effort = STYLE.format(style=style, change=a.change), 'low'
+    answer, secs = ask(f'style:{a.style}', text, effort=effort, images=images)
     d = parse_json(answer)
-    out = {}
-    for k, v in (d.get('changes') or {}).items():   # keep only real, well-typed edits
-        if k not in EDITABLE:
-            continue
-        if isinstance(v, list):
-            v = [clean(x, 300) for x in v if clean(x, 300)]
-            if not v or (k in now and isinstance(now[k], str) and k != 'texture_detail'):
-                continue
-        elif isinstance(v, str):
-            v = clean(v, 1200)
-            if not v or (k in now and isinstance(now[k], list)):
-                continue
-        else:
-            continue
-        if v != now.get(k):
-            out[k] = v
+    out = validated(now, d)
     if not out:
         sys.exit('Codex proposed no change to the style')
     return {'changes': out, 'summary': clean(d.get('summary', ''), 200), 'seconds': secs}
@@ -659,7 +674,8 @@ if __name__ == '__main__':
     c.add_argument('--dry-run', action='store_true')
     e = sub.add_parser('style')
     e.add_argument('--style', required=True)
-    e.add_argument('--change', required=True)
+    e.add_argument('--change', default='')
+    e.add_argument('--images', nargs='*', default=[], help='pictures that shift the style (words optional then)')
     e.add_argument('--dry-run', action='store_true')
     t = sub.add_parser('distil')
     t.add_argument('--style', required=True)
