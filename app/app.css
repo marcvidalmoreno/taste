@@ -1027,3 +1027,10 @@ dialog.remix .rx-chips[role=group], dialog.remix .rx-pals[role=group] { display:
 .ref-strip .ref-item { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
 .ref-strip .ref-remix { padding: 0 .3rem; font-size: .75rem; line-height: 1.4; margin: 0; }
 .batch-tools .drop-on { outline: 2px dashed var(--accent, currentColor); outline-offset: 2px; }
+
+/* Run strip (20 Dec 2026): the run status sits on its own row under the menu, at full length; the Batches list
+   shows the same run in "Now and next", so the strip stays away there. */
+.topbar .job-strip { padding-block: 0 .55rem; }
+body[data-page="batches"] .topbar .job-strip { display: none; }
+.topbar .job-strip .job-chip { max-width: 100%; }
+@media (max-width: 1000px) { .topbar .job-strip .job-chip .label .muted { display: inline; } }

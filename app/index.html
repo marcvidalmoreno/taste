@@ -20,7 +20,6 @@
       <ul>
         <li id="e2e-chip" hidden></li>
         <li id="suggest-chip" hidden></li>
-        <li id="job-chip" hidden></li>
         <li id="local-chip" hidden><a href="#/models" class="local-chip" title="Only the models on this laptop run; no ChatGPT tokens. Change it on the Models page.">Local only</a></li>
         <li><a href="#/" data-nav="batches">Batches</a></li>
         <li><a href="#/overview" data-nav="overview">Overview</a></li>
@@ -33,6 +32,9 @@
         <li><a href="#/new" data-nav="new" class="nav-new">New run</a></li>
       </ul>
     </nav>
+    <!-- The run status (20 Dec 2026): its own row under the menu, so a long status never pushes the menu off screen.
+         Not on the Batches list, where "Now and next" shows the same run. -->
+    <div id="job-chip" class="job-strip container-fluid" hidden></div>
   </header>
 
   <!-- Each view (batches, one batch, overview, gallery, taste, guide, about) renders into #view. -->

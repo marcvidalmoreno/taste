@@ -61,13 +61,19 @@ def test_queue_rows_big_button_and_run_now_row(page, watch):
     go(page, '/')
     wait_until(lambda: api(page, 'job').get('running') and len(api(page, 'job')['queue']) >= 2, 'a run going with others waiting')
     page.wait_for_selector('.now-next .qrow.is-live .dot.live')
-    page.wait_for_selector('#job-chip .chip-main:text-is("Pause")')
+    # 20 Dec 2026: the run strip under the menu stays away on the Batches list ("Now and next" shows the run)
+    page.wait_for_selector('#job-chip', state='hidden')
     page.focus('.now-next button.big:text-is("Pause")')
     page.keyboard.press('Enter')
     wait_until(lambda: (api(page, 'job').get('hold') or {}).get('paused') and not api(page, 'job').get('running'), 'the queue to wait (paused)', timeout=60)
     page.wait_for_selector('.now-next button.big:text-is("Resume")')
-    page.wait_for_selector('#job-chip .chip-main:text-is("Resume")')
     page.wait_for_selector('.now-next .qrow.is-paused button:text-is("Start")')
+    # Elsewhere the strip shows under the menu, the whole menu (New run too) stays on screen
+    go(page, '/gallery')
+    page.wait_for_selector('#job-chip .chip-main:text-is("Resume")')
+    assert page.evaluate("() => { const r = document.querySelector('.topbar .nav-new').getBoundingClientRect(); return r.right <= innerWidth && r.width > 0; }")
+    assert page.evaluate("() => document.querySelector('.topbar nav').getBoundingClientRect().bottom <= document.querySelector('#job-chip').getBoundingClientRect().top")
+    go(page, '/')
     # Every row has the same four control slots
     assert page.eval_on_selector_all('.now-next .qrow .ctl', 'els => els.every((e) => e.children.length === 4)')
     last = api(page, 'job')['queue'][-1]
