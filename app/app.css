@@ -55,6 +55,8 @@
   --keep: #2f9e7a;                           /* validated (dataviz validate_palette.js, dark, #161616): all checks pass */
   --almost: #bd8a1c;
   --no: #d9567f;
+  --live: #4cb86a;                           /* a run going (20 Dec 2026): only the queue's dot and edge; 6.7:1 on --surface,
+                                                a yellower green than --keep so "live" and "kept" don't read alike */
   --radius: .5rem;
 }
 
@@ -340,6 +342,10 @@ pre.log { font-size: .8rem; max-height: 50vh; overflow: auto; white-space: pre-w
 .job-chip .chip-log { margin: 0; padding: .1rem .6rem; width: auto; font-size: .8rem; border-radius: 99px;
                       background: transparent; border: 1px solid #3a3a3a; color: var(--pico-muted-color); }
 .job-chip .chip-log:hover { color: var(--text); border-color: #5a5a5a; }
+.job-chip .chip-main-slot:empty { display: none; }
+.job-chip .chip-main { margin: 0; padding: .1rem .7rem; width: auto; font-size: .8rem; border-radius: 99px;
+                       background: var(--text); color: #111; border: 1px solid var(--text); font-weight: 600; }
+.job-chip .chip-main:hover { background: #fff; color: #111; }
 .pending-tile .frame { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; text-align: center; }
 .pending-tile .subject { max-width: 85%; font-size: .78rem; line-height: 1.35; opacity: .8; }
 .pulse { width: .5rem; height: .5rem; border-radius: 50%; background: #cfcfcf; animation: pulse 1.6s ease-in-out infinite; }
@@ -529,28 +535,53 @@ dialog.preview-dialog article { max-width: 52rem; }
 .preview-meta { display: flex; gap: .6rem; align-items: baseline; margin-bottom: .3rem; font-size: .88rem; }
 .preview-meta code { font-size: .78rem; color: var(--pico-muted-color); background: none; padding: 0; }
 
-/* Batches: the run being made now and the queue, above the list */
-.now-next { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
-.run-card { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin: 0;
-            background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1.1rem; }
-.run-card.is-running { border-color: #4a4a4a; }
-.run-main { display: grid; gap: .2rem; min-width: 0; flex: 1; }
-.run-kind { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pico-muted-color); }
-.run-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.progress { display: block; height: 4px; background: #2e2e2e; border-radius: 2px; overflow: hidden; margin-top: .35rem; max-width: 32rem; }
-.progress i { display: block; height: 100%; background: #cfcfcf; transition: width .4s ease; }
-.run-actions { display: flex; gap: .5rem; flex: none; }
-.run-actions > * { margin: 0; width: auto; padding: .4rem .9rem; font-size: .9rem; }
+/* Batches: one queue manager above the list (20 Dec 2026). One row for every run; the run going is the only one with
+   colour, a green dot and a thin green edge (--live), never a filled row, so it reads as "live" without tinting the
+   images. Four fixed control slots per row: buttons keep their place when a run changes state. */
+.now-next { background: var(--surface); border-radius: var(--radius); padding: .9rem 1rem 1rem; margin-bottom: 1.5rem; }
+.nn-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
+.nn-head h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.nn-state { flex: 1; min-width: 0; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nn-head > button, .log-head > button { margin: 0; width: auto; }
+button.big { min-width: 7.5rem; padding: .45rem 1.3rem; font-size: .95rem; font-weight: 600; }
+.hold-note { margin: -.2rem 0 .7rem; }
+.dot { width: .55rem; height: .55rem; border-radius: 50%; flex: none; }
+.dot.live { background: var(--live); animation: pulse 1.6s ease-in-out infinite; }
+.dot.paused { box-shadow: inset 0 0 0 1.5px var(--pico-muted-color); }
+@media (prefers-reduced-motion: reduce) { .dot.live { animation: none; } }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.rows > li { list-style: none; margin: 0; }
+.qrow { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) 11rem 21.5rem; align-items: center; gap: .9rem;
+        padding: .5rem .75rem .5rem .6rem; border-radius: .4rem; background: var(--surface-2); border-left: 3px solid transparent; }
+.qrow.is-live { border-left-color: var(--live); }
+.qtext { min-width: 0; display: grid; gap: .05rem; }
+.qtext strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qtext strong a { color: inherit; text-decoration: none; }
+.qtext strong a:hover { text-decoration: underline; }
+.qtext > span { font-size: .82rem; color: var(--pico-muted-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog { display: grid; gap: .25rem; font-size: .78rem; color: var(--pico-muted-color); font-variant-numeric: tabular-nums; }
+.prog .bar { height: 4px; background: #2e2e2e; border-radius: 2px; overflow: hidden; }
+.prog .bar i { display: block; height: 100%; background: #cfcfcf; transition: width .4s ease; }
+.ctl { display: grid; grid-template-columns: 4rem 4.9rem 6.2rem 5.2rem; gap: .3rem; }
+.ctl > button, .ctl > a[role=button] { width: 100%; margin: 0; height: 2rem; padding: 0 .4rem; font-size: .85rem; line-height: 1;
+       display: inline-flex; align-items: center; justify-content: center; border-radius: .35rem; white-space: nowrap;
+       background: transparent; border: 1px solid #3a3a3a; color: var(--text); }
+.ctl > button:hover, .ctl > a[role=button]:hover { border-color: #5a5a5a; background: #2b2b2b; }
+.ctl > .quiet { border-color: transparent; color: var(--pico-muted-color); }
+.ctl > .quiet:hover { color: var(--text); border-color: #3a3a3a; }
 .queue h4 { font-size: .85rem; color: var(--pico-muted-color); font-weight: 500; margin: 0 0 .35rem; }
-.queue ol { margin: 0; padding-left: 1.4rem; }
-.queue li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .9rem; margin: 0 0 .2rem; }
-.queue li::marker { color: var(--pico-muted-color); }
-.queue-actions { display: flex; gap: .25rem; flex-shrink: 0; }
-.queue-actions button[data-move] { min-width: 2rem; padding-inline: .4rem; }
-.queue-actions button[disabled] { visibility: hidden; }
+/* Narrow (the Log window, or under 1000 px): progress under the text, controls stay on the right */
+.log-dialog .qrow { grid-template-columns: 1.1rem minmax(0, 1fr) 21.5rem; }
+.log-dialog .qrow .prog { display: none; }
+@media (max-width: 1000px) {
+  .qrow { grid-template-columns: 1.1rem minmax(0, 1fr) 21.5rem; grid-template-areas: "dot text ctl" ". prog prog"; row-gap: .4rem; }
+  .qrow > .dot { grid-area: dot; } .qrow > .qtext { grid-area: text; } .qrow > .ctl { grid-area: ctl; }
+  .qrow > .prog { grid-area: prog; grid-template-columns: minmax(0, 1fr) 5.5rem; align-items: center; gap: .6rem; text-align: right; }
+}
 .log-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .log-head hgroup { margin: 0; }
 .log-dialog .queue { margin-top: 1rem; }
+dialog.log-dialog article { max-width: 52rem; }   /* room for the queue rows next to their four buttons (20 Dec 2026) */
 .batch-tools input[type=search] { width: 18rem; margin: 0; padding-block: .4rem; }
 .day { margin-bottom: 1.5rem; }
 .day-head { font-size: .95rem; font-weight: 600; margin: 0 0 .5rem; padding: .3rem 0; position: sticky; top: 3.4rem; z-index: 2;
@@ -618,7 +649,6 @@ dialog.note-dialog article { max-width: 36rem; }
 @media (max-width: 1000px) {
   .newrun-cols { grid-template-columns: 1fr; }
   .newrun-summary { position: static; }
-  .run-card { flex-direction: column; align-items: stretch; }
 }
 
 /* 12. Change a style from the page (21 Nov 2026) ------------------------------------------------- */

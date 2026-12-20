@@ -1066,23 +1066,87 @@ def save_queue():
 
 
 def public(spec):
-    keys = ('id', 'kind', 'title', 'batch', 'expected', 'created', 'source', 'styles', 'n')
+    keys = ('id', 'kind', 'title', 'batch', 'expected', 'created', 'source', 'styles', 'n', 'now', 'rest', 'total')
     out = {k: spec.get(k) for k in keys}
     if spec.get('kind') == 'batch':   # the queue list says it: "writing subjects…" / "subjects ready"
         out['subjects_state'] = 'writing' if PREP['id'] == spec.get('id') else             'ready' if not subjects_missing(spec) else ''
     return out
 
 
-def enqueue(spec):
+def enqueue(spec, now=False):
+    """Queue a run at the end, or with now=True first (Run now, 20 Dec 2026): see run_now()."""
     import time
     spec.update(id=f'{int(time.time() * 1000)}', created=time.time())
     with _QLOCK:
-        QUEUE.append(spec)
+        if now:
+            spec['now'] = True
+            QUEUE.insert(0, spec)
+        else:
+            QUEUE.append(spec)
         save_queue()
-        pos = len(QUEUE) + (1 if CUR.get('running') or (not DRY_RUN and (chat_run() or {}).get('running')) else 0)
+        pos = 1 if now else len(QUEUE) + (1 if CUR.get('running') or (not DRY_RUN and (chat_run() or {}).get('running')) else 0)
+    if now:
+        make_way()
     _WAKE.set()
     _PREP_WAKE.set()
     return {**job_state(), 'queued_id': spec['id'], 'position': pos}
+
+
+# -- Run now (20 Dec 2026): a run Marc wants to see right away goes to the top of the queue. The app's run that is
+# going finishes the image it is on, steps aside (its rest goes back in the queue right after the new run) and goes on
+# by itself afterwards: unlike Pause, the queue is not held. A run started from chat can't be paused: the new run
+# simply starts next. A queue held by Pause lets a Run now run through and stays held after it.
+
+def make_way():
+    """The app's running run yields to the run(s) at the top of the queue. Call without _QLOCK."""
+    if CUR.get('running') and not CUR.get('pausing'):
+        try:
+            pause_current(yields=True)
+        except ApiError:
+            pass                      # it ended meanwhile: the new run simply starts next
+
+
+def run_now(qid):
+    """Run now on a queued row: move it to the top, then make way for it."""
+    with _QLOCK:
+        i = next((k for k, s in enumerate(QUEUE) if s['id'] == qid), None)
+        if i is None:
+            raise ApiError(404, 'not in the queue any more (it may have started)')
+        spec = QUEUE.pop(i)
+        spec['now'] = True
+        QUEUE.insert(0, spec)
+        save_queue()
+    make_way()
+    _WAKE.set()
+
+
+def start_again(batch, now=False):
+    """Start again (20 Dec 2026), for a paused or unfinished batch, never a second run for it: what it has left is
+    already queued → move it to the top and lift a Pause; else queue the images it never made (Finish, or Resume
+    for a run Codex's usage limit cut short)."""
+    with _QLOCK:
+        if CUR.get('running') and CUR.get('batch') == batch and not CUR.get('pausing'):
+            raise ApiError(409, 'this batch is being made right now')
+        i = next((k for k, s in enumerate(QUEUE) if s['batch'] == batch), None)
+        if i is not None:
+            spec = QUEUE.pop(i)
+            QUEUE.insert(0, spec)
+            save_queue()
+            if HOLD.get('paused'):
+                lift_hold()
+            released = True
+        else:
+            released = False
+            if run_record(batch) and run_record(batch).get('kind') != 'batch' and limit_stopped(batch):
+                spec = spec_resume({'batch': batch})
+            else:
+                spec = spec_finish({'batch': batch})
+    if released:
+        if now:
+            make_way()
+        _WAKE.set()
+        return {**job_state(), 'released': True, 'queued_id': spec['id'], 'position': 1}
+    return {**enqueue(with_model(spec, {}), now=now), 'released': False}
 
 
 # -- subject writer (28 Nov 2026): a New batch's subjects (Codex or the local model, ~15 s a style) used to be written
@@ -1247,17 +1311,19 @@ def worker():
                 continue
             if HOLD.get('auto'):
                 HOLD.clear()          # fixed: go on by itself
-            if HOLD:
+            through = HOLD.get('paused') and QUEUE[0].get('now')   # Run now goes through a Pause; the Pause stays
+            if HOLD and not through:
                 continue
             # Local only (25 Nov 2026): runs queued for ChatGPT or FLUX wait until it is off; local runs go past them.
             nxt = next((i for i, s in enumerate(QUEUE) if s.get('route') == 'local'), None) if local_only() else 0
-            if nxt is None:
+            if nxt is None or (through and nxt != 0):
                 continue
             spec = QUEUE.pop(nxt)
             save_queue()
             CUR.clear()
             CUR.update(spec, running=True, phase='Starting', started=time.time(), finished=None, returncode=None,
-                       log=[], stopped=False, cancel=False, dry_run=DRY_RUN, error=None, pausing=False, paused=False)
+                       log=[], stopped=False, cancel=False, dry_run=DRY_RUN, error=None, pausing=False, paused=False,
+                       yielding=False, yielded=False)
             RUN_SPEC['spec'] = spec
         _PREP_WAKE.set()   # something draws now: the subject writer can work ahead
         try:
@@ -1400,7 +1466,7 @@ def launch(spec):
 def remember_finished():
     """Keep a short record of the run that just ended (CUR), for GET /api/job."""
     folder = BASE / CUR['batch']
-    rec = {**public(CUR), **{k: CUR.get(k) for k in ('started', 'finished', 'stopped', 'paused', 'dry_run', 'error', 'returncode')},
+    rec = {**public(CUR), **{k: CUR.get(k) for k in ('started', 'finished', 'stopped', 'paused', 'yielded', 'dry_run', 'error', 'returncode')},
            'made': [] if CUR.get('dry_run') else [n for n in CUR['expected'] if (folder / f'{n}.png').exists()],
            'exists': is_batch(CUR['batch']), 'log': CUR['log'][-80:]}
     RECENT.append(rec)
@@ -1460,14 +1526,19 @@ def _pause_count():
     return made + (len(prog.get('failed') or []) if prog.get('batch') == CUR.get('batch') else 0)
 
 
-def pause_current(now=False):
+def pause_current(now=False, yields=False):
+    """Pause the app's run. yields=True: Run now made way (the queue is not held; the rest goes on after)."""
     if not CUR.get('running'):
         raise ApiError(409, 'nothing the app started is running')
     run_id = CUR.get('id')
     with _QLOCK:
         first = not CUR.get('pausing')
         CUR['pausing'] = True
-        hold_paused()             # nothing else starts meanwhile
+        if yields:
+            CUR['yielding'] = True
+        else:                     # a Pause by hand, even while making way: the queue holds after all
+            CUR['yielding'] = False
+            hold_paused()         # nothing else starts meanwhile
     if now or DRY_RUN:            # a dry run makes no files to wait for
         finish_pause(run_id, cut=True)
     elif first:
@@ -1489,10 +1560,12 @@ def finish_pause(run_id, cut):
         if CUR.get('id') != run_id or CUR.get('paused') or not CUR.get('pausing'):
             return
         CUR['paused'] = True
+        CUR['yielded'] = yielding = bool(CUR.get('yielding'))   # read now: with no hold, the next run may take CUR over
     import subprocess
     spec = RUN_SPEC.get('spec') or {}
     proc = PROC.get('p')
     killed = cut and bool(CUR.get('running'))
+    failed = set()
     if killed:   # only the app's own run: never stop_current(), which falls back to a run from chat
         CUR['cancel'] = CUR['stopped'] = True
         if proc:
@@ -1502,28 +1575,38 @@ def finish_pause(run_id, cut):
                 if isinstance(d, dict) and d.get('pid') == proc.pid and d.get('finished') is None:
                     d.update(finished=time.time(), current=None, log=(d.get('log') or []) + [f'{time.strftime("%H:%M:%S")}  PAUSED from the web app'])
                     write_json(BASE / '.progress.json', d)
-        for _ in range(300):          # until launch() has seen the process end
-            if not CUR.get('running'):
+        if not DRY_RUN:   # before the next run (no hold after Run now) rewrites the progress file
+            prog = chat_run() or {}
+            failed = set(prog.get('failed') or []) if prog.get('batch') == spec.get('batch') else set()
+        for _ in range(300):          # until launch() has seen the process end (or the next run took CUR over)
+            if not CUR.get('running') or CUR.get('id') != run_id:
                 break
             time.sleep(0.1)
     rest = None
     started = bool(proc)
     if killed and spec.get('id') == run_id:   # a run that ended by itself has nothing to queue again
         folder = BASE / (spec.get('batch') or '')
-        failed = set((chat_run() or {}).get('failed') or []) if not DRY_RUN else set()
         names = [n for n in spec.get('expected') or [] if not (folder / f'{n}.png').exists() and n not in failed]
         if names:
             rest = rest_of(spec, names, started)
     with _QLOCK:
         if rest:
-            rest.update(id=f'{int(time.time() * 1000)}', created=time.time())
-            QUEUE.insert(0, rest)
+            rest.update(id=f'{int(time.time() * 1000)}', created=time.time(), rest=True,
+                        total=spec.get('total') or len(spec.get('expected') or []))
+            rest.pop('now', None)
+            at = 0                    # right after the runs Run now put on top (they go first, also through a Pause)
+            while at < len(QUEUE) and QUEUE[at].get('now'):
+                at += 1
+            QUEUE.insert(at, rest)
             save_queue()
-        if QUEUE:
+        if yielding:
+            pass                      # Run now: the queue goes on, the rest after the new run
+        elif QUEUE:
             hold_paused()
         else:
             lift_hold()               # nothing left anywhere: nothing to pause
-        CUR['pausing'] = False
+        if CUR.get('id') == run_id:
+            CUR['pausing'] = CUR['yielding'] = False
     _WAKE.set()
 
 
@@ -1577,7 +1660,7 @@ def _job_state(cur, queue):
     # a live run from chat, or one that started after the app's run ended, takes over once the app's run is done
     if cur and (cur['running'] or not (prog and (prog['running'] or prog['started'] > (cur['finished'] or 0)))):
         run = {**public(cur), **{k: cur.get(k) for k in ('running', 'phase', 'started', 'finished', 'returncode',
-                                                         'stopped', 'pausing', 'paused', 'dry_run', 'error', 'log', 'subjects')},
+                                                         'stopped', 'pausing', 'paused', 'yielding', 'yielded', 'dry_run', 'error', 'log', 'subjects', 'now', 'rest', 'total')},
                'failed': [], 'current': None, 'from_chat': False}
         if prog and prog['batch'] == cur['batch'] and prog['started'] >= cur['started'] - 1:
             run.update(expected=prog['expected'], failed=prog['failed'], current=prog['current'],
@@ -2928,6 +3011,8 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/queue/cancel'): 'post_queue_cancel',
         ('POST', 'api/queue/resume'): 'post_queue_resume',
         ('POST', 'api/queue/move'): 'post_queue_move',
+        ('POST', 'api/queue/now'): 'post_queue_now',
+        ('POST', 'api/batch/start-again'): 'post_start_again',
         ('POST', 'api/text/subjects'): 'post_text_subjects',
         ('POST', 'api/text/rewrite'): 'post_text_rewrite',
         ('POST', 'api/text/compose'): 'post_text_compose',
@@ -3285,11 +3370,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.post_run({**body, 'model': models[0] if models else body.get('model')})
         for m in models:   # check them all first, so a refusal queues nothing
             with_model({}, {'model': m})
-        res, ids = None, []
-        for m in models:
+        res, ids, now = None, [], bool(body.get('now'))
+        for m in (models[::-1] if now else models):   # Run now puts each on top: backwards keeps their order
             with _QLOCK:
                 spec = spec_variations({**body, 'model': m})
-            res = enqueue(with_model(spec, {**body, 'model': m}))
+            res = enqueue(with_model(spec, {**body, 'model': m}), now=now)
             ids.append(res['queued_id'])
         return {**res, 'queued_ids': ids, 'runs': len(ids)}
 
@@ -3305,11 +3390,11 @@ class Handler(BaseHTTPRequestHandler):
             with_model({}, {'model': m})
             with _QLOCK:
                 spec_remix({**body, 'model': m})
-        res, ids = None, []
-        for m in models:
+        res, ids, now = None, [], bool(body.get('now'))
+        for m in (models[::-1] if now else models):   # Run now puts each on top: backwards keeps their order
             with _QLOCK:
                 spec = spec_remix({**body, 'model': m})
-            res = enqueue(with_model(spec, {**body, 'model': m}))
+            res = enqueue(with_model(spec, {**body, 'model': m}), now=now)
             ids.append(res['queued_id'])
         return {**res, 'queued_ids': ids, 'runs': len(ids)}
 
@@ -3338,7 +3423,7 @@ class Handler(BaseHTTPRequestHandler):
         with _QLOCK:
             spec = make(body)
         spec.pop('placeholders', None)
-        return enqueue(with_model(spec, body))   # Made with: see with_model
+        return enqueue(with_model(spec, body), now=bool(body.get('now')))   # Made with: see with_model
 
     def post_runs(self, body, models):
         """New batch with several models (26 Nov 2026): the same settings, one queued run per model, each in its own
@@ -3346,12 +3431,12 @@ class Handler(BaseHTTPRequestHandler):
         for m in models:   # check them all first, so a refusal queues nothing
             with_model({}, {**body, 'model': m})
         share = os.urandom(4).hex()
-        res, ids = None, []
-        for m in models:
+        res, ids, now = None, [], bool(body.get('now'))
+        for m in (models[::-1] if now else models):   # Run now puts each on top: backwards keeps their order
             with _QLOCK:
                 spec = (spec_batch if body['kind'] == 'batch' else spec_single)({**body, 'model': m})
             spec.pop('placeholders', None)
-            res = enqueue(with_model({**spec, 'share': share}, {**body, 'model': m}))
+            res = enqueue(with_model({**spec, 'share': share}, {**body, 'model': m}), now=now)
             ids.append(res['queued_id'])
         return {**res, 'queued_ids': ids, 'runs': len(ids)}
 
@@ -3496,8 +3581,20 @@ class Handler(BaseHTTPRequestHandler):
             j = i + delta
             if 0 <= j < len(QUEUE):
                 QUEUE[i], QUEUE[j] = QUEUE[j], QUEUE[i]
+                QUEUE[i].pop('now', None)   # moved by hand: an ordinary queued run again
+                QUEUE[j].pop('now', None)
                 save_queue()
         return job_state()
+
+    def post_queue_now(self):
+        """Run now on a queued run (20 Dec 2026): {id}. It goes first; the run going makes way after its image."""
+        run_now(str(self.read_body().get('id', '')))
+        return job_state()
+
+    def post_start_again(self):
+        """Start again on a paused or unfinished batch (20 Dec 2026): {batch, now}. Never a second run for it."""
+        body = self.read_body()
+        return start_again(str(body.get('batch', '')), now=bool(body.get('now')))
 
     def post_queue_resume(self):
         """Continue: lift a hold on the queue (a script-error hold that still doesn't compile comes back)."""

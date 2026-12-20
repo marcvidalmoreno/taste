@@ -66,7 +66,7 @@ const lines = (s) => (state.subjects[s] || '').split('\n').map((x) => x.trim()).
 
 // ---------------------------------------------------------------- layout
 
-let form, summary, startBtn, previewBtn;
+let form, summary, startBtn, nowBtn, previewBtn;
 
 function draw() {
   form = h('div', { class: 'newrun-form' });
@@ -379,7 +379,10 @@ function drawSummary() {
   const codexStyles = state.mode === 'batch' ? state.styles.filter((k) => lines(k).length < state.n).length : 0;
   previewBtn = h('button', { class: 'secondary outline', onClick: preview, disabled: state.mode !== 'batch' || !state.styles.length,
     title: state.mode === 'batch' ? 'The exact prompts, printed without running Codex' : 'One image: the prompt is the style block plus your subject' }, 'Preview the prompts (free)');
-  startBtn = h('button', { class: 'start', onClick: start });
+  startBtn = h('button', { class: 'start', onClick: () => start() });
+  // Run now (20 Dec 2026): only while something runs or waits; it goes first, the run going steps aside after its image.
+  nowBtn = h('button', { class: 'secondary outline run-now', onClick: () => start(true), hidden: true,
+    title: 'First in the queue: the run going finishes the image it is on, waits, and goes on by itself after this one' }, 'Run now');
   summary.replaceChildren(
     h('h2', {}, 'This run'),
     state.mode === 'batch'
@@ -393,7 +396,7 @@ function drawSummary() {
       extra: codexStyles ? (isLocalOnly() ? `The local model writes the missing subjects first: about 20 s for each of ${plural(codexStyles, 'style')}, no tokens.`
         : `Codex writes the missing subjects first: about 15 s for each of ${plural(codexStyles, 'style')}.`) : '' }),
     h('p', { class: 'muted small' }, `Images land in ${many() > 1 ? 'one folder per model, ' : ''}generated/codex/<date>-<name>${many() > 1 ? '-<model>' : FOLDER_END[model()] || ''}/ (kept off GitHub). You get a message here, and on your desktop if you allow it, when they are ready.`),
-    h('div', { class: 'nr-actions' }, startBtn, state.mode === 'batch' && previewBtn),
+    h('div', { class: 'nr-actions' }, startBtn, nowBtn, state.mode === 'batch' && previewBtn),
     h('p', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter'), ' starts'));
   drawStart();
 }
@@ -421,6 +424,8 @@ function drawStart() {
   const n = total() * many();
   const busy = job.running || job.queue?.length;
   startBtn.disabled = !!why || startBtn.getAttribute('aria-busy') === 'true';
+  nowBtn.hidden = !busy || !!why;
+  nowBtn.disabled = startBtn.disabled;
   startBtn.title = why;
   startBtn.textContent = why ? why
     : alw?.dry_run ? `Dry run: ${plural(n, 'image')}, nothing spent`
@@ -437,7 +442,7 @@ function body() {
     subjects: Object.fromEntries(state.styles.map((k) => [k, lines(k)])), hints: state.hints };
 }
 
-async function start() {
+async function start(now = false) {
   if (blocker()) return;
   startBtn.setAttribute('aria-busy', 'true');
   startBtn.disabled = true;
@@ -447,9 +452,9 @@ async function start() {
       startBtn.setAttribute('aria-busy', 'true');
       startBtn.disabled = true;
     }
-    const res = await enqueueRun(body(), { go: '#/' });
+    const res = await enqueueRun(body(), { go: '#/', now });
     const title = res.queue?.find((q) => q.id === res.queued_id)?.title || res.title || 'the run';
-    toast(res.runs > 1 ? `Queued ${res.runs} batches, one per model: ${title.replace(/ · .*$/, '')}`
+    toast(now ? `Runs next: ${title}. The run going finishes the image it is on, then goes on after it.` : res.runs > 1 ? `Queued ${res.runs} batches, one per model: ${title.replace(/ · .*$/, '')}`
       : res.position <= 1 ? `Started: ${title}` : `Queued, number ${res.position} in line: ${title}`);
     // The subjects and name were for this run: clear them, keep the styles and settings for the next one.
     if (state.mode === 'batch') { state.subjects = {}; state.name = ''; } else { state.one.subject = ''; state.one.text = ''; state.one.prompt = ''; state.one.summary = ''; }
