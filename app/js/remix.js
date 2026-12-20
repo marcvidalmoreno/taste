@@ -215,11 +215,12 @@ export async function openRemix(src) {
 
   function drawFootOne(total) {
     const blocked = blocker();
-    foot.replaceChildren(h('span', { class: 'spacer' }),
+    // The DOM's replaceChildren prints false / null as text (only h() skips them): drop them first.
+    foot.replaceChildren(...[h('span', { class: 'spacer' }),
       h('span', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter')),
       !st.review && !st.own && !blocked && !st.busy && runNowButton(() => make(true)),
       h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked, 'aria-busy': st.busy ? 'true' : 'false', onClick: () => make() },
-        st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(total ?? st.n * st.models.length, 'image')}`)));
+        st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(total ?? st.n * st.models.length, 'image')}`))].filter(Boolean));
   }
 
   function blocker() {
@@ -417,9 +418,9 @@ export async function openRemix(src) {
     const sendEdited = async (now) => {
       try { await send(Object.fromEntries(Object.entries(st.prompts).filter(([, v]) => v.trim())), now); } catch (err) { showError(err); }
     };
-    foot.replaceChildren(h('button', { class: 'secondary', type: 'button', onClick: () => { st.step = 1; draw(); } }, '← Back'), h('span', { class: 'spacer' }),
+    foot.replaceChildren(...[h('button', { class: 'secondary', type: 'button', onClick: () => { st.step = 1; draw(); } }, '← Back'), h('span', { class: 'spacer' }),
       !blocker() && runNowButton(() => sendEdited(true)),
-      h('button', { class: 'make', type: 'button', disabled: !!blocker(), onClick: () => sendEdited(false) }, `Make ${plural(total, 'image')}`));
+      h('button', { class: 'make', type: 'button', disabled: !!blocker(), onClick: () => sendEdited(false) }, `Make ${plural(total, 'image')}`)].filter(Boolean));
   }
 
   document.body.append(dlg);
