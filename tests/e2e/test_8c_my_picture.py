@@ -1,6 +1,7 @@
 """Remix a picture of yours (20 Dec 2026): a picture chosen on Batches (or a style's "Started from" picture) is saved
 as <today>-my-pictures/picture-N.png, then the usual Remix dialog opens on it. The same picture twice is reused; a
-seeded remix keeps the seed's shape (a portrait asks for portrait 4:5, not wide 16:9)."""
+seeded remix keeps the seed's shape (a portrait asks for portrait 4:5, not wide 16:9). A picture with no style gets
+a Style picker in the dialog, "No style" first (20 Dec 2026)."""
 import base64, datetime
 
 from conftest import BASE, go, post
@@ -34,6 +35,18 @@ def test_remix_a_picture_of_yours(page, watch, tmp_path):
     status, plan = post(page, 'remix/plan', {'batch': batch, 'file': again['file'], 'close': 'close', 'changes': ['light'], 'n': 1})
     assert status == 200 and plan['kinds'][0]['prompt'].startswith('Portrait 4:5'), plan
 
+    # No style yet: the plan's palette asks for one that suits the picture (there are no style notes to follow).
+    status, plan = post(page, 'remix/plan', {'batch': batch, 'file': again['file'], 'close': 'close', 'changes': ['palette'], 'n': 1})
+    assert status == 200 and plan['style'] == '' and 'suits the picture' in plan['kinds'][0]['prompt'], plan
+    assert 'style notes' not in plan['kinds'][0]['prompt'], plan
+    # With a style picked, it goes into every image and its notes into the prompt.
+    status, plan = post(page, 'remix/plan', {'batch': batch, 'file': again['file'], 'style': 'quiet-meadow', 'close': 'close', 'changes': ['light'], 'n': 1})
+    assert status == 200 and plan['style'] == 'quiet-meadow' and 'Style notes' in plan['kinds'][0]['prompt'], plan
+
+    # The dialog's Style picker (only for a picture with no style): picking one names it in the header.
+    assert page.locator('dialog.remix[open] #rx-style').input_value() == ''
+    page.select_option('dialog.remix[open] #rx-style', 'quiet-meadow')
+    wait_until(lambda: 'in its style' in page.inner_text('dialog.remix[open] hgroup p'), 'the picked style to show in the header')
     page.click('dialog.remix[open] button.make')
     wait_until(lambda: any('Remix of picture-' in t for t in queued_titles(page)), 'the remix of your picture to be queued')
 

@@ -1876,14 +1876,14 @@ def remix_plan(body, src, model=None):
         if a == 'palette':
             use = pal or (remix_hex(pals[i % len(pals)])[:5] if pals else [])
             return ('the colour palette to these colours, dark to light: ' + ', '.join(use)) if use \
-                else 'the colour palette to a different one that suits the style notes'
+                else f'the colour palette to a different one that suits {"the style notes" if notes else "the picture"}'
         if a == 'subject':
             return f'the subject to: {subjects[i % len(subjects)].rstrip(".")}'
         if a == 'light':
             return REMIX_LIGHT
         return f'the composition to {comps[i % len(comps)]}'
 
-    must = f' In every image, and above the style notes: {extra.rstrip(".")}.' if extra else ''
+    must = (f' In every image{", and above the style notes" if notes else ""}: {extra.rstrip(".")}.') if extra else ''
     tail = {'balanced': REMIX_BALANCED, 'wild': REMIX_WILD}.get(close, '')
     prompts = {k: clean(v, 4000) for k, v in (body.get('prompts') or {}).items() if isinstance(k, str) and clean(v, 4000)}
     jobs, kind_info = [], {}
