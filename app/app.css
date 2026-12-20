@@ -833,6 +833,10 @@ input[type="checkbox"][role="switch"] { --pico-switch-background-color: var(--sw
   --pico-switch-color: var(--switch-knob-off); --pico-switch-thumb-box-shadow: none; --pico-border-width: 2px; width: 1.9rem; height: 1rem; }
 input[type="checkbox"][role="switch"]:checked { --pico-switch-color: var(--switch-knob-on); }
 input[type="checkbox"][role="switch"]:checked::before { margin-inline-start: .9rem; }
+/* Plain checkboxes, ticked (20 Dec 2026): Pico's white tick sat on the light-grey primary (~1.2:1), so ticked and
+   unticked looked alike. Ticked now takes the switches' "on" blue: one on colour, white tick 4.1:1 on it */
+input[type="checkbox"]:not([role="switch"]):checked { --pico-background-color: var(--switch-on); --pico-border-color: var(--switch-on);
+  background-color: var(--switch-on); border-color: var(--switch-on); }
 /* locked = on, but a run or pending suggestions use it: drawn as a normal On plus a lock, never faded (faded read as "off") */
 button.switch:disabled { opacity: 1; cursor: not-allowed; }
 button.switch .lock { font-size: .7rem; margin-left: -.15rem; }
