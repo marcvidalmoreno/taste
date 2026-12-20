@@ -148,6 +148,7 @@ A Playwright suite (pytest-playwright, `requirements-dev.txt`) tests the whole w
   10 of 39 write routes are tested, 11 are skipped because they reach outside the laptop (Codex, Cloudflare, the public
   gallery, Explorer) and 18 say `not tested yet`: that list is the backlog.
 
+- **20 Dec 2026** – Run now says what is happening: the row waiting for the image being made to finish reads "Starts next, once the image being made is done", and the run going has its Pause greyed out while it makes way (`app/js/job.js`, Guide). Undo: `git revert` this commit.
 - **20 Dec 2026** – [`docs/progress.html`](docs/progress.html) brought up to date: 8 Nov to 20 Dec (212 commits), newest week first, what became of the 15 Nov ideas, and a link to the local usage report instead of usage numbers (the usage log stays on the laptop). Undo: `git revert` this commit.
 - **20 Dec 2026** – Large view: flicking past an image no longer throws an error now and then. When the request for **How it got here** or **More like this** of the image left behind was cancelled while its answer was still arriving, `api()` turned the cancel into an empty answer, and **How it got here** saved and drew it ("Cannot read properties of undefined"). A cancel now stays a cancel (`api()` in `app/js/api.js`), and a reply with no steps is never saved (`app/js/history.js`). The regression check now names the file and line of an uncaught page error (`tests/e2e/conftest.py`). Found by `test_large_views_keep_the_header`, which failed about 1 run in 3. Undo: `git revert` this commit.
 ## Changelog

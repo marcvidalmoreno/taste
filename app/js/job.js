@@ -388,12 +388,13 @@ export function runRow(r, state, { first = true, last = true } = {}) {
   const status = state === 'live' ? `${statusLine(r)} · ${kind}`
     : state === 'done' ? `${statusLine(r)} · ${kind}`
     : state === 'paused' ? `Paused · ${kind} · ${made} of ${total} made`
-    : (r.now ? 'Run now · ' : r.rest ? `Goes on: ${made} of ${total} made · ` : '') + `${kind} · ${noun(r.kind, r.expected.length)}${SUBJECTS[r.subjects_state] || ''}`;
+    : (r.now ? (job.running && job.yielding ? 'Starts next, once the image being made is done · ' : 'Run now · ') : r.rest ? `Goes on: ${made} of ${total} made · ` : '') + `${kind} · ${noun(r.kind, r.expected.length)}${SUBJECTS[r.subjects_state] || ''}`;
   const btn = (key, label, onClick, attrs = {}) => h('button', { type: 'button', 'data-key': `${r.id}:${key}`, onClick, ...attrs }, label);
   let ctl;
   if (state === 'live') {
     const pause = !r.from_chat && h('button', { type: 'button', 'data-key': 'row-pause', onClick: () => pauseRun(!!(r.pausing && !r.yielding)),
-      title: r.pausing && !r.yielding ? 'Stop now: the image being made is made again on Resume' : 'Finish the image being made, then wait until Resume' },
+      disabled: r.yielding || null,
+      title: r.yielding ? 'Making way for the next run after this image' : r.pausing ? 'Stop now: the image being made is made again on Resume' : 'Finish the image being made, then wait until Resume' },
       r.pausing && !r.yielding ? 'Pause now' : 'Pause');
     ctl = [slot(), slot(), pause || slot(), stopButton('quiet')];
   } else if (state === 'done') {
