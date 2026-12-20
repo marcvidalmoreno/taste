@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 19 Dec 2026 (a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 20 Dec 2026 (a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -25,6 +25,7 @@
   <a href="#/guide/models">Models</a>
   <a href="#/guide/newstyle">New style from images</a>
   <a href="#/guide/fork">Fork a style</a>
+  <a href="#/guide/merge">Merge styles</a>
   <a href="#/guide/change">Change a style</a>
   <a href="#/guide/suggestions">Suggestions</a>
   <a href="#/guide/notes">Notes for Claude</a>
@@ -481,8 +482,8 @@
     the index at the top jumps to one. <strong>New style from images…</strong>, top right, starts a new one.</p>
   <h3>Each style card</h3>
   <ul>
-    <li><strong>New run</strong>, <strong>One image</strong>, <strong>Change this style…</strong>, <strong>Fork…</strong> and
-      <strong>Note for Claude…</strong>. A forked style says <strong>Forked from</strong> its parent.</li>
+    <li><strong>New run</strong>, <strong>One image</strong>, <strong>Change this style…</strong>, <strong>Fork…</strong>, <strong>Merge…</strong> and
+      <strong>Note for Claude…</strong>. A forked style says <strong>Forked from</strong> its parent, a merged one <strong>Made from</strong> its sources.</li>
     <li><strong>Changed from the app</strong> (folded): every edit made from the page, newest first, with your words,
       whether Codex or you wrote it, what changed field by field, and <strong>Undo</strong>.</li>
     <li><strong>How new runs lean</strong> (folded): which options your thumbs made more or less likely ("1.8× as
@@ -579,6 +580,26 @@
     aside (never deleted). The fork's card says "Forked from", and in Styles → History the fork's first event reads
     "Forked from" its parent and the parent's reads "Forked into" the fork. A switched-off style can't be forked. The
     new file goes to your private repo only when you tell Claude "commit my style edits".</p>
+</section>
+
+<section id="guide-merge">
+  <h2>Merge styles</h2>
+  <p>A new style made from two to four styles you already have (Robots + Pollock → one blend). The styles you start
+    from stay exactly as they are. From a <strong>Taste</strong> card → <strong>Merge…</strong>: that style is already
+    ticked, you tick one to three more (only styles that are switched on).</p>
+  <ol>
+    <li>Optionally give it a <strong>name</strong> and say <strong>what to take from each</strong>
+      ("the colours of the first, the light of the second"). The first style you ticked wins where they clash.</li>
+    <li><strong>Propose the merge</strong>: Codex writes one style from them (about 30 s, nothing is made yet).</li>
+    <li>Check every field. The new style has every field any of them has. For the palette, a button per source
+      takes that style's colours instead.</li>
+    <li><strong>Create merge</strong> (or <kbd>Ctrl</kbd> + <kbd>Enter</kbd>). It is on the Taste page at once, with
+      no images or ratings. <strong>First run</strong> shows whether the blend came through.</li>
+  </ol>
+  <p><strong>Undo</strong> on the last step, or on the Taste card under "Changed from the app", sets the new style's
+    file aside (never deleted); the sources were never touched. In Styles → History the new style's first event reads
+    "Made from A + B" and each source's reads "Merged into" the new style. The new file goes to your private repo only
+    when you tell Claude "commit my style edits".</p>
 </section>
 
 <section id="guide-change">

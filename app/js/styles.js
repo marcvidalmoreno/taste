@@ -130,7 +130,7 @@ function switchFor(r, redo) {
 
 // ---- history panel
 
-const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', restore: 'Restored', off: 'Switched off', on: 'Switched on' };
+const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', merge: 'Made from', 'merge-out': 'Merged into', commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', restore: 'Restored', off: 'Switched off', on: 'Switched on' };
 const ofText = (e) => (e.of ? ` ${e.of}${e.of_version ? ', ' + shortDate(e.of_version.slice(0, 10)) : ''}` : '');
 const when = (at) => `${shortDate(at.slice(0, 10))} ${at.slice(11)}`;
 

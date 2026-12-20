@@ -14,6 +14,8 @@ Usage (from the project root):
         # a whole new style from 1-4 reference images (Codex looks at them); answers {"style": {...}, "summary": "..."}
   .venv/Scripts/python -I scripts/codex_text.py fork --style <style> --change "<what should differ>" [--name "..."]
         # a variant of a style (24 Nov 2026): answers {"style": {...whole style, parent's shape...}, "summary": "..."}
+  .venv/Scripts/python -I scripts/codex_text.py merge --styles a,b[,c,d] [--name "..."] [--note "what to take from each"]
+        # a blend of 2-4 styles (20 Dec 2026): answers {"style": {...every field any source has...}, "base": {...}, "summary": "..."}
   .venv/Scripts/python -I scripts/codex_text.py compose --text "<what Marc wants>" --palette "#112233,#aabbcc" --ratio "<sentence>"
         # palette only, no style (24 Nov 2026): Codex writes the whole prompt from Marc's text and the palette
   add --dry-run to any of them: no Codex call, a stand-in answer at once (for trying the web app)
@@ -574,6 +576,63 @@ def fork_style(a):
     return {'style': st, 'summary': clean(d.get('summary', ''), 300), 'seconds': secs}
 
 
+MERGE = """You blend {n} visual styles into one new style that an image model follows. Do not run commands, do not read
+or write files. Answer with JSON only.
+
+The styles to blend (JSON, in the order Marc picked them):
+{styles}
+
+The new style is called: {name}
+What to take from each (Marc's note, may be empty): {note}
+
+Write one coherent style, not a list of leftovers: keep what the styles share, take the best of each where they
+differ, and where two ideas clash choose one (the first style wins a tie) instead of averaging them into mush.
+Light, composition and mood are lists of alternatives, one picked per image: mix the strongest options of every
+style. Write a new "palette" of 5-7 hex colours that sits between the palettes (and "palettes" with it if a style
+has them, the first one equal to "palette"). Keep each field's type (a list stays a list of short phrases). Plain,
+concrete words. Never add text, logos, real named people or named artists.
+Answer exactly: {{"style": {{<these fields: {fields}>}}, "summary": "<what the blend takes from each, under 30 words>"}}"""
+
+
+def merge_base(parents):
+    """Every field any source style has, in the order the styles were picked: a field several share keeps the
+    first style's value (and type). palette comes from the first style; palettes (when any style has them) from the
+    first that does, with palette first."""
+    base = {}
+    for p in parents:
+        for k, v in p.items():
+            base.setdefault(k, v)
+    if base.get('palettes') and base.get('palette'):
+        base['palettes'] = [base['palette']] + [x for x in base['palettes'] if x != base['palette']]
+    return base
+
+
+def merge_style(a):
+    keys = [k for k in a.styles.split(',') if k.strip()]
+    keys = list(dict.fromkeys(k.strip() for k in keys))
+    if not 2 <= len(keys) <= 4:
+        sys.exit('Merge needs 2 to 4 different styles')
+    parents = [style_info(k) for k in keys]
+    base = merge_base(parents)
+    names = [p.get('name', k) for p, k in zip(parents, keys)]
+    name = clean(a.name, 80) or ' + '.join(names)[:80]
+    note = clean(a.note, 400)
+    if a.dry_run:
+        desc = f"{base.get('description', '')} (dry run: blend of {', '.join(names)}{'; ' + note if note else ''})"
+        return {'style': fork_fields(base, {'description': desc}, name), 'base': base,
+                'summary': f'dry run: the description names the blend of {len(keys)} styles; Codex was not asked',
+                'seconds': 0, 'dry_run': True}
+    shown = '\n'.join(f'--- style {i + 1}: {n}\n{json.dumps(p, indent=1, ensure_ascii=False)}'
+                      for i, (p, n) in enumerate(zip(parents, names)))
+    answer, secs = ask('merge:' + '+'.join(keys), MERGE.format(n=len(keys), styles=shown, name=name, note=note or '(none)',
+                                                               fields=', '.join(base)), effort='medium')
+    d = parse_json(answer)
+    st = fork_fields(base, d.get('style') or d, name)
+    if st == {**base, 'name': name}:
+        sys.exit('Codex proposed no blend of the styles')
+    return {'style': st, 'base': base, 'summary': clean(d.get('summary', ''), 300), 'seconds': secs}
+
+
 if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
@@ -617,10 +676,15 @@ if __name__ == '__main__':
     f.add_argument('--name', default='')
     f.add_argument('--recipe', default='')
     f.add_argument('--dry-run', action='store_true')
+    m = sub.add_parser('merge')
+    m.add_argument('--styles', required=True, help='2 to 4 style keys, comma-separated')
+    m.add_argument('--name', default='')
+    m.add_argument('--note', default='')
+    m.add_argument('--dry-run', action='store_true')
     for sp in (s, r, c):
         sp.add_argument('--local', action='store_true', help='a local Ollama model writes it (no tokens)')
     a = ap.parse_args()
     LOCAL[0] = bool(getattr(a, 'local', False))
     a.n = max(1, min(24, getattr(a, 'n', 4)))
-    run = {'subjects': subjects, 'rewrite': rewrite, 'compose': compose, 'style': style_edit, 'distil': distil, 'new': new_style, 'fork': fork_style}[a.cmd]
+    run = {'subjects': subjects, 'rewrite': rewrite, 'compose': compose, 'style': style_edit, 'distil': distil, 'new': new_style, 'fork': fork_style, 'merge': merge_style}[a.cmd]
     print(json.dumps(run(a), ensure_ascii=False))

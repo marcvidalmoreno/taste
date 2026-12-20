@@ -35,6 +35,8 @@
  "POST api/style/new/create": "skip: not tested yet (27 Nov 2026)",
  "POST api/style/fork/propose": "skip: asks Codex (allowance)",
  "POST api/style/fork/create": "test_fork_from_a_past_version",
+ "POST api/style/merge/propose": "test_merge_two_styles_from_a_taste_card",
+ "POST api/style/merge/create": "test_merge_two_styles_from_a_taste_card",
  "POST api/style/restore": "test_view_restore_and_undo_leave_the_file_as_it_was",
  "POST api/distil/run": "skip: asks Codex (allowance)",
  "POST api/distil/decide": "skip: not tested yet (27 Nov 2026)",

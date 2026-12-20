@@ -27,8 +27,8 @@ async function shrink(file) {
 
 // Shared with the fork dialog (forkstyle.js): the field editors of step 2, what a style still lacks, and the "created" block.
 // parent: when given (a fork), each field that differs from it shows the changed words marked under the field.
-// A field the style does not have is left out when a parent is given (the fork keeps the parent's shape).
-export function fieldEditors(s, onChange, parent) {
+// A field the style does not have is left out when a parent is given (the fork keeps the parent's shape), or onlyOwn is true (merge).
+export function fieldEditors(s, onChange, parent, onlyOwn) {
   const rows = (k) => Math.min(6, Math.max(2, (s[k] || []).length + 1));
   const slot = (k) => {
     const box = h('div', { class: 'fork-diff' });
@@ -47,7 +47,7 @@ export function fieldEditors(s, onChange, parent) {
       h('label', { class: 'field-head', for: 'ns-' + k }, h('strong', {}, label), asList && h('span', { class: 'muted small' }, plural((s[k] || []).length, 'line'))),
       h('textarea', { id: 'ns-' + k, rows: asList ? rows(k) : r, onInput: (e) => { s[k] = set(e.target.value); mark(); onChange(); } }, val), box);
   };
-  const keep = ([k]) => !parent || k in s;
+  const keep = ([k]) => (!parent && !onlyOwn) || k in s;   // onlyOwn (merge): no parent to compare, still only the fields the style has
   return [...TEXTS.filter(keep).map(([k, label, r]) => field(k, label, Array.isArray(s[k]), r)),
     ...LISTS.filter(keep).map(([k, label]) => field(k, label, true))];
 }
