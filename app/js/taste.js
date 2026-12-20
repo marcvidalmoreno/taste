@@ -12,6 +12,7 @@ import { openNewStyle } from './newstyle.js';
 import { openFork } from './forkstyle.js';
 import { openMerge } from './mergestyle.js';
 import { setKept } from './marks.js';
+import { remixRef } from './remix.js';
 
 const FACTS = [['light', 'Light'], ['composition', 'Composition'], ['camera_or_medium', 'Medium'],
   ['mood', 'Mood'], ['texture_detail', 'Detail'], ['prefer', 'Lean towards']];
@@ -82,8 +83,11 @@ function styleCard(key, s, imgs) {
       h('p', {}, s.description),
       s.refs?.length > 0 && h('div', { class: 'ref-strip small-refs', role: 'list', 'aria-label': 'Started from these references' },
         h('span', { class: 'muted small' }, 'Started from'),
-        s.refs.map((f) => h('a', { role: 'listitem', href: `/ref/${encodeURIComponent(key)}/${encodeURIComponent(f)}`, target: '_blank', rel: 'noopener' },
-          h('img', { src: `/ref/${encodeURIComponent(key)}/${encodeURIComponent(f)}`, alt: 'Reference image', loading: 'lazy' })))),
+        s.refs.map((f) => h('span', { role: 'listitem', class: 'ref-item' },
+          h('a', { href: `/ref/${encodeURIComponent(key)}/${encodeURIComponent(f)}`, target: '_blank', rel: 'noopener' },
+            h('img', { src: `/ref/${encodeURIComponent(key)}/${encodeURIComponent(f)}`, alt: 'Reference image', loading: 'lazy' })),
+          h('button', { class: 'ghost small ref-remix', title: 'More images from this picture: same Remix as for your images (Close keeps its composition)',
+            onClick: () => remixRef(key, f) }, 'Remix…')))),
       h('div', { class: 'swatches', role: 'list', 'aria-label': 'Palette' },
         s.palette.map((c) => h('span', { role: 'listitem', title: c }, h('i', { style: { background: c } }), h('code', {}, c))))),
     h('div', { class: 'style-body' },

@@ -54,6 +54,36 @@ const bump = (idea) => { const u = usage(); u[idea] = (u[idea] || 0) + 1; localS
 const sw = (c) => h('span', { class: 'sw', 'aria-hidden': 'true' }, c.map((x) => h('i', { style: { background: x || '' } })));
 
 // src: {batch, file, label, style, prompt}
+// A picture of yours (20 Dec 2026): Remix needs an image in a batch, so the picture is first saved as one
+// (generated/codex/<today>-my-pictures/picture-N.png), then the usual dialog opens on it. remixRef: a picture a
+// style started from (its Taste card); remixFile: one chosen, dropped or pasted (Batches).
+export async function remixRef(style, ref) {
+  try {
+    const r = await api('picture', { method: 'POST', body: { style, ref } });
+    openRemix({ batch: r.batch, file: r.file, label: 'your picture', style: r.style });
+  } catch (e) { showError(e); }
+}
+
+export async function remixFile(file) {
+  if (!file || !/^image\//.test(file.type)) { toast('That is not a picture'); return; }
+  const image = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(file); });
+  try {
+    const r = await api('picture', { method: 'POST', body: { image } });
+    openRemix({ batch: r.batch, file: r.file, label: 'your picture', style: r.style });
+  } catch (e) { showError(e); }
+}
+
+// The Batches button: click to choose, or drop a picture on it.
+export function remixPictureButton() {
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: (e) => { remixFile(e.target.files[0]); e.target.value = ''; } });
+  const btn = h('button', { class: 'secondary outline small-btn', title: 'More images from a picture of yours: choose one or drop it here, then the usual Remix',
+    onClick: () => input.click(),
+    onDragover: (e) => { e.preventDefault(); btn.classList.add('drop-on'); },
+    onDragleave: () => btn.classList.remove('drop-on'),
+    onDrop: (e) => { e.preventDefault(); btn.classList.remove('drop-on'); remixFile(e.dataTransfer.files[0]); } }, 'Remix a picture…');
+  return h('span', {}, btn, input);
+}
+
 export async function openRemix(src) {
   const all = await allStyles();
   const styleName = all[src.style]?.name || '';
@@ -67,7 +97,7 @@ export async function openRemix(src) {
     h('header', { class: 'var-head' },
       h('img', { src: thumbUrl(src.batch, src.file), alt: '' }),
       h('hgroup', {}, h('h3', {}, `Remix ${src.label}`),
-        h('p', {}, [styleName, 'more images from this one, in its style'].filter(Boolean).join(' · ')))),
+        h('p', {}, [styleName, styleName ? 'more images from this one, in its style' : 'more images from this one'].filter(Boolean).join(' · ')))),
     body, foot));
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('keydown', (e) => {

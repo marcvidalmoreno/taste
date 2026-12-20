@@ -45,5 +45,6 @@
  "POST api/models/local-only": "skip: not tested yet (27 Nov 2026)",
  "POST api/ux": "test_usage_log_records_actions",
  "POST api/queue/now": "test_queue_rows_big_button_and_run_now_row",
- "POST api/batch/start-again": "test_start_again_queues_only_the_missing_images"
+ "POST api/batch/start-again": "test_start_again_queues_only_the_missing_images",
+ "POST api/picture": "test_remix_a_picture_of_yours"
 }

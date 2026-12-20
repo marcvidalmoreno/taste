@@ -1021,3 +1021,9 @@ dialog.remix .rx-chips[role=group], dialog.remix .rx-pals[role=group] { display:
 .pal-row { display: grid; grid-template-columns: 3.5rem 1fr; align-items: center; gap: .5rem; min-width: 0; }
 .fed-strip { margin: .35rem 0 0; }
 .fed-strip img { width: 2.6rem; height: 2.6rem; }
+
+/* A picture of yours into Remix (20 Dec 2026): a quiet Remix… under each "Started from" picture, and the Batches
+   button that also takes a dropped picture. */
+.ref-strip .ref-item { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
+.ref-strip .ref-remix { padding: 0 .3rem; font-size: .75rem; line-height: 1.4; margin: 0; }
+.batch-tools .drop-on { outline: 2px dashed var(--accent, currentColor); outline-offset: 2px; }

@@ -1,6 +1,7 @@
 // Batches view: every folder in generated/codex/, newest first, grouped by day, with what is left to rate.
 // On top, "Now and next": the run being made and the queue, so a run started anywhere is never out of sight.
 import { api } from './api.js';
+import { remixPictureButton } from './remix.js';
 import { job, onJob, KIND, nowAndNext, keepFocus, resumeAll } from './job.js';
 import { COST, MODELS, setModel, tryModel, tryPicker } from './cost.js';
 import { h, thumbUrl, batchHref, batchTitle, shortDate, plural, showError, toast } from './ui.js';
@@ -154,7 +155,8 @@ function toolbar() {
         onClick: (e) => { ui.kind = k; saveUi(); e.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); drawList(); } },
       label, ' ', h('small', {}, counts[k])))),
     h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', checked: ui.todo, onChange: (e) => { ui.todo = e.target.checked; saveUi(); drawList(); } }),
-      h('span', {}, 'Only with images to rate')));
+      h('span', {}, 'Only with images to rate')),
+    remixPictureButton());
 }
 
 function drawList() {
