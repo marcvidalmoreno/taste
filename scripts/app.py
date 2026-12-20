@@ -368,7 +368,10 @@ def batch_images(batch, shared=None):
         runs_by_batch, saved, ignored_all, kept, pub, (by_source, revealed) = shared
         runs = runs_by_batch.get(batch, {})
     else:
-        runs, saved, ignored_all, kept, pub = batch_runs(batch), saved_ratings(), read_json(IGNORED, {}), kept_set(), publish_set()
+        runs = batch_runs(batch)
+        if heal_unlogged(batch, runs, scan_batch(batch)[0]):
+            runs = batch_runs(batch)
+        saved, ignored_all, kept, pub = saved_ratings(), read_json(IGNORED, {}), kept_set(), publish_set()
         by_source, revealed = blind_copies(saved)
     ignored = set(ignored_all.get(batch, []))
     out = []
@@ -1636,19 +1639,72 @@ def log_unlogged(spec):
         if n in rows or not (folder / f'{n}.png').exists():
             continue
         job = jobs.get(n) or {}
-        style = job.get('style') or next((st for st in styles if n.startswith(st + '-') and n[len(st) + 1:].isdigit()), '')
-        try:
-            from PIL import Image
-            w, h = Image.open(folder / f'{n}.png').size
-        except Exception:
-            w = h = ''
-        now = time.localtime()
-        import codex_run
-        row = {'date': time.strftime('%Y-%m-%d', now), 'time': time.strftime('%H:%M', now), 'batch': batch, 'name': n,
-               'mode': job.get('mode') or 'test', 'style': style, 'change': job.get('change') or '', 'ok': 'yes',
-               'width': w, 'height': h, 'prompt': job.get('prompt') or '', 'route': spec.get('route') or 'codex'}
-        with open(rate.RUNS, 'a', encoding='utf-8', newline='') as fh:   # rate.RUNS: the e2e check's fake copy too
-            csv.writer(fh).writerow([row.get(k, '') for k in codex_run.HEADER])
+        write_missing_row(batch, n, job.get('style') or style_from_name(n, styles), job, spec.get('route') or 'codex')
+
+
+def style_from_name(name, styles):
+    """A batch image is named <style>-<number>: the style it was made in, or '' if none of `styles` fits."""
+    return next((st for st in sorted(styles, key=len, reverse=True)
+                 if name.startswith(st + '-') and name[len(st) + 1:].isdigit()), '')
+
+
+def write_missing_row(batch, n, style, job=None, route='codex'):
+    """Append the runs.csv row a made picture lacks. The prompt and session come back from Codex's own session
+    log when its .codex.log names it, so Remix and Similar work on the picture like on any other."""
+    job, folder = job or {}, BASE / batch
+    try:
+        from PIL import Image
+        w, h = Image.open(folder / f'{n}.png').size
+    except Exception:
+        w = h = ''
+    import codex_run
+    prompt, sid = job.get('prompt') or '', ''
+    try:
+        m = re.search(r'generated_images\\+([0-9a-f-]{36})', (folder / f'{n}.codex.log').read_text(encoding='utf-8', errors='replace'))
+        sid = m.group(1) if m else ''
+        log = next((codex_run.CODEX / 'sessions').rglob(f'rollout-*{sid}.jsonl'), None) if sid else None
+        if log and not prompt:
+            def texts(x):
+                if isinstance(x, str):
+                    yield x
+                elif isinstance(x, (list, dict)):
+                    for v in (x.values() if isinstance(x, dict) else x):
+                        yield from texts(v)
+            for line in open(log, encoding='utf-8'):
+                if 'Image prompt: ' in line:
+                    m = next((m for t in texts(json.loads(line)) for m in [re.search(r'Image prompt: (.*?)\nWhen it is done', t, re.S)] if m), None)
+                    if m:
+                        prompt = m.group(1).strip()
+                        break
+    except (OSError, ValueError):
+        pass
+    now = time.localtime(os.path.getmtime(folder / f'{n}.png'))   # when the picture was made, not now
+    row = {'date': time.strftime('%Y-%m-%d', now), 'time': time.strftime('%H:%M', now), 'batch': batch, 'name': n,
+           'mode': job.get('mode') or 'test', 'style': style, 'change': job.get('change') or '', 'ok': 'yes',
+           'width': w, 'height': h, 'session': sid, 'prompt': prompt, 'route': route}
+    with open(rate.RUNS, 'a', encoding='utf-8', newline='') as fh:   # rate.RUNS: the e2e check's fake copy too
+        csv.writer(fh).writerow([row.get(k, '') for k in codex_run.HEADER])
+
+
+def heal_unlogged(batch, runs, mtimes):
+    """A picture of a batch run from the app with no runs.csv row showed "no style" with Keep greyed out. Seen
+    twice: a run paused mid-image (20 Dec 2026), and a hand edit of runs.csv that saved over a row just written
+    (21 Dec 2026). Opening the batch writes the row back, style from run.json. Pictures under 16 minutes old are
+    left alone: Codex may still be about to write the row itself (its own timeout is 15 minutes)."""
+    rec = run_record(batch) or {}
+    styles = rec.get('styles') or ([rec['style']] if rec.get('style') else [])
+    if not styles or not rate.RUNS.exists():
+        return False
+    planned, old = set(planned_names(rec)), time.time() - 16 * 60
+    wrote = False
+    for n, mt in mtimes.items():
+        if n in runs or n not in planned or mt > old:
+            continue
+        style = style_from_name(n, styles) or (styles[0] if len(styles) == 1 else '')
+        if style:
+            write_missing_row(batch, n, style, route=rec.get('route') or 'codex')
+            wrote = True
+    return wrote
 
 
 def rest_of(spec, names, started):
