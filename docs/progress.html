@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>taste – progress, 8 to 15 Nov 2026</title>
+<title>taste – progress, 8 Nov to 20 Dec 2026</title>
 <style>
   :root { --ink:#222; --muted:#666; --line:#e4e4df; --paper:#fff; --soft:#f5f5f2; --accent:#2b4c7e; }
   @media (prefers-color-scheme: dark) {
@@ -34,12 +34,12 @@
 </style>
 
 <header class="mail-head">
-  <h1>taste, 8 to 15 Nov 2026: from 5 colour groups to 27 styles that learn from ratings</h1>
+  <h1>taste, 8 Nov to 20 Dec 2026: from a rating script to an app that makes, steers and explains its images</h1>
   <dl class="meta">
     <dt>From</dt><dd>the taste repo</dd>
     <dt>To</dt><dd>Marc</dd>
-    <dt>Date</dt><dd>Sun 15 Nov 2026</dd>
-    <dt>Covers</dt><dd>35 commits, 4 working days, 2 weeks</dd>
+    <dt>Date</dt><dd>Sun 20 Dec 2026</dd>
+    <dt>Covers</dt><dd>212 commits, 22 working days, 7 weeks (newest week first)</dd>
   </dl>
   <div class="actions">
     <a class="primary" id="mail" href="#">Open in my mail app</a>
@@ -52,26 +52,113 @@
 <section class="glance">
   <strong>At a glance</strong>
   <ul>
-    <li><strong>Where it stands:</strong> 27 written styles, each one a prompt an image model can use. A local web app
-      to rate images. A loop that turns ratings into style edits.</li>
-    <li><strong>Biggest shift:</strong> on 13 Nov, styles stopped being colour clusters and started being things a
-      person can recognise by eye. Colour alone guesses the right style only 36 % of the time.</li>
-    <li><strong>Sources:</strong> about 1,000 saved wallpapers and the ART collection (828 unique images). The
-      reference images stay on the laptop; only the written styles are public.</li>
-    <li><strong>The loop:</strong> generate (Codex, one fresh run per image) → rate keep / almost / no, with a reason →
-      distil every ~20 ratings → Marc approves the style edits → rebuild.</li>
+    <li><strong>Where it stands (20 Dec):</strong> 31 styles, nine image models (GPT Image through Codex, FLUX on
+      Cloudflare's free allowance, and seven on this laptop), about 6,000 images made and 1,580 rated. Everything
+      happens in the web app: start runs, rate with thumbs, remix, change or fork a style, distil.</li>
+    <li><strong>Biggest shift since 15 Nov:</strong> on 21 Nov the app stopped being a place to rate and became the
+      interface. Marc gives feedback where he feels it; Claude and Codex do the rest behind the scenes.</li>
+    <li><strong>Guarded:</strong> since 26 Nov a regression check (70 tests on a fake-data copy) runs after every
+      commit; since 15 Dec a local usage log shows where the app gets in the way.</li>
+    <li><strong>Private by design:</strong> the styles moved to a private repo on 23 Nov. Only picked images and
+      counts reach the public gallery.</li>
   </ul>
 </section>
 
-<h2>Week of 2 to 8 Nov <small>· 1 commit</small></h2>
+<h2>How Marc uses it</h2>
+<p>The usage log and its report stay on the laptop (they record every click), so this public page holds no usage
+numbers. On the laptop: <a href="../generated/ux/report.html">generated/ux/report.html</a>, rebuilt by asking
+Claude for a "UX review of my usage".</p>
 
-<h3>Sun 8 Nov <small>· first version</small></h3>
+<h2>Week of 14 to 20 Dec <small>· 22 commits</small></h2>
+
+<h3>Tue 15 Dec <small>· watching how the app is used · 10 commits</small></h3>
 <ul>
-  <li>Five styles found by <strong>colour clustering</strong> (k-means on 64 px thumbnails of the saved
-    wallpapers): neon dusk, deep space dark, warm interiors Japan, bright airy minimal, retro sci-fi painting.</li>
-  <li><code>pack.py</code> prompt packs for the Gemini app (Nano Banana), an inbox sorter and instructions for a Gemini Gem.</li>
-  <li><strong>Lesson:</strong> colour groups mix a city, a face and a planet as long as they share a magenta-blue
-    glow. They group like peripheral vision does: what you notice from across the room, not what the picture shows.</li>
+  <li><strong>Usage log and UX report:</strong> views, clicks (mouse or key), dead and repeated clicks, popups,
+    searches, errors and request times, turned into one local page that opens with what is worth a look.</li>
+  <li><strong>Speed:</strong> the app reads its logs once per change. The batch page went from 3.9 s to 0.05 s, the
+    Gallery from 1.5 s to 0.35 s.</li>
+  <li>The Gallery shows new images without a reload. One switch look everywhere. ChatGPT images read
+    <em>GPT Image</em>, the model, instead of Codex, the route.</li>
+</ul>
+
+<h3>16 to 18 Dec <small>· 6 commits</small></h3>
+<ul>
+  <li><strong>Remove</strong> sends an image to the Recycle Bin, with Undo for 60 s.</li>
+  <li><strong>New style from images</strong> takes up to 8 pictures.</li>
+  <li><strong>The header stays on top of the large view</strong>, so the main pages are always one click away.</li>
+  <li><strong>A style reads like a document</strong> with its version history: recipe, palette and references on
+    top, and View, Restore or Fork from any earlier version.</li>
+</ul>
+
+<h3>19 and 20 Dec <small>· from the first UX report · 6 commits</small></h3>
+<ul>
+  <li><strong>Flicking never waits:</strong> More like this and How it got here ask only once an image stays on
+    screen, and drop the request of the image left behind.</li>
+  <li><strong>Runs that hit Codex's usage limit start again by themselves</strong> after the reset time Codex gives.</li>
+  <li>Palettes of up to 12 colours, with accents of distinct hues instead of muddy averages.</li>
+  <li>Two fixes behind flaky check results: the server lets 128 connections wait instead of 5, and a cancelled
+    request no longer comes back as an empty answer.</li>
+</ul>
+
+<h2>30 Nov to 13 Dec <small>· quiet · 5 commits</small></h2>
+<ul>
+  <li>README screenshot and the link to the public gallery; a model badge on each picture there.</li>
+</ul>
+
+<h2>Week of 23 to 29 Nov <small>· 113 commits, the busiest week</small></h2>
+
+<h3>Mon 23 Nov <small>· one day, 58 commits</small></h3>
+<ul>
+  <li><strong>Styles go private</strong> (<code>taste-private</code>); generated images are no longer tracked.</li>
+  <li><strong>A second, free image route:</strong> FLUX on Cloudflare (about 80 free images a day), with a FLUX badge,
+    and a one-click retry with FLUX for images the ChatGPT filter blocked.</li>
+  <li><strong>Public gallery:</strong> a Publish toggle (P key), an export with a privacy check, and a site that
+    follows by itself after each commit.</li>
+  <li><strong>Gallery grows up:</strong> Find, image sizes, its own link per image, the same large view as a batch.</li>
+  <li><strong>Runs you can trust:</strong> Resume all after a usage limit, Finish this batch, failures that say why
+    in one shared message, a queue that holds instead of failing when a script breaks, an app that restarts itself.</li>
+  <li>Styles page (on / off, history, thumbs-up rate), Download and Download all, Experimental runs.</li>
+</ul>
+
+<h3>Tue 24 to Wed 25 Nov <small>· models and memory · 31 commits</small></h3>
+<ul>
+  <li><strong>Fork a style</strong> into a variant, with its lineage kept.</li>
+  <li><strong>How it got here:</strong> every earlier version of an image, how each was made, and the style's own
+    story up to that image.</li>
+  <li><strong>Models on this laptop:</strong> FLUX, Z-Image and Playground through ComfyUI, a Models page with
+    defaults per style, and a Local only switch.</li>
+  <li><strong>Remix and Variations merged</strong> into one Remix dialog. Palette-only images: pick a palette, say what
+    you want.</li>
+</ul>
+
+<h3>Thu 26 to Sat 28 Nov <small>· safety net · 24 commits</small></h3>
+<ul>
+  <li><strong>Regression check:</strong> Playwright tests the whole app on a throwaway copy after each commit, with an
+    email on a break, and a guard so no new action lands untested.</li>
+  <li>Four SDXL models and a blind test (the model is revealed once the batch is rated). Several models in one run.</li>
+  <li><strong>Pause</strong> next to Stop. <strong>Redo, fix the body</strong> in one click. Subjects written ahead,
+    so the queue never stops for them.</li>
+  <li>A first UX audit on fake data: 18 findings with outlined screenshots.</li>
+</ul>
+
+<h2>Week of 16 to 22 Nov <small>· 37 commits</small></h2>
+
+<h3>16 to 20 Nov <small>· pruning and steering · 18 commits</small></h3>
+<ul>
+  <li>Styles pruned and reshaped by eye, then five new ones from a 19 Nov collection.</li>
+  <li><strong>Thumbs up / down</strong> replace keep / almost / no.</li>
+  <li>Fresh subjects per batch, looks spread across a style's images, one wildcard per style.</li>
+  <li>The weekly image budget was remeasured from real runs: 40 → 200.</li>
+</ul>
+
+<h3>Sat 21 Nov <small>· the app becomes the interface · 19 commits</small></h3>
+<ul>
+  <li><strong>Start runs from the page:</strong> New run, one queue, remix, retry, notes for Claude.</li>
+  <li><strong>Change a style from the page</strong> and <strong>distil in the app</strong>: Codex proposes, Marc
+    applies, with Undo.</li>
+  <li><strong>Thumbs save at once and steer</strong> the style's next runs.</li>
+  <li><strong>New style from images</strong>, <strong>Keep as example</strong> and <strong>More like this</strong>.</li>
+  <li>A Guide page that lists everything the app does.</li>
 </ul>
 
 <h2>Week of 9 to 15 Nov <small>· 34 commits</small></h2>
@@ -124,9 +211,23 @@
     and the erotic style moved to sensual pose and draped fabric after two filter blocks.</li>
 </ul>
 
-<h2>Where this is going <small>· ideas, not decided</small></h2>
-<p>Today the system learns slowly and only when asked: ratings pile up, and every ~20 a distil proposes edits.
-The next steps make that loop tighter and more of a conversation:</p>
+<h2>Week of 2 to 8 Nov <small>· 1 commit</small></h2>
+
+<h3>Sun 8 Nov <small>· first version</small></h3>
+<ul>
+  <li>Five styles found by <strong>colour clustering</strong> (k-means on 64 px thumbnails of the saved
+    wallpapers): neon dusk, deep space dark, warm interiors Japan, bright airy minimal, retro sci-fi painting.</li>
+  <li><code>pack.py</code> prompt packs for the Gemini app (Nano Banana), an inbox sorter and instructions for a Gemini Gem.</li>
+  <li><strong>Lesson:</strong> colour groups mix a city, a face and a planet as long as they share a magenta-blue
+    glow. They group like peripheral vision does: what you notice from across the room, not what the picture shows.</li>
+</ul>
+
+<h2>Where this is going <small>· the ideas of 15 Nov, and what became of them</small></h2>
+<p class="note">By 20 Dec: thumbs steer a style's next runs at once (21 Nov), styles can be forked and remixed (24–25
+Nov), New style from images turns a few pictures into a style (21 Nov), and anyone can start from the public
+gallery's starter kit (23 Nov). The copy check on every image and crossing two styles in one image are still open.</p>
+<p>On 15 Nov the system learned slowly and only when asked: ratings piled up, and every ~20 a distil proposed edits.
+The ideas were to make that loop tighter and more of a conversation:</p>
 <ul>
   <li><strong>Reasons become rules.</strong> The "why" written next to each rating ("too busy", "too dark") is the
     richest signal. Repeated reasons can become avoid-list entries without waiting for a full distil.</li>
