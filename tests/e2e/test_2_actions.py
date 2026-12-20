@@ -454,6 +454,17 @@ def test_redo_fix_the_body(page, watch):
     wait_until(lambda: any('Redo of quiet-meadow-2' in t for t in queued_titles(page)), 'the redo to be queued')
     watch.assert_clean('redo')
     quiet(page)
+    # The Gallery large view has it too (21 Dec 2026: it was missing there).
+    redo = 'dialog.glarge .actions button:has-text("Redo, fix the body")'
+    go(page, f'/gallery/{B1}/quiet-meadow-1', wait='dialog[open]')
+    assert page.locator(redo).count() == 0
+    go(page, f'/gallery/{B1}/quiet-meadow-2', wait='dialog[open]')
+    redos = lambda: sum('Redo of quiet-meadow-2' in t for t in queued_titles(page))
+    before = redos()
+    page.click(redo)
+    wait_until(lambda: redos() > before, 'the Gallery redo to be queued')
+    watch.assert_clean('gallery redo')
+    quiet(page)
 
 
 def test_subjects_written_ahead_while_a_run_draws(page, watch):

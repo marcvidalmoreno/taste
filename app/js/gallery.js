@@ -19,6 +19,7 @@ import { api, styles, archivedStyles, allStyles } from './api.js';
 import { openStyleEdit } from './styleedit.js';
 import { setKept, keepButton, setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
 import { openRemix } from './remix.js';
+import { enqueueRun, runNowButton } from './job.js';
 import { openNote } from './notes.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
@@ -315,7 +316,7 @@ function flushWhy() {
 
 function redraw(im) {
   refreshTile(im);
-  if (dlg?.open && stepList[index] === im) drawMarks(im);
+  if (dlg?.open && stepList[index] === im) { drawMarks(im); drawRedo(im); }
 }
 
 // Keep as example: the star shows on the tile and on Taste; the grid does not reflow.
@@ -417,8 +418,35 @@ function step(d) {
   draw();
 }
 
-let markBox, keepBox, canvas, fitBtn, badge;
+let markBox, keepBox, redoBox, canvas, fitBtn, badge;
 function drawKeep(im) { keepBox.replaceChildren(keepButton(im, () => keep(im)), publishButton(im, () => publish(im))); }
+
+// Redo, fix the body (21 Dec 2026, as in the batch view): only on a turned-down image. Redrawn with the marks,
+// so it shows the moment Down is pressed.
+function drawRedo(im) {
+  if (!redoBox) return;
+  const down = ['no', 'almost'].includes(im.rating);
+  redoBox.replaceChildren(...(down ? [
+    h('button', { class: 'secondary outline', onClick: (e) => redoOf(im, e.currentTarget),
+      title: 'Make this image again with the same prompt and a new random start, plus a line asking for a natural body; your why says what to fix' }, 'Redo, fix the body'),
+    runNowButton((e) => redoOf(im, e.currentTarget, true)),
+  ].filter(Boolean) : []));
+}
+
+async function redoOf(im, btn, now = false) {
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  try {
+    flushWhy();
+    const res = await enqueueRun({ kind: 'redo', batch: im.batch, file: im.file, why: im.why || '' }, { now });
+    toast(now ? `Redo of ${label(im)} runs next. The run going finishes the image it is on, then goes on after it.` : res.position <= 1 ? `Making ${label(im)} again, body fixed` : `Redo of ${label(im)} queued, number ${res.position}`);
+  } catch (err) {
+    showError(err);
+  } finally {
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+  }
+}
 function publish(im) {
   touch(im);
   setPublished(im, im.batch, !im.published).then(() => { refreshTile(im); if (dlg?.open && stepList[index] === im) drawKeep(im); }).catch(() => {});
@@ -457,6 +485,7 @@ function draw() {
       h('section', { class: 'actions' },
         keepBox = h('span', { class: 'keep-box' }),
         h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
+        redoBox = h('span', { class: 'keep-box' }),
         im.style && h('button', { class: 'secondary outline', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
         h('button', { class: 'secondary outline', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
         h('button', { class: 'secondary outline', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
@@ -470,6 +499,7 @@ function draw() {
         h('kbd', {}, '1'), ' real pixels  ', h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), trail.length ? ' previous image' : ' close')));
   drawMarks(im);
   drawKeep(im);
+  drawRedo(im);
   // Load the neighbours now, so the next arrow press shows the image at once.
   for (const n of [stepList[index - 1], stepList[index + 1]]) if (n) new Image().src = imgUrl(n.batch, n.file, n.mtime);
 }
