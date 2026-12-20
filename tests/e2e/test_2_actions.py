@@ -433,6 +433,9 @@ def test_remix_queues_a_dry_run(page, watch):
     page.wait_for_selector('dialog[open]')
     page.keyboard.press('r')
     page.wait_for_selector('dialog:not(.viewer)[open] button.make')
+    # A skipped button must leave nothing behind (it once printed "false" / "null" next to Make).
+    foot = page.inner_text('dialog:not(.viewer)[open] footer')
+    assert 'false' not in foot and 'null' not in foot, foot
     page.click('dialog:not(.viewer)[open] button.rx-chip:has-text("Palette")')
     page.click('dialog:not(.viewer)[open] button.make')
     wait_until(lambda: any(queued_titles(page)), 'the remix to be queued')
