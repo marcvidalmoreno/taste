@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 20 Dec 2026 (Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 20 Dec 2026 (one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -82,7 +82,9 @@
   <p>A few chips appear next to the links only when something needs your eye:</p>
   <ul>
     <li><strong>Run chip</strong>, while images are being made: "Making 2 of 8", the image being made, the time so far
-      and how many runs wait. Click it to open the batch; <strong>Log</strong> opens the live log and the queue.
+      and how many runs wait, with a green dot while a run goes. Click it to open the batch. After the status, the big
+      button: <strong>Pause</strong>, <strong>Resume</strong> or <strong>Run</strong> (see Runs and queue);
+      <strong>Log</strong> opens the live log and the queue.
       The browser tab title shows the progress too (for example "2/8 · Batches").</li>
     <li><strong>Suggestions chip</strong>, for example "2 style suggestions": Codex has edits waiting for you. Click it
       to read them.</li>
@@ -101,13 +103,19 @@
   <p>A batch is one folder of images made together. This page lists them all, newest first, grouped by day
     (Today, Yesterday, then dates). The heading says how many images are left to rate.</p>
   <h3>Now and next</h3>
-  <p>At the top while something is running, or for 30 minutes after it finished:</p>
+  <p>At the top while something is running or waiting, or for 30 minutes after a run finished:</p>
   <ul>
-    <li>A card with <strong>Now</strong> or <strong>Just finished</strong>, the kind of run, its name, a progress bar
-      and the subject being made.</li>
-    <li>Buttons: <strong>Open</strong> (or <strong>Rate them</strong> when done), <strong>Log</strong>, and
-      <strong>Pause</strong> and <strong>Stop</strong> while running.</li>
-    <li><strong>Next</strong>: the runs waiting in the queue, each with <strong>↑ / ↓</strong> to change the order and <strong>Remove</strong>.</li>
+    <li>A line that says what is going on ("Making images · 3 waiting", "Paused", "On hold"), <strong>Log</strong>,
+      and the big button: <strong>Pause</strong>, <strong>Resume</strong> or <strong>Run</strong>.</li>
+    <li>One row per run, in the order they run, all with the same layout: name (a link to the batch), what it is
+      doing, a progress bar, and the buttons on the right, always in the same places.</li>
+    <li>The run being made is the only thing in green: a dot and a thin edge on its row. Its buttons:
+      <strong>Pause</strong> and <strong>Stop</strong>.</li>
+    <li>A paused run: a hollow dot, how many of its images are made, and <strong>Start</strong> and <strong>Remove</strong>.</li>
+    <li>A waiting run: <strong>↑ Up</strong> and <strong>↓ Down</strong> to change the order, <strong>Run now</strong>
+      and <strong>Remove</strong>.</li>
+    <li>A run that just finished stays on top with <strong>Rate them</strong> (or <strong>Open</strong>) and
+      <strong>Log</strong>.</li>
   </ul>
   <h3>Runs the usage limit cut short</h3>
   <p>When Codex hits its usage limit mid-queue, every run after it stops with nothing or half made. Below Now and
@@ -168,10 +176,12 @@
   </ul>
   <h3>A batch that stopped early</h3>
   <p>If a run stopped before the end (Codex hit its usage limit, 3 failures in a row, or you pressed Stop), a line
-    above the grid says how many images were never made and why. <strong>Finish this batch</strong> makes them
-    with the same subjects, looks and kept examples as the first run, and shows the cost next to the button. It
-    hides while a run for this batch is running or queued. Remixes, variations and single images that the usage
-    limit cut short get the same line.</p>
+    above the grid says how many images were never made and why. <strong>Start again</strong> makes only those,
+    in the same folder, with the same subjects, looks and kept examples as the first run, and shows the cost next
+    to the button (<strong>Run now</strong> beside it while another run goes). It hides while a run for this batch
+    is running or queued. Remixes, variations and single images that the usage limit cut short get the same line.
+    A batch you paused says "Paused: 5 of 12 made" there, with <strong>Start again</strong>: it goes on with the
+    images it has left, without a second run.</p>
   <h3>Tiles</h3>
   <ul>
     <li>Each tile shows the number, the style and the kind of change. A thumb badge shows once it is rated, and your
@@ -334,7 +344,7 @@
         <li>With FLUX the block shows about how many images are left. Once Cloudflare's free images are used up it
           says so, with when that started and when the app last checked; the app checks every hour and the line
           changes when FLUX is back (Cloudflare's own reset time proved unreliable, so no time is promised). A run
-          past the limit stops; the rest wait for <strong>Finish this batch</strong>.</li>
+          past the limit stops; the rest wait for <strong>Start again</strong>.</li>
         <li>Subjects you leave empty are still written by Codex (a small text job). "How it was made" on a batch
           says which model made it.</li>
         <li>New FLUX runs get their own folder ending in <code>-flux</code> (for example
@@ -347,7 +357,8 @@
           instead.</li>
       </ul></li>
     <li><strong>Start · make N images</strong>, or <strong>Add to queue</strong> when a run is busy.
-      <kbd>Ctrl</kbd> + <kbd>Enter</kbd> does the same.</li>
+      <kbd>Ctrl</kbd> + <kbd>Enter</kbd> does the same. While a run is busy, <strong>Run now</strong> below it puts
+      this run first (see Runs and queue).</li>
   </ul>
   <p>After Start you go to Batches; the batch opens by itself when its folder appears. Subjects and name are cleared,
     styles and settings are kept for next time.</p>
@@ -361,12 +372,25 @@
     <li>Watch progress in the header chip, the tab title, the Now and next card, and the placeholder tiles in the
       batch.</li>
     <li><strong>Log</strong>: the live output of the run and the queue below it.</li>
-    <li><strong>Pause</strong>: the image being made finishes, then the run waits. What it has left goes to the top
-      of the queue, and nothing starts until you press <strong>Resume</strong> (in the header chip or under Next),
-      even after the app restarts. While it waits for that image the button reads <strong>Pause now</strong>: it stops
-      at once, and that image is made again on Resume. Not for runs started from chat.</li>
+    <li><strong>The big button</strong> (in Now and next, the Log and the header chip; <kbd>Enter</kbd> or
+      <kbd>Space</kbd> work too) always does what matters next:
+      <ul>
+        <li><strong>Pause</strong> while a run goes: the image being made finishes, then the run waits. What it has
+          left goes to the top of the queue, and nothing starts until you press <strong>Resume</strong>, even after
+          the app restarts. While it waits for that image the button reads <strong>Pause now</strong>: it stops at
+          once, and that image is made again on Resume. Not for runs started from chat.</li>
+        <li><strong>Resume</strong> while paused.</li>
+        <li><strong>Run</strong> when the queue is on hold after a script error and waits for you.</li>
+      </ul></li>
+    <li><strong>Run now</strong>: next to <strong>Add to queue</strong> in New run, Remix, Redo, Retry once and Start
+      again, and on every waiting row. That run goes first. The run being made finishes the image it is on, steps
+      aside (what it has left goes right after the new run, in its own folder) and goes on by itself afterwards; the
+      queue is not paused. A paused queue lets a Run now through and stays paused after it. A run started from chat
+      can't step aside: Run now then starts right after it.</li>
+    <li><strong>Start</strong> on a paused row, or <strong>Start again</strong> on a paused or unfinished batch: goes on
+      with the images it has left. Never a second run for the same batch.</li>
     <li><strong>Stop</strong>: asks first; the image being made is lost, the ones already made stay.</li>
-    <li><strong>↑ / ↓</strong>: moves a waiting run earlier or later in the queue.</li>
+    <li><strong>↑ Up / ↓ Down</strong>: moves a waiting run earlier or later in the queue.</li>
     <li><strong>Remove</strong>: takes a waiting run out of the queue.</li>
     <li><strong>Subjects written ahead</strong>: while a run is drawing, the subjects of the New batches waiting in the
       queue are written in the background, so each one starts drawing as soon as its turn comes. Under Next a batch reads
@@ -810,15 +834,15 @@
       elsewhere.</li>
     <li>Many missing because the run stopped (usage limit): nothing to do. Once the limit resets the app queues
       them again by itself (Batches says at what time). Sooner or by hand: <strong>Resume all</strong> on Batches
-      (every run at once), or <strong>Finish this batch</strong> above one batch's grid.</li>
+      (every run at once), or <strong>Start again</strong> above one batch's grid.</li>
     <li>Several runs failed: one message counts them all and says the reason when it's the same for all;
       <strong>Details</strong> lists each run with what it made and its log.</li>
     <li>The header says <strong>runs on hold</strong>: a script error would make every waiting run fail, so the queue
       waits instead. "Waits for a script fix" starts again by itself once it's fixed; "stopped on a script error"
-      has a <strong>Continue</strong> button for when it's fixed.</li>
+      has a <strong>Run</strong> button for when it's fixed.</li>
     <li>The queue says <strong>Codex hit its usage limit (try again at …)</strong>: Codex reached its limit while
       writing subjects, before any image. That run is back at the top of the queue and nothing else starts, so the
-      runs after it don't each fail the same way and leave empty batches. Press <strong>Continue</strong> in the Log
+      runs after it don't each fail the same way and leave empty batches. Press <strong>Run</strong> in the Log
       once the limit has reset.</li>
   </ol>
 

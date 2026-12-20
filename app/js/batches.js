@@ -1,7 +1,7 @@
 // Batches view: every folder in generated/codex/, newest first, grouped by day, with what is left to rate.
 // On top, "Now and next": the run being made and the queue, so a run started anywhere is never out of sight.
 import { api } from './api.js';
-import { job, onJob, KIND, runTitle, statusLine, pauseButton, stopButton, queueList, showLog, resumeAll } from './job.js';
+import { job, onJob, KIND, nowAndNext, keepFocus, resumeAll } from './job.js';
 import { COST, MODELS, setModel, tryModel, tryPicker } from './cost.js';
 import { h, thumbUrl, batchHref, batchTitle, shortDate, plural, showError, toast } from './ui.js';
 
@@ -54,28 +54,13 @@ export async function renderBatches(el) {
 
 // ---------------------------------------------------------------- now and next
 
+// One queue manager (20 Dec 2026): the state, the big Pause / Resume / Run button, and one row per run, the run
+// going on top with a green mark. A run that ended in the last 30 minutes stays on top as "just finished".
 function drawNow(j) {
   const recent = !j.running && j.finished && Date.now() / 1000 - j.finished < 30 * 60;
   if (!j.running && !j.queue?.length && !recent) { nowEl.hidden = true; return; }
   nowEl.hidden = false;
-  const pct = j.expected?.length ? Math.round((100 * j.made.length) / j.expected.length) : 0;
-  nowEl.replaceChildren(...[
-    j.batch && (j.running || recent) && h('article', { class: 'run-card' + (j.running ? ' is-running' : '') },
-      h('div', { class: 'run-main' },
-        h('span', { class: 'run-kind' }, j.running ? h('span', { class: 'pulse', 'aria-hidden': 'true' }) : null,
-          j.running ? 'Now' : 'Just finished', ' · ', KIND[j.kind]?.label || 'Run'),
-        h('strong', {}, runTitle(j)),
-        h('span', { class: 'muted small' }, statusLine(j)),
-        j.running && j.current?.subject && h('span', { class: 'muted small run-subject' }, `Now: ${j.current.subject}`),
-        h('span', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': j.expected.length,
-          'aria-valuenow': j.made.length, 'aria-label': 'Images made' }, h('i', { style: { width: pct + '%' } }))),
-      h('div', { class: 'run-actions' },
-        j.exists && h('a', { href: batchHref(j.batch), role: 'button', class: j.running ? 'secondary outline' : '' },
-          j.running ? 'Open' : j.made.length ? 'Rate them' : 'Open'),
-        h('button', { class: 'secondary outline', onClick: showLog }, 'Log'),
-        j.running && pauseButton(),
-        j.running && stopButton())),
-    j.queue?.length > 0 && queueList(j.queue)].filter(Boolean));
+  keepFocus(nowEl, () => nowEl.replaceChildren(...nowAndNext(j, { recent }).filter(Boolean)));
 }
 
 // ---------------------------------------------------------------- runs the usage limit cut short

@@ -3,7 +3,7 @@ import { api, allStyles } from './api.js';
 import { store, item, styleName, kindOf, FILTERS, visible, onChange, changed } from './store.js';
 import { toggleMark, ignoreWithUndo, removeImage, removeIgnored, markButtons, setPublished } from './marks.js';
 import { openViewer, closeViewer, viewerHref } from './viewer.js';
-import { job, enqueueRun, KIND } from './job.js';
+import { job, enqueueRun, KIND, startAgain, runNowButton } from './job.js';
 import { api as call } from './api.js';
 import { openStyleEdit } from './styleedit.js';
 import { COST, modelName, modelTag, tryModel, tryPicker, MODELS } from './cost.js';
@@ -222,11 +222,21 @@ function runDetails(r) {
 // A batch that stopped early (usage limit, 3 failures in a row, Stop): one calm line and one button that makes
 // the rest with the batch's own subjects and picks. Hidden while a run for this batch is running or queued.
 // Remixes, variations and single images cut short by Codex's usage limit get the same bar (23 Nov 2026).
+// Start again (20 Dec 2026): on a paused batch (its rest waits in a paused queue) and on one that stopped early.
+// Never a second run: the server releases a queued rest, or queues only the images never made.
 function finishBar(d) {
+  if (!growing()) return null;
+  const rest = (job.queue || []).find((q) => q.batch === d.batch);
+  if (rest && job.hold?.paused && !(job.running && job.batch === d.batch)) {
+    const total = rest.total || rest.expected.length, made = total - rest.expected.length;
+    return h('section', { class: 'finish-bar' },
+      h('p', {}, h('strong', {}, `Paused: ${made} of ${total} made.`), ` The other ${rest.expected.length} wait in the queue.`),
+      h('button', { class: 'small-btn', onClick: (e) => again(d, e.currentTarget) }, 'Start again'));
+  }
   const resume = d.kind !== 'batch' && d.resume?.length > 0;
   const n = resume ? d.resume.length : d.unmade?.length || 0;
-  if (!n || !growing()) return null;
-  const busy = (job.running && job.batch === d.batch) || (job.queue || []).some((q) => q.batch === d.batch);
+  if (!n) return null;
+  const busy = (job.running && job.batch === d.batch) || !!rest;
   if (busy) return null;
   return h('section', { class: 'finish-bar' },
     h('p', {},
@@ -236,15 +246,19 @@ function finishBar(d) {
       h('br'),
       h('span', { class: 'muted small' }, (resume ? 'Same prompts as the first run' : 'Same subjects and picks as the first run') + ` · about ${n * COST.minutes} min · ≈ `
         + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`)),
-    h('button', { class: 'small-btn', onClick: (e) => finish(d, n, e.currentTarget, resume) }, `Finish this batch (${plural(n, 'image')})`));
+    h('span', { class: 'try-row' },
+      runNowButton((e) => again(d, e.currentTarget, { n, now: true }), { cls: 'secondary outline small-btn' }),
+      h('button', { class: 'small-btn', onClick: (e) => again(d, e.currentTarget, { n }) }, `Start again (${plural(n, 'image')})`)));
 }
 
-async function finish(d, n, btn, resume) {
+async function again(d, btn, { n = 0, now = false } = {}) {
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
   try {
-    const res = await enqueueRun({ kind: resume ? 'resume' : 'finish', batch: d.batch });
-    toast(res.position <= 1 ? `Making the last ${plural(n, 'image')}` : `Finish queued, number ${res.position}`);
+    const res = await startAgain(d.batch, { now });
+    toast(res.released ? 'Going on with this batch'
+      : now ? `The last ${plural(n, 'image')} run next. The run going finishes the image it is on, then goes on after it.`
+      : res.position <= 1 ? `Making the last ${plural(n, 'image')}` : `Start again queued, number ${res.position}`);
     draw();
   } catch (err) {
     btn.disabled = false;
@@ -280,6 +294,7 @@ function failedTiles() {
       h('div', { class: 'failed-actions' },
         queued.has(f.name) ? h('span', { class: 'small' }, 'Retry queued')
           : h('button', { class: 'secondary outline small-btn', onClick: (e) => retry(f, e.currentTarget) }, 'Retry once'),
+        !queued.has(f.name) && runNowButton((e) => retry(f, e.currentTarget, true), { cls: 'secondary outline small-btn' }),
         !queued.has(f.name) && f.reason?.code === 'filter' && f.route === 'codex'
           && h('span', { class: 'try-row' }, h('button', { class: 'secondary outline small-btn', title: 'The same prompt made with another model: free, its own rules',
             onClick: (e) => tryFlux(f, e.currentTarget) }, 'Try with'), tryPicker()),
@@ -302,12 +317,12 @@ async function tryFlux(f, btn) {
   }
 }
 
-async function retry(f, btn) {
+async function retry(f, btn, now = false) {
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
   try {
-    const res = await enqueueRun({ kind: 'retry', batch: store.data.batch, name: f.name });
-    toast(res.position <= 1 ? `Trying ${f.name} again` : `Retry of ${f.name} queued, number ${res.position}`);
+    const res = await enqueueRun({ kind: 'retry', batch: store.data.batch, name: f.name }, { now });
+    toast(now ? `Retry of ${f.name} runs next. The run going finishes the image it is on, then goes on after it.` : res.position <= 1 ? `Trying ${f.name} again` : `Retry of ${f.name} queued, number ${res.position}`);
   } catch (err) {
     btn.disabled = false;
     btn.removeAttribute('aria-busy');
@@ -364,7 +379,9 @@ onChange((name, kind) => {
     if (!here && ul?.querySelector('.pending-tile')) return reloadBatch().catch(showError);
     if (store.data?.batch !== job.batch) return;
     if (!ul) return draw();
-    if (!finishBar(store.data)) view.querySelector('.finish-bar')?.remove();   // a run for this batch started
+    const bar = finishBar(store.data), oldBar = view.querySelector('.finish-bar');
+    if (!bar) oldBar?.remove();   // a run for this batch started
+    else if (oldBar && oldBar.textContent !== bar.textContent && !oldBar.contains(document.activeElement)) oldBar.replaceWith(bar);
     ul.querySelectorAll('.pending-tile').forEach((li) => li.remove());
     ul.querySelector('.failed-tile') ? ul.querySelector('.failed-tile').before(...pendingTiles()) : ul.append(...pendingTiles());
     return;

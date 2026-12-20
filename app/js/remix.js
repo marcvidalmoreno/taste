@@ -5,7 +5,7 @@
 // wordDiff is also used by the style editor.
 import { api, allStyles } from './api.js';
 import { allowance, meter, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
-import { enqueueRun } from './job.js';
+import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
 
 const AXES = { palette: ['Palette', 'new palette'], subject: ['Subject', 'new subject'], light: ['Light', 'other light'], composition: ['Composition', 'new framing'] };
@@ -187,7 +187,8 @@ export async function openRemix(src) {
     const blocked = blocker();
     foot.replaceChildren(h('span', { class: 'spacer' }),
       h('span', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter')),
-      h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked, 'aria-busy': st.busy ? 'true' : 'false', onClick: make },
+      !st.review && !st.own && !blocked && !st.busy && runNowButton(() => make(true)),
+      h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked, 'aria-busy': st.busy ? 'true' : 'false', onClick: () => make() },
         st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(total ?? st.n * st.models.length, 'image')}`)));
   }
 
@@ -324,11 +325,11 @@ export async function openRemix(src) {
     });
   }
 
-  async function make() {
+  async function make(now = false) {
     try {
       await ensureBase();
       if (st.review || st.own) { await toPrompts(); return; }
-      await send({});
+      await send({}, now);
     } catch (err) {
       st.busy = '';
       draw();
@@ -336,11 +337,11 @@ export async function openRemix(src) {
     }
   }
 
-  async function send(prompts) {
-    const res = await enqueueRun({ kind: 'remix', ...request({ prompts }) });
+  async function send(prompts, now = false) {
+    const res = await enqueueRun({ kind: 'remix', ...request({ prompts }) }, { now });
     dlg.close();
     const k = st.models.length;
-    toast(k > 1 ? `${plural(k, 'set')} of remixes of ${src.label} queued, one per model`
+    toast(now ? `Remix of ${src.label} runs next. The run going finishes the image it is on, then goes on after it.` : k > 1 ? `${plural(k, 'set')} of remixes of ${src.label} queued, one per model`
       : res.position <= 1 ? `Remixing ${src.label}: ${plural(st.n, 'image')}` : `Remix of ${src.label} queued, number ${res.position}`);
   }
 
@@ -383,10 +384,12 @@ export async function openRemix(src) {
       }),
       costBox());
     const total = st.n * st.models.length;
+    const sendEdited = async (now) => {
+      try { await send(Object.fromEntries(Object.entries(st.prompts).filter(([, v]) => v.trim())), now); } catch (err) { showError(err); }
+    };
     foot.replaceChildren(h('button', { class: 'secondary', type: 'button', onClick: () => { st.step = 1; draw(); } }, '← Back'), h('span', { class: 'spacer' }),
-      h('button', { class: 'make', type: 'button', disabled: !!blocker(), onClick: async () => {
-        try { await send(Object.fromEntries(Object.entries(st.prompts).filter(([, v]) => v.trim()))); } catch (err) { showError(err); }
-      } }, `Make ${plural(total, 'image')}`));
+      !blocker() && runNowButton(() => sendEdited(true)),
+      h('button', { class: 'make', type: 'button', disabled: !!blocker(), onClick: () => sendEdited(false) }, `Make ${plural(total, 'image')}`));
   }
 
   document.body.append(dlg);

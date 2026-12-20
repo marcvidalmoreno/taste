@@ -37,10 +37,12 @@ export const runTitle = (r) => (r.from_chat ? `${r.kind === 'variations' ? 'Vari
 export const clock = (secs) => { const s = Math.max(0, Math.round(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // Queue a run. body: {kind, ...}; go: a page to show right away (the Batches page, where the run is listed).
+// now: Run now (20 Dec 2026), first in the queue; the run going finishes its image, steps aside and goes on after.
 // Returns the server's answer (position 1 = starts now). If it starts now and Marc stays on that page, the
 // page moves on to the new batch as soon as its folder exists, where the placeholders fill in.
-export async function enqueueRun(body, { go } = {}) {
+export async function enqueueRun(body, { go, now = false } = {}) {
   askToNotify();
+  if (now) body = { ...body, now: true };
   const res = await api(body.kind === 'variations' ? 'variations' : body.kind === 'remix' && body.close ? 'remix' : 'run', { method: 'POST', body });
   (res.queued_ids || [res.queued_id]).forEach((id) => mine.add(id));   // Remix with several models: one run each
   if (go && location.hash !== go) location.hash = go;
@@ -60,6 +62,30 @@ export async function resumeAll() {
   seen = -1;
   poll();
   return res;
+}
+
+// Start again (20 Dec 2026) on a paused or unfinished batch: its queued rest goes first (a Pause lifts), or
+// the images it never made are queued. Never a second run for the batch.
+export async function startAgain(batch, { now = false } = {}) {
+  askToNotify();
+  const res = await api('batch/start-again', { method: 'POST', body: { batch, now } });
+  if (res.queued_id) mine.add(res.queued_id);
+  job = res;
+  seen = -1;
+  poll();
+  return res;
+}
+
+// "Run now" next to a place a run starts: only while something runs or waits (else the one button starts it now).
+export const busyNow = () => !!(job.running || job.queue?.length);
+export function runNowButton(onClick, { cls = 'secondary outline' } = {}) {
+  if (!busyNow()) return null;
+  return h('button', { type: 'button', class: `${cls} run-now`, onClick,
+    title: 'First in the queue: the run going finishes the image it is on, waits, and goes on by itself after this one' }, 'Run now');
+}
+
+async function runNowQueued(id) {
+  try { job = await api('queue/now', { method: 'POST', body: { id } }); poll(); } catch (err) { showError(err); }
 }
 
 export async function stopRun() {
@@ -88,7 +114,7 @@ async function moveQueued(id, delta) {
     await api('queue/move', { method: 'POST', body: { id, delta } });
     await poll();
     const dir = delta < 0 ? 'up' : 'down';
-    for (const box of document.querySelectorAll(`.queue li[data-id="${CSS.escape(id)}"]`)) {
+    for (const box of document.querySelectorAll(`.qrow[data-id="${CSS.escape(id)}"]`)) {
       if (!box.isConnected) continue;
       const btn = box.querySelector(`[data-move="${dir}"]:not([disabled])`) || box.querySelector('[data-move]:not([disabled])');
       btn?.focus();
@@ -147,7 +173,11 @@ function report(job) {
   const title = runTitle(job);
   const open = () => { location.hash = batchHref(job.batch); };
   let text;
-  if (job.dry_run) {
+  if (job.yielded && missing) {
+    text = `${title} made way after ${made} of ${total}: it goes on by itself after the run you started.`;
+    toast(text, { timeout: 6000 });
+    return;
+  } else if (job.dry_run) {
     text = `Dry run finished: ${title}. Nothing made, nothing spent.`;
     toast(text, { action: 'What it would do', onAction: () => showLog(job), timeout: 10000 });
   } else if (job.error) {
@@ -275,23 +305,23 @@ function drawLog() {
   if (!logBox) return;
   const { pre, head, queue, fixed } = logBox;
   const r = fixed || job;
-  head.replaceChildren(...[
+  keepFocus(head, () => head.replaceChildren(...[
     h('hgroup', {}, h('h3', {}, r.batch ? runTitle(r) : 'Nothing running'),
       h('p', { class: 'muted small' }, r.batch ? statusLine(r) : 'Runs you start show their progress here.')),
-    !fixed && r.running && pauseButton(), !fixed && r.running && stopButton()].filter(Boolean));
+    !fixed && r.running && stopButton(), !fixed && bigButton(job)].filter(Boolean)));
   const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
   const lines = [...(r.log || [])];
   if (r.running && r.current) lines.push(`          … ${r.current.name}, ${clock(Date.now() / 1000 - r.current.since)} so far`);
   pre.textContent = lines.join('\n') || '(no output yet)';
   if (atEnd) pre.scrollTop = pre.scrollHeight;
-  queue.replaceChildren(!fixed && job.queue.length ? queueList(job.queue) : '');
+  keepFocus(queue, () => queue.replaceChildren(!fixed && job.queue.length ? queueList(job.queue) : ''));
 }
 
 export function statusLine(r) {
   if (r.running) {
     if (r.phase && r.phase !== 'Making images') return `${r.phase}…`;
     const doing = Math.min(r.made.length + 1, r.expected.length);
-    return (r.pausing ? 'Pausing after this image · ' : '') + `Making ${doing} of ${r.expected.length}` + (r.failed?.length ? ` · ${r.failed.length} failed` : '')
+    return (r.pausing ? (r.yielding ? 'Making way after this image · ' : 'Pausing after this image · ') : '') + `Making ${doing} of ${r.expected.length}` + (r.failed?.length ? ` · ${r.failed.length} failed` : '')
       + ` · ${clock(Date.now() / 1000 - r.started)}` + (r.dry_run ? ' · dry run' : '');
   }
   if (r.dry_run) return 'Dry run finished: nothing made, nothing spent';
@@ -302,39 +332,130 @@ export function statusLine(r) {
 }
 
 // Stopping loses the image being made: say so in the confirmation, keep the default on "Keep going".
-export function stopButton() {
-  return h('button', { class: 'secondary outline small-btn', onClick: () => {
+export function stopButton(cls = 'secondary outline small-btn') {
+  return h('button', { class: cls, 'data-key': 'stop', onClick: () => {
     const what = job.from_chat ? 'This run was started from chat. ' : '';
     if (confirm(`${what}Stop "${runTitle(job)}"?\n\nThe image being made now is lost; the ${job.made.length} already made stay.`)) stopRun();
   } }, 'Stop');
 }
 
-// Pause: no confirmation, nothing is lost. Runs started from chat have no pause (the app can only stop them).
-export function pauseButton() {
-  if (job.from_chat) return null;
-  return h('button', { class: 'secondary outline small-btn',
-    title: job.pausing ? 'Stop now: the image being made is made again on Resume' : 'Finish the image being made, then wait until Resume',
-    onClick: () => pauseRun(!!job.pausing) }, job.pausing ? 'Pause now' : 'Pause');
+// The one big button (20 Dec 2026): what matters next, in "Now and next", the Log window and the top-bar chip.
+// Pause while the app's run goes ("Pause now" once pausing), Resume while paused, Run while a hold waits for Marc.
+// Runs started from chat have no pause (the app can only stop them): no big button then.
+export function bigButton(j = job, cls = 'big') {
+  let label, title, onClick;
+  if (j.running && !j.from_chat) {
+    [label, title, onClick] = j.pausing && !j.yielding
+      ? ['Pause now', 'Stop now: the image being made is made again on Resume', () => pauseRun(true)]
+      : ['Pause', 'Finish the image being made, then wait until Resume', () => pauseRun(false)];
+  } else if (!j.running && j.queue?.length && j.hold?.paused) {
+    [label, title, onClick] = ['Resume', 'Start the queue again', resumeQueue];
+  } else if (!j.running && j.queue?.length && j.hold && !j.hold.auto) {
+    [label, title, onClick] = ['Run', 'Try the queue again', resumeQueue];
+  } else return null;
+  return h('button', { type: 'button', class: cls, title, 'data-key': 'big', onClick }, label);
+}
+
+// What the state line next to the big button says.
+export function queueState(j = job) {
+  const n = j.queue?.length || 0, waiting = n ? ` · ${n} waiting` : '';
+  if (j.running && j.from_chat) return `Making images, started from chat${waiting}`;
+  if (j.running) return (j.pausing ? (j.yielding ? 'Making way after this image' : 'Pausing after this image') : 'Making images') + waiting;
+  if (n && j.hold?.paused) return 'Paused · nothing starts until you resume';
+  if (n && j.hold) return `On hold${waiting}`;
+  if (n) return `Starting${waiting}`;
+  return 'Nothing running';
+}
+
+function holdNote(j = job) {
+  if (!j.hold || j.hold.paused || !j.queue?.length) return null;
+  return h('p', { class: 'hold-note muted small' }, `${j.hold.reason}. `,
+    j.hold.auto ? 'Nothing starts until the script compiles again; then the queue goes on by itself.' : 'Run tries the next one.');
 }
 
 // The subject writer (28 Nov 2026) writes a queued New batch's subjects while another run draws.
 const SUBJECTS = { writing: ' · writing subjects…', ready: ' · subjects ready' };
+const slot = () => h('span', { class: 'slot', 'aria-hidden': 'true' });
 
+// One row for every run (20 Dec 2026): live (the run going: green dot and edge), paused, queued, or done (just
+// finished). Same columns in every state; the four control slots keep their places, so nothing moves under the hand.
+export function runRow(r, state, { first = true, last = true } = {}) {
+  const total = r.total || r.expected?.length || 0;
+  const before = Math.max(0, total - (r.expected?.length || 0));           // made by earlier parts of a paused run
+  const made = before + (state === 'live' || state === 'done' ? r.made?.length || 0 : 0);
+  const kind = KIND[r.kind]?.label || 'Run';
+  const title = runTitle(r);
+  const status = state === 'live' ? `${statusLine(r)} · ${kind}`
+    : state === 'done' ? `${statusLine(r)} · ${kind}`
+    : state === 'paused' ? `Paused · ${kind} · ${made} of ${total} made`
+    : (r.now ? 'Run now · ' : r.rest ? `Goes on: ${made} of ${total} made · ` : '') + `${kind} · ${noun(r.kind, r.expected.length)}${SUBJECTS[r.subjects_state] || ''}`;
+  const btn = (key, label, onClick, attrs = {}) => h('button', { type: 'button', 'data-key': `${r.id}:${key}`, onClick, ...attrs }, label);
+  let ctl;
+  if (state === 'live') {
+    const pause = !r.from_chat && h('button', { type: 'button', 'data-key': 'row-pause', onClick: () => pauseRun(!!(r.pausing && !r.yielding)),
+      title: r.pausing && !r.yielding ? 'Stop now: the image being made is made again on Resume' : 'Finish the image being made, then wait until Resume' },
+      r.pausing && !r.yielding ? 'Pause now' : 'Pause');
+    ctl = [slot(), slot(), pause || slot(), stopButton('quiet')];
+  } else if (state === 'done') {
+    ctl = [slot(), slot(), r.exists ? h('a', { href: batchHref(r.batch), role: 'button', 'data-key': 'done-open' }, r.made.length ? 'Rate them' : 'Open') : slot(),
+      h('button', { type: 'button', class: 'quiet', 'data-key': 'done-log', onClick: () => showLog() }, 'Log')];
+  } else {
+    const remove = btn('remove', 'Remove', () => cancelQueued(r.id, r.title), { class: 'quiet', 'aria-label': `Remove ${r.title} from the queue` });
+    ctl = state === 'paused'
+      ? [slot(), slot(), btn('start', 'Start', () => startAgain(r.batch).catch(showError), { title: 'Go on with this run now' }), remove]
+      : [first ? slot() : btn('up', '↑ Up', () => moveQueued(r.id, -1), { class: 'quiet', 'data-move': 'up', 'aria-label': `Move ${r.title} up` }),
+        last ? slot() : btn('down', '↓ Down', () => moveQueued(r.id, 1), { class: 'quiet', 'data-move': 'down', 'aria-label': `Move ${r.title} down` }),
+        btn('now', 'Run now', () => runNowQueued(r.id), { title: 'Next: the run going finishes the image it is on, waits, and goes on by itself after this one' }),
+        remove];
+  }
+  const pct = total ? Math.round((100 * made) / total) : 0;
+  return h('li', { class: `qrow is-${state}`, 'data-id': r.id || '' },
+    h('span', { class: `dot ${state === 'live' ? 'live' : state === 'paused' ? 'paused' : ''}`, 'aria-hidden': 'true' }),
+    h('span', { class: 'qtext' },
+      h('strong', {}, (state === 'live' || state === 'done') && r.exists ? h('a', { href: batchHref(r.batch) }, title) : title),
+      h('span', { title: r.current?.subject ? `Now: ${r.current.subject}` : null }, status)),
+    h('span', { class: 'prog' },
+      h('span', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': made, 'aria-label': `Images made: ${title}` },
+        h('i', { style: { width: pct + '%' } })),
+      h('span', {}, state === 'queued' && !made ? 'not started' : `${made} of ${total}`)),
+    h('span', { class: 'ctl' }, ctl));
+}
+
+// The queued (and paused) runs as rows. live: the run going (or just finished) on top as well.
+export function runRows(j = job, { live = null } = {}) {
+  const q = j.queue || [];
+  const rows = q.map((x, i) => runRow(x, j.hold?.paused && x.rest ? 'paused' : 'queued', { first: i === 0, last: i === q.length - 1 }));
+  if (live) rows.unshift(runRow(j, live));
+  return h('ol', { class: 'rows' }, rows);
+}
+
+// The Log window's queue: the same rows under the log.
 export function queueList(queue) {
-  const paused = job.hold?.paused;
   return h('section', { class: 'queue' },
-    h('h4', {}, `Next (${queue.length})` + (paused ? ' · paused' : job.hold ? ' · on hold' : '')),
-    job.hold && h('p', { class: 'muted small' }, paused ? 'Nothing starts until you resume. ' : `${job.hold.reason}. `,
-      job.hold.auto ? 'Nothing starts until the script compiles again; then the queue goes on by itself.'
-        : h('button', { class: 'ghost small', onClick: resumeQueue }, paused ? 'Resume' : 'Continue')),
-    h('ol', {}, queue.map((q, i) => h('li', { 'data-id': q.id },
-      h('span', {}, h('strong', {}, q.title), ' ', h('span', { class: 'muted small' }, `${KIND[q.kind]?.label || q.kind} · ${noun(q.kind, q.expected.length)}${SUBJECTS[q.subjects_state] || ''}`)),
-      h('span', { class: 'queue-actions' },
-        queue.length > 1 && h('button', { class: 'ghost small', 'data-move': 'up', disabled: i === 0, title: 'Move up',
-          onClick: () => moveQueued(q.id, -1), 'aria-label': `Move ${q.title} up` }, '↑'),
-        queue.length > 1 && h('button', { class: 'ghost small', 'data-move': 'down', disabled: i === queue.length - 1, title: 'Move down',
-          onClick: () => moveQueued(q.id, 1), 'aria-label': `Move ${q.title} down` }, '↓'),
-        h('button', { class: 'ghost small', onClick: () => cancelQueued(q.id, q.title), 'aria-label': `Remove ${q.title} from the queue` }, 'Remove'))))));
+    h('h4', {}, `Next (${queue.length})` + (job.hold?.paused ? ' · paused' : job.hold ? ' · on hold' : '')),
+    holdNote(),
+    runRows(job));
+}
+
+// "Now and next" on the Batches page: state line, the big button, then one row per run.
+export function nowAndNext(j = job, { recent = false } = {}) {
+  return [
+    h('div', { class: 'nn-head' },
+      h('h2', {}, 'Now and next'),
+      h('span', { class: 'nn-state muted' }, recent && !j.running && !j.queue?.length ? 'Nothing running' : queueState(j)),
+      h('button', { type: 'button', class: 'ghost small', 'data-key': 'nn-log', onClick: () => showLog() }, 'Log'),
+      bigButton(j)),
+    holdNote(j),
+    h('div', { class: 'queue' }, runRows(j, { live: j.batch && j.running ? 'live'
+      // a paused run whose rest waits in the queue shows once, as that row
+      : j.batch && recent && !(j.paused && j.queue?.some((q) => q.batch === j.batch)) ? 'done' : null }))];
+}
+
+// Every poll redraws these parts: keep keyboard focus on the same control (by its data-key) across the redraw.
+export function keepFocus(box, draw) {
+  const key = box.contains(document.activeElement) ? document.activeElement.getAttribute('data-key') : null;
+  draw();
+  if (key) box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
 // ---------------------------------------------------------------- header chip
@@ -346,8 +467,9 @@ function drawChip() {
   // Built once, then only the text changes: the Log button stays put for clicks and keyboard focus.
   if (!chip.querySelector('.chip-log')) {
     chip.replaceChildren(h('span', { class: 'job-chip' },
-      h('a', {}, h('span', { class: 'pulse', 'aria-hidden': 'true' }), h('span', { class: 'label' })),
-      h('button', { class: 'chip-log', onClick: showLog, title: 'The live log of this run, and the queue' }, 'Log')));
+      h('a', {}, h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'label' })),
+      h('span', { class: 'chip-main-slot' }),
+      h('button', { class: 'chip-log', onClick: () => showLog(), title: 'The live log of this run, and the queue' }, 'Log')));
   }
   const link = chip.querySelector('.job-chip > a');
   const queued = job.queue.length ? ` · +${job.queue.length} queued` : '';
@@ -377,17 +499,14 @@ function drawChip() {
     link.querySelector('.label').replaceChildren(`${plural(job.queue.length, 'run')} waiting`,
       h('span', { class: 'muted' }, ' · starting…'));
   }
-  // Continue: only for a hold that won't lift by itself.
-  let go = chip.querySelector('.chip-continue');
-  const wantGo = !job.running && job.hold && !job.hold.auto;
-  if (wantGo && !go) {
-    go = h('button', { class: 'chip-log chip-continue', title: 'Start the queue again', onClick: resumeQueue });
-    chip.querySelector('.job-chip').append(go);
-  } else if (!wantGo && go) go.remove();
-  if (wantGo) go.textContent = job.hold.paused ? 'Resume' : 'Continue';
+  chip.querySelector('.job-chip > a .dot').className = `dot ${job.running ? 'live' : job.hold?.paused ? 'paused' : ''}`;
+  // The big button (20 Dec 2026), after the status: rebuilt only when its label changes, so focus stays put.
+  const slotEl = chip.querySelector('.chip-main-slot');
+  const want = bigButton(job, 'chip-main');
+  if ((want?.textContent || '') !== (slotEl.firstChild?.textContent || '')) keepFocus(slotEl, () => slotEl.replaceChildren(want || ''));
 }
 
-async function resumeQueue() {
+export async function resumeQueue() {
   try { job = await api('queue/resume', { method: 'POST', body: {} }); poll(); } catch (err) { showError(err); }
 }
 

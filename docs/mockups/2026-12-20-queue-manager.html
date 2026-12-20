@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup – queue manager (20 Dec 2026)</title>
+<style>
+/* Same neutral dark tokens as app/app.css. One new token: --live, the only colour of a run that is going. */
+:root {
+  --bg: #161616; --text: #e4e4e4; --muted: #9a9a9a; --line: #2c2c2c;
+  --surface: #1d1d1d; --surface-2: #242424; --border: #3a3a3a; --radius: .5rem;
+  --keep: #2f9e7a;
+  --live: #4cb86a;   /* 6.7:1 on #1d1d1d, 7.1:1 on #161616; a yellower green than --keep (teal), so "live" and "kept" don't read alike */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0c0c0c; color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.muted { color: var(--muted); }
+.small { font-size: .82rem; }
+:focus-visible { outline: 2px solid #cfcfcf; outline-offset: 2px; }
+
+/* ---------- the mockup's own header (outside the app frame) ---------- */
+.doc { width: 1280px; max-width: calc(100vw - 2rem); margin: 0 auto; padding: 1.2rem 0 1rem; display: grid; gap: .7rem; }
+.doc h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.doc .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: none; padding: .3rem .9rem; border-radius: 999px; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--text); color: #111; font-weight: 600; }
+.why { margin: 0; max-width: 1100px; color: var(--muted); font-size: .9rem; }
+.why b { color: var(--text); font-weight: 600; }
+h2.sec { width: 1280px; max-width: calc(100vw - 2rem); margin: 2rem auto .6rem; font-size: 1rem; font-weight: 600; }
+h2.sec small { color: var(--muted); font-weight: 400; margin-left: .5rem; }
+
+/* ---------- the app frame ---------- */
+.app { width: 1280px; max-width: calc(100vw - 2rem); margin: 0 auto 1rem; background: var(--bg); border: 1px solid #262626;
+       border-radius: 10px; overflow: hidden; }
+.app.w768 { width: 768px; }
+.topbar { display: flex; align-items: center; gap: 1rem; padding: .55rem 1rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.topbar .brand { font-weight: 700; }
+.topbar .spacer { flex: 1; }
+.topbar nav { display: flex; gap: 1rem; color: var(--muted); }
+.app.w768 .topbar nav .opt { display: none; }
+.nav-new { border: 1px solid var(--border); border-radius: 99px; padding: .15rem .7rem; color: var(--text); }
+.page { padding: 1.25rem 1.5rem 1.5rem; }
+.page h1 { margin: 0 0 .2rem; font-size: 1.6rem; }
+.page > p { margin: 0 0 1.25rem; color: var(--muted); }
+
+/* ---------- top-bar chip ---------- */
+.chip { display: inline-flex; align-items: center; gap: .5rem; font-size: .88rem; padding: .2rem .25rem .2rem .7rem;
+        border: 1px solid var(--border); border-radius: 99px; white-space: nowrap; max-width: 34rem; }
+.chip .lbl { overflow: hidden; text-overflow: ellipsis; }
+.chip .lbl .muted { margin-left: .1rem; }
+.app.w768 .chip .lbl .muted { display: none; }
+.chip-btn { margin: 0; padding: .1rem .65rem; font-size: .8rem; border-radius: 99px; background: transparent;
+            border: 1px solid var(--border); color: var(--muted); }
+.chip-btn:hover { color: var(--text); border-color: #5a5a5a; }
+.chip-btn.main { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+.chip-btn.main:hover { background: #fff; }
+.chip.opt-a { padding-left: .25rem; }
+
+/* ---------- the dot ---------- */
+.dot { width: .55rem; height: .55rem; border-radius: 50%; flex: none; }
+.dot.live { background: var(--live); animation: pulse 1.6s ease-in-out infinite; }
+.dot.paused { background: transparent; box-shadow: inset 0 0 0 1.5px #9a9a9a; }
+.dot.wait { background: transparent; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot.live { animation: none; } }
+
+/* ---------- Now and next ---------- */
+.nn { background: var(--surface); border-radius: var(--radius); padding: .9rem 1rem 1rem; margin-bottom: 1.5rem; }
+.nn-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .7rem; }
+.nn-head h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.nn-head .state { color: var(--muted); font-size: .88rem; flex: 1; min-width: 0; }
+.big { min-width: 7.5rem; padding: .5rem 1.3rem; font-size: .95rem; font-weight: 600; border-radius: var(--radius);
+       background: var(--text); color: #111; border: 1px solid var(--text); }
+.big:hover { background: #fff; }
+.big[hidden] { display: none; }
+.hold-note { margin: -.2rem 0 .7rem; font-size: .85rem; color: var(--muted); }
+
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+/* One row for every state. Columns: mark · title and status · progress · four fixed control slots. */
+.qrow { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) 11rem 21.5rem; align-items: center; gap: .9rem;
+        padding: .55rem .75rem .55rem .6rem; border-radius: .4rem; background: var(--surface-2);
+        border-left: 3px solid transparent; }
+.qrow.is-live { border-left-color: var(--live); }
+.qrow.is-new { animation: arrive 1.2s ease-out; }
+@keyframes arrive { from { background: #333; } }
+.qtext { min-width: 0; display: grid; gap: .05rem; }
+.qtext strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qtext strong a { color: inherit; text-decoration: none; }
+.qtext strong a:hover { text-decoration: underline; }
+.qtext span { font-size: .82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog { display: grid; gap: .25rem; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 4px; background: #2e2e2e; border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #cfcfcf; }
+.ctl { display: grid; grid-template-columns: 4rem 4.9rem 6.2rem 5.2rem; gap: .3rem; }
+.ctl button, .ctl .gap { height: 1.95rem; padding: 0 .55rem; font-size: .85rem; border-radius: .35rem;
+       background: transparent; border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.ctl button:hover { border-color: #5a5a5a; background: #2b2b2b; }
+.ctl button.quiet { border-color: transparent; color: var(--muted); }
+.ctl button.quiet:hover { color: var(--text); border-color: var(--border); }
+.ctl .gap { border: 0; visibility: hidden; }
+
+.app.w768 .qrow { grid-template-columns: 1.1rem minmax(0, 1fr) 21.5rem; grid-template-areas: "dot text ctl" ". prog prog"; row-gap: .45rem; }
+.app.w768 .qrow .dot { grid-area: dot; }
+.app.w768 .qrow .qtext { grid-area: text; }
+.app.w768 .qrow .prog { grid-area: prog; grid-template-columns: minmax(0, 1fr) 5.5rem; align-items: center; gap: .6rem; text-align: right; }
+.app.w768 .qrow .ctl { grid-area: ctl; }
+
+.empty-line { margin: 0; color: var(--muted); font-size: .9rem; }
+
+/* ---------- the rest of the Batches page, faded ---------- */
+.faded { opacity: .35; pointer-events: none; }
+.list-row { display: flex; gap: 1rem; align-items: center; padding: .6rem 0; border-top: 1px solid var(--line); }
+.strip { display: flex; gap: 3px; } .strip i { width: 42px; height: 52px; background: #2a2a2a; border-radius: 2px; }
+
+/* ---------- start points ---------- */
+.starts { width: 1280px; max-width: calc(100vw - 2rem); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.card { background: var(--bg); border: 1px solid #262626; border-radius: 10px; padding: 1rem 1.1rem; display: grid; gap: .7rem; align-content: start; }
+.card h3 { margin: 0; font-size: .95rem; font-weight: 600; }
+.card .note { margin: 0; font-size: .82rem; color: var(--muted); }
+.pair { display: flex; gap: .5rem; flex-wrap: wrap; }
+.btn { padding: .5rem 1rem; border-radius: var(--radius); border: 1px solid var(--border); background: transparent; font-size: .9rem; }
+.btn.primary { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+.btn.small { padding: .3rem .75rem; font-size: .85rem; }
+.finish-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+              background: var(--surface); border-radius: var(--radius); padding: .75rem 1rem; }
+.finish-bar p { margin: 0; font-size: .9rem; }
+.dlg { background: var(--surface); border-radius: var(--radius); padding: 1rem; display: grid; gap: .8rem; }
+.dlg pre { margin: 0; font: .75rem/1.5 ui-monospace, Consolas, monospace; background: var(--bg); padding: .6rem; color: #bdbdbd; height: 6.5rem; overflow: hidden; }
+.dlg .qrow { grid-template-columns: 1.1rem minmax(0, 1fr) 21.5rem; }
+.dlg .qrow .prog { display: none; }
+.decide { width: 1280px; max-width: calc(100vw - 2rem); margin: 2rem auto 3rem; background: var(--surface); border-radius: var(--radius); padding: 1rem 1.25rem; }
+.decide h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.decide ul { margin: 0; padding-left: 1.2rem; font-size: .9rem; color: #cfcfcf; display: grid; gap: .35rem; }
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <h1>Mockup – queue manager on the Batches page · 20 Dec 2026</h1>
+  <p class="why">One row for every run, whatever its state. <b>Green means "going right now"</b> and nothing else: a dot and a thin left edge,
+    never a filled row, so it reads at a glance without competing with the images (pre-attentive colour, one hue only).
+    The big button always does the one thing that matters next. Buttons in a row keep their slot across states, so the hand never hunts (Fitts, spatial memory).</p>
+  <div class="row">
+    <span class="muted small">State</span>
+    <div class="seg" id="states" role="group" aria-label="State">
+      <button data-s="running" aria-pressed="true">Running</button>
+      <button data-s="pausing">Pausing</button>
+      <button data-s="paused">Paused</button>
+      <button data-s="hold">On hold</button>
+      <button data-s="runnow">Just pressed Run now</button>
+      <button data-s="empty">Empty</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="muted small">Width</span>
+    <div class="seg" id="widths" role="group" aria-label="Width">
+      <button data-w="1280" aria-pressed="true">Desktop</button>
+      <button data-w="768">768 px</button>
+    </div>
+    <span class="muted small">Chip button</span>
+    <div class="seg" id="chipopt" role="group" aria-label="Chip button position">
+      <button data-c="b" aria-pressed="true">B · after the status (my pick)</button>
+      <button data-c="a">A · first, before the status</button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <span class="brand">taste</span>
+    <span class="spacer"></span>
+    <span id="chip"></span>
+    <nav><span>Batches</span><span class="opt">Overview</span><span class="opt">Gallery</span><span>Styles</span><span class="opt">Taste</span><span class="opt">Models</span><span class="opt">Guide</span><span class="nav-new">New run</span></nav>
+  </div>
+  <div class="page">
+    <h1>Batches</h1>
+    <p>24 images to rate</p>
+    <section class="nn" aria-label="Now and next">
+      <div class="nn-head">
+        <h3>Now and next</h3>
+        <span class="state" id="state" aria-live="polite"></span>
+        <button class="big" id="big"></button>
+      </div>
+      <p class="hold-note" id="holdnote" hidden></p>
+      <ol class="rows" id="rows"></ol>
+    </section>
+    <div class="faded">
+      <h3 style="margin:0 0 .4rem;font-size:1rem">Today</h3>
+      <div class="list-row"><span class="strip"><i></i><i></i><i></i><i></i></span><span>Calm dark wallpapers<br><small class="muted">Batch · 12 images</small></span></div>
+      <div class="list-row"><span class="strip"><i></i><i></i><i></i></span><span>Remix · harbour at dusk<br><small class="muted">Remix · 4 images</small></span></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">Run now, wherever a run starts <small>shown while something is running; with nothing running there is one button, as today</small></h2>
+<div class="starts">
+  <div class="card">
+    <h3>New run (summary panel)</h3>
+    <div class="pair"><button class="btn primary">Add to queue · 8 images</button><button class="btn">Run now</button></div>
+    <p class="note">Run now: "Calm dark wallpapers" finishes the image it is on, waits, and goes on by itself right after this run.</p>
+  </div>
+  <div class="card">
+    <h3>Remix and Variations</h3>
+    <div class="pair"><button class="btn primary">Add to queue · 4 remixes</button><button class="btn">Run now</button></div>
+    <p class="note">Same pair on Variations, and on Retry once and Finish on a batch page.</p>
+  </div>
+  <div class="card">
+    <h3>Large view (Redo)</h3>
+    <div class="pair"><button class="btn small">Redo, fix the body</button><button class="btn small">Run now</button></div>
+    <p class="note">The toast says where it went: "Redo of #7 runs next. Calm dark wallpapers goes on after it."</p>
+  </div>
+</div>
+
+<h2 class="sec">Start again, on a batch page <small>replaces "Finish this batch" and also shows on a paused batch</small></h2>
+<div class="starts" style="grid-template-columns: 1fr 1fr">
+  <div class="card">
+    <h3>Paused batch (its rest waits in the queue)</h3>
+    <div class="finish-bar"><p><strong>Paused: 5 of 12 made.</strong> The other 7 wait at the top of the queue.</p><button class="btn small primary">Start again</button></div>
+    <p class="note">Releases the queue (same as Resume). No second run.</p>
+  </div>
+  <div class="card">
+    <h3>Unfinished batch (nothing queued)</h3>
+    <div class="finish-bar"><p><strong>4 of 12 images were never made.</strong> The run stopped before the end.<br><span class="muted small">Same subjects and picks · about 12 min</span></p><button class="btn small primary">Start again (4 images)</button></div>
+    <p class="note">Queues only the missing images, in the same folder. Hidden while that batch is already running or queued.</p>
+  </div>
+</div>
+
+<h2 class="sec">Log window <small>the same rows under the log</small></h2>
+<div class="starts" style="grid-template-columns: 1fr">
+  <div class="card" style="max-width: 760px">
+    <div class="dlg">
+      <div class="nn-head" style="margin:0"><h3>Calm dark wallpapers</h3><span class="state">Making 6 of 12 · 9:41</span><button class="big">Pause</button></div>
+      <pre>10:02:11 OK  calm-dark-04.png
+10:03:40 OK  calm-dark-05.png
+          … calm-dark-06.png, 0:52 so far</pre>
+      <ol class="rows" id="logrows"></ol>
+    </div>
+  </div>
+</div>
+
+<div class="decide">
+  <h2>What I need from you</h2>
+  <ul>
+    <li><b>OK on this layout</b>, then I build it (server, rows, big button, Run now on every start point, Start again, tests, Guide).</li>
+    <li><b>Chip button: B</b> (status, then the button, then Log). Same reading order as a row: what is happening on the left, what you can do on the right. A puts the action first, which is faster to hit but makes the chip jump when its text changes.</li>
+    <li>Note: the app already has a green, the "keep" mark (teal, on images). Running uses a yellower green (<code>#4cb86a</code>, 6.7:1), only here. If you'd rather have one green, I can reuse the keep colour.</li>
+    <li>Stop keeps its confirmation (the image being made is lost). Runs started from chat show Stop only: they can't be paused, so Run now waits behind them (I'll ask you before changing that).</li>
+  </ul>
+</div>
+
+<script>
+const RUNS = {
+  a: { t: 'Calm dark wallpapers', k: 'Batch', made: 5, of: 12 },
+  r: { t: 'Remix · harbour at dusk', k: 'Remix', made: 0, of: 4 },
+  v: { t: 'Variations · fog over pines', k: 'Variations', made: 0, of: 6 },
+  s: { t: 'Single image · paper lantern', k: 'Single image', made: 0, of: 1 },
+  n: { t: 'Redo · #7, fix the body', k: 'Redo', made: 0, of: 1 },
+};
+let S = 'running', W = '1280', C = 'b';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function row(kind, run, opts = {}) {
+  const pct = Math.round(100 * run.made / run.of);
+  const dot = kind === 'live' ? 'live' : kind === 'paused' ? 'paused' : 'wait';
+  let status;
+  if (kind === 'live') status = (opts.pausing ? 'Pausing after this image · ' : '') + `Making ${run.made + 1} of ${run.of} · ${run.k} · 9:41`;
+  else if (kind === 'paused') status = `Paused · ${run.k} · ${run.made} of ${run.of} made`;
+  else status = `${opts.after ? 'Goes on after the run above · ' : ''}${run.k} · ${run.of} ${run.of === 1 ? 'image' : 'images'}`;
+  const gap = '<span class="gap"></span>';
+  let c;
+  if (kind === 'live') c = gap + gap + `<button>${opts.pausing ? 'Pause now' : 'Pause'}</button><button class="quiet">Stop</button>`;
+  else if (kind === 'paused') c = gap + gap + '<button>Start</button>' + gap;
+  else c = `<button class="quiet" aria-label="Move up" ${opts.first ? 'style="visibility:hidden"' : ''}>↑ Up</button>`
+         + `<button class="quiet" aria-label="Move down" ${opts.last ? 'style="visibility:hidden"' : ''}>↓ Down</button>`
+         + '<button>Run now</button><button class="quiet">Remove</button>';
+  const progText = kind === 'queued' && !run.made ? 'not started' : `${run.made} of ${run.of}`;
+  return `<li class="qrow ${kind === 'live' ? 'is-live' : ''} ${opts.isNew ? 'is-new' : ''}">
+    <span class="dot ${dot}" aria-hidden="true"></span>
+    <span class="qtext"><strong><a href="#">${esc(run.t)}</a></strong><span>${esc(status)}</span></span>
+    <span class="prog"><span class="bar"><i style="width:${pct}%"></i></span><span>${progText}</span></span>
+    <span class="ctl">${c}</span></li>`;
+}
+
+function queueRows(list) {
+  return list.map(([kind, run, o = {}], i) => row(kind, run, { ...o,
+    first: kind === 'queued' && (i === 0 || list[i - 1][0] !== 'queued'), last: i === list.length - 1 })).join('');
+}
+
+function draw() {
+  const app = $('app'); app.classList.toggle('w768', W === '768');
+  let state = '', big = '', note = '', list = [], chipLbl = '', chipMuted = '', chipBig = '';
+  const A = RUNS.a, rest = { ...A, t: A.t, made: 5 };
+  if (S === 'running' || S === 'pausing') {
+    state = S === 'pausing' ? 'Pausing after this image · 3 waiting' : 'Making images · 3 waiting';
+    big = S === 'pausing' ? 'Pause now' : 'Pause';
+    list = [['live', A, { pausing: S === 'pausing' }], ['queued', RUNS.r], ['queued', RUNS.v], ['queued', RUNS.s]];
+    chipLbl = 'Making 6 of 12'; chipMuted = ' · 9:41 · +3 queued' + (S === 'pausing' ? ' · pausing' : ''); chipBig = big;
+  } else if (S === 'paused') {
+    state = 'Paused · nothing starts until you resume'; big = 'Resume';
+    list = [['paused', rest], ['queued', RUNS.r], ['queued', RUNS.v], ['queued', RUNS.s]];
+    chipLbl = 'Paused'; chipMuted = ' · 4 runs waiting'; chipBig = 'Resume';
+  } else if (S === 'hold') {
+    state = 'On hold · 3 waiting'; big = 'Run';
+    note = 'Held after a script error. Run tries the next one.';
+    list = [['queued', RUNS.r], ['queued', RUNS.v], ['queued', RUNS.s]];
+    chipLbl = '3 runs on hold'; chipMuted = ' · stopped on a script error'; chipBig = 'Run';
+  } else if (S === 'runnow') {
+    state = 'Making images · 4 waiting'; big = 'Pause';
+    list = [['live', RUNS.n, { isNew: true }], ['queued', { ...A, made: 5 }, { after: true }], ['queued', RUNS.r], ['queued', RUNS.v], ['queued', RUNS.s]];
+    chipLbl = 'Making 1 of 1'; chipMuted = ' · 0:08 · +4 queued'; chipBig = 'Pause';
+  } else {
+    state = ''; big = '';
+  }
+  $('state').textContent = state;
+  $('big').textContent = big; $('big').hidden = !big;
+  $('holdnote').textContent = note; $('holdnote').hidden = !note;
+  $('rows').innerHTML = list.length ? queueRows(list) : '<li class="empty-line">Nothing running. Runs you start show up here, in the order they will run.</li>';
+  const live = S === 'running' || S === 'pausing' || S === 'runnow';
+  const dot = live ? '<span class="dot live" aria-hidden="true"></span>' : S === 'paused' ? '<span class="dot paused" aria-hidden="true"></span>' : '';
+  const btn = chipBig ? `<button class="chip-btn main">${chipBig}</button>` : '';
+  $('chip').innerHTML = S === 'empty' ? '' : C === 'b'
+    ? `<span class="chip">${dot}<span class="lbl">${chipLbl}<span class="muted">${chipMuted}</span></span>${btn}<button class="chip-btn">Log</button></span>`
+    : `<span class="chip opt-a">${btn}${dot}<span class="lbl">${chipLbl}<span class="muted">${chipMuted}</span></span><button class="chip-btn">Log</button></span>`;
+  $('logrows').innerHTML = queueRows([['queued', RUNS.r], ['queued', RUNS.v], ['queued', RUNS.s]]);
+}
+
+function seg(id, key, set) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    set(b.dataset[key]); draw();
+  });
+}
+seg('states', 's', (v) => { S = v; });
+seg('widths', 'w', (v) => { W = v; });
+seg('chipopt', 'c', (v) => { C = v; });
+draw();
+</script>
+</body>
+</html>
