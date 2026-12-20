@@ -26,7 +26,7 @@ PAGE_NAMES = {'batches': 'Batches', 'b': 'A batch', 'overview': 'Overview', 'gal
               'suggestions': 'Suggestions', 'distil': 'Suggestions'}
 # Popups by the name Marc sees (ux.js logs the dialog's specific class).
 DIALOG_NAMES = {'viewer': 'Large view', 'glarge': 'Gallery large view', 'log-dialog': 'Log', 'remix': 'Remix',
-                'note-dialog': 'Note for Claude', 'style-edit': 'Change the style', 'new-style': 'New or fork style',
+                'note-dialog': 'Note for Claude', 'style-edit': 'Change the style', 'new-style': 'New, fork or merge style',
                 'preview-dialog': 'Preview'}
 # Popups that are views to look through, not tasks: closing them with Esc is how they are meant to end.
 VIEW_POPUPS = {'viewer', 'glarge', 'log-dialog'}

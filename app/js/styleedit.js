@@ -174,7 +174,7 @@ export async function undoEdit(rec, after) {
     await api('style/undo', { method: 'POST', body: { id: rec.id } });
     await refreshStyles();
     after?.();
-    toast(rec.how === 'new' || rec.how === 'fork' ? 'New style undone: it is off the Taste page' : 'Style edit undone');
+    toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is off the Taste page' : 'Style edit undone');
   } catch (err) { showError(err); }
 }
 

@@ -2062,7 +2062,7 @@ def undo_style_edit(eid):
         rec = next((e for e in edits if e['id'] == eid), None)
         if not rec or rec['undone']:
             raise ApiError(404, 'no such edit, or it is undone already')
-        if rec.get('how') in ('new', 'fork'):
+        if rec.get('how') in ('new', 'fork', 'merge'):
             undo_new_style(rec, edits)
             rec['undone'] = True
             write_json(STYLE_EDITS, edits)
@@ -2355,6 +2355,55 @@ def create_fork(parent_key, st, change, summary, version=''):
                'change': clean(change, 400) or 'Copied as it is', 'summary': clean(summary, 300), 'how': 'fork',
                'before': {}, 'after': st, 'source': {'from': parent_key, 'from_name': parent.get('name', parent_key),
                           **({'version': version} if version else {})},
+               'undone': False}
+        edits.append(rec)
+        write_json(STYLE_EDITS, edits)
+    return rec
+
+
+def merge_sources(keys):
+    """The 2-4 switched-on styles a merge starts from, in the order Marc picked them: [(key, file)]."""
+    if not isinstance(keys, list):
+        raise ApiError(400, 'pick the styles to merge')
+    keys = list(dict.fromkeys(str(k) for k in keys))
+    if not 2 <= len(keys) <= 4:
+        raise ApiError(400, 'a merge needs 2 to 4 different styles')
+    for k in keys:
+        if not (STYLES_DIR / f'{k}.json').is_file():
+            raise ApiError(400, f'"{k}" is switched off or gone: only styles that are on can be merged')
+    return [(k, style_file(k)) for k in keys]
+
+
+def merge_base(parents):
+    """Every field any source style has, in pick order; a shared field keeps the first style's value and type.
+    palette is the first style's; palettes (from the first style that has them) start with it. Same as codex_text.py."""
+    base = {}
+    for p in parents:
+        for k, v in p.items():
+            base.setdefault(k, v)
+    if base.get('palettes') and base.get('palette'):
+        base['palettes'] = [base['palette']] + [x for x in base['palettes'] if x != base['palette']]
+    return base
+
+
+def create_merge(keys, st, note, summary):
+    """A new style made from 2-4 existing ones: the union shape, the checked fields, no images or ratings. The sources
+    stay untouched. Lineage lives in the style-edits log (how: merge, source.from = the keys)."""
+    import time
+    sources = merge_sources(keys)
+    st = check_fork_style(merge_base([f for _, f in sources]), st)
+    key = slugify(st['name'], '')
+    if not key:
+        raise ApiError(400, 'the name needs letters or numbers')
+    with LOCK:
+        if (ROOT / 'taste' / 'styles' / f'{key}.json').exists() or (ARCHIVED / f'{key}.json').exists():
+            raise ApiError(409, f'a style called "{st["name"]}" exists already: choose another name')
+        write_style(key, st)
+        edits = read_json(STYLE_EDITS, [])
+        rec = {'id': f'{int(time.time() * 1000)}', 'style': key, 'at': time.strftime('%Y-%m-%d %H:%M'),
+               'change': clean(note, 400) or 'Merged ' + ' + '.join(f.get('name', k) for k, f in sources),
+               'summary': clean(summary, 300), 'how': 'merge', 'before': {}, 'after': st,
+               'source': {'from': [k for k, _ in sources], 'from_names': [f.get('name', k) for k, f in sources]},
                'undone': False}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
@@ -2686,7 +2735,7 @@ def style_history(key):
         return hit[1]
     batches = style_runs().get(key, [])
     edits = [e for e in read_json(STYLE_EDITS, []) if e.get('style') == key]
-    kinds = {'new': 'created', 'fork': 'fork', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'archive': 'off', 'unarchive': 'on'}
+    kinds = {'new': 'created', 'fork': 'fork', 'merge': 'merge', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'archive': 'off', 'unarchive': 'on'}
     cur = read_json(path, {})
     vers = {e['id']: (snap, ch, pv) for e, snap, ch, pv in style_versions(cur, edits)}
     newest = next((e['id'] for e, *_ in reversed(style_versions(cur, edits))), None)
@@ -2695,20 +2744,26 @@ def style_history(key):
         events.append({'at': e['at'], 'kind': kinds.get(e.get('how'), 'edit'), 'title': e.get('change', ''),
                        'detail': e.get('summary', ''), 'undone': bool(e.get('undone')), 'id': e.get('id'),
                        **({'of': (e.get('source') or {}).get('from_name') or (e.get('source') or {}).get('from', ''),
-                           'of_version': (e.get('source') or {}).get('version', '')} if e.get('how') == 'fork' else {}),
+                           'of_version': (e.get('source') or {}).get('version', '')} if e.get('how') == 'fork' else
+                          {'of': ' + '.join((e.get('source') or {}).get('from_names') or (e.get('source') or {}).get('from') or [])}
+                          if e.get('how') == 'merge' else {}),
                        **({'version': {'recipe': vers[e['id']][0], 'changed': vers[e['id']][1], 'current': e['id'] == newest,
                                        'prev': {k: vers[e['id']][2].get(k) for k in vers[e['id']][1]}}} if e['id'] in vers else {})})
     for e in read_json(STYLE_EDITS, []):   # forks made from this style: "Forked into <Fork>"
         if e.get('how') == 'fork' and (e.get('source') or {}).get('from') == key:
             events.append({'at': e['at'], 'kind': 'fork-out', 'title': e.get('change', ''), 'detail': e.get('summary', ''),
                            'undone': bool(e.get('undone')), 'id': e.get('id'), 'of': (e.get('after') or {}).get('name', e['style'])})
+    for e in read_json(STYLE_EDITS, []):   # merges made from this style: "Merged into <New style>"
+        if e.get('how') == 'merge' and key in ((e.get('source') or {}).get('from') or []):
+            events.append({'at': e['at'], 'kind': 'merge-out', 'title': e.get('change', ''), 'detail': e.get('summary', ''),
+                           'undone': bool(e.get('undone')), 'id': e.get('id'), 'of': (e.get('after') or {}).get('name', e['style'])})
     commits = git_events(key)
-    if not any(e['kind'] in ('created', 'fork') and not e['undone'] for e in events) and commits:
+    if not any(e['kind'] in ('created', 'fork', 'merge') and not e['undone'] for e in events) and commits:
         min(commits, key=lambda c: c['iso'])['kind'] = 'created'
     events += [{k: v for k, v in c.items() if k not in ('iso', 'private')} | {'undone': False} for c in commits]
     events.sort(key=lambda e: (e['at'], e.get('id') or ''))
     imgs = sorted((i for b in batches for i in b['imgs']), key=lambda i: i[0])   # by time only: marks can be None
-    live = [e for e in events if not e['undone'] and e['kind'] != 'fork-out']   # forking out changes nothing here
+    live = [e for e in events if not e['undone'] and e['kind'] not in ('fork-out', 'merge-out')]   # forking or merging out changes nothing here
     cuts = [e['at'] for e in live]
 
     def segment(lo, hi):   # images made from lo (included) to hi (excluded): the thumbs-up rate and n
@@ -2718,7 +2773,7 @@ def style_history(key):
         e['before'] = segment(cuts[i - 1] if i else None, e['at'])
         e['after'] = segment(e['at'], cuts[i + 1] if i + 1 < len(cuts) else None)
     for e in events:
-        if e['undone'] or e['kind'] == 'fork-out':
+        if e['undone'] or e['kind'] in ('fork-out', 'merge-out'):
             e['before'] = e['after'] = None
         e['index'] = sum(1 for b in batches if b['first'] < e['at'])   # it sits after this many batches
     rows = [{k: v for k, v in b.items() if k != 'imgs'} | rate_of(b['up'], b['down']) for b in batches]
@@ -2821,6 +2876,8 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/style/new/create'): 'post_style_new_create',
         ('POST', 'api/style/fork/propose'): 'post_style_fork_propose',
         ('POST', 'api/style/fork/create'): 'post_style_fork_create',
+        ('POST', 'api/style/merge/propose'): 'post_style_merge_propose',
+        ('POST', 'api/style/merge/create'): 'post_style_merge_create',
         ('GET', 'api/style/edits'): 'get_style_edits',
         ('GET', 'api/distil/state'): 'get_distil_state',
         ('POST', 'api/distil/run'): 'post_distil_run',
@@ -3563,6 +3620,25 @@ class Handler(BaseHTTPRequestHandler):
         if version and not re.fullmatch(r'\d{4}-\d\d-\d\d( \d\d:\d\d)?', version):
             raise ApiError(400, 'unknown version date')
         return create_fork(str(body.get('from', '')), body.get('style'), body.get('change', ''), body.get('summary', ''), version)
+
+    def post_style_merge_propose(self):
+        """{styles: [2-4 keys], name, note}: Codex blends the styles into one (read-only, ~30 s). Nothing is written.
+        Answers the proposal plus `base` (the union shape) and `sources` (key, name, palette) for the page."""
+        body = self.read_body()
+        sources = merge_sources(body.get('styles'))
+        name, note = clean(body.get('name'), 80), clean(body.get('note'), 400)
+        args = ['merge', '--styles', ','.join(k for k, _ in sources)]
+        if name:
+            args += ['--name', name]
+        if note:
+            args += ['--note', note]
+        return {**text_job(*args), 'sources': [{'key': k, 'name': f.get('name', k), 'palette': f.get('palette', [])} for k, f in sources]}
+
+    def post_style_merge_create(self):
+        """{from: [keys], style: {...}, note, summary}: Marc's Create. Writes taste/styles/<key>.json, rebuilds
+        taste.json, logs it (how: merge) for Undo. The source styles are not touched."""
+        body = self.read_body()
+        return create_merge(body.get('from'), body.get('style'), body.get('note', ''), body.get('summary', ''))
 
     def get_style_edits(self, style=''):
         """Edits made from the page, newest first (one style, or all)."""

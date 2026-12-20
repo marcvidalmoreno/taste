@@ -92,7 +92,7 @@ function stepRow(s, isMe, openable, names) {
 
 // ---- the style's story, cut at the moment this image was made
 
-const EVENT = { created: 'Created', fork: 'Made from', commit: 'Edited with Claude', edit: 'Changed in your words',
+const EVENT = { created: 'Created', fork: 'Made from', merge: 'Made from', commit: 'Edited with Claude', edit: 'Changed in your words',
   distil: 'Distilled from your ratings', off: 'Switched off', on: 'Switched on' };
 const EARLIER_SHOWN = 3;   // the changes just before the image; older ones wait behind the full-history link
 const when = (at) => `${shortDate(at.slice(0, 10))} ${at.slice(11)}`;
@@ -100,7 +100,7 @@ const when = (at) => `${shortDate(at.slice(0, 10))} ${at.slice(11)}`;
 function styleStory(im, batch, box) {
   api(`styles/history/${encodeURIComponent(im.style)}`).then((d) => {
     const made = `${im.date || batch.slice(0, 10)} ${im.time || '23:59'}`;
-    const evs = d.events.filter((e) => !e.undone && e.kind !== 'fork-out' && EVENT[e.kind]);
+    const evs = d.events.filter((e) => !e.undone && e.kind !== 'fork-out' && e.kind !== 'merge-out' && EVENT[e.kind]);
     const before = evs.filter((e) => e.at <= made), after = evs.filter((e) => e.at > made);
     const hidden = Math.max(0, before.length - EARLIER_SHOWN);
     const full = h('a', { href: `#/styles/${encodeURIComponent(im.style)}`, class: 'small' }, 'Full history');
