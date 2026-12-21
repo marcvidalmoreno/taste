@@ -579,7 +579,8 @@ button.big { min-width: 7.5rem; padding: .45rem 1.3rem; font-size: .95rem; font-
   .qrow > .prog { grid-area: prog; grid-template-columns: minmax(0, 1fr) 5.5rem; align-items: center; gap: .6rem; text-align: right; }
 }
 .log-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-.log-head hgroup { margin: 0; }
+.log-head hgroup { margin: 0 auto 0 0; }   /* Stop sits next to the big button, same size (21 Dec 2026) */
+.log-head > button + button { margin-left: -.4rem; }
 .log-dialog .queue { margin-top: 1rem; }
 dialog.log-dialog article { max-width: 52rem; }   /* room for the queue rows next to their four buttons (20 Dec 2026) */
 .batch-tools input[type=search] { width: 18rem; margin: 0; padding-block: .4rem; }

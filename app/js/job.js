@@ -308,7 +308,7 @@ function drawLog() {
   keepFocus(head, () => head.replaceChildren(...[
     h('hgroup', {}, h('h3', {}, r.batch ? runTitle(r) : 'Nothing running'),
       h('p', { class: 'muted small' }, r.batch ? statusLine(r) : 'Runs you start show their progress here.')),
-    !fixed && r.running && stopButton(), !fixed && bigButton(job)].filter(Boolean)));
+    !fixed && r.running && stopButton('secondary outline big'), !fixed && bigButton(job)].filter(Boolean)));
   const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
   const lines = [...(r.log || [])];
   if (r.running && r.current) lines.push(`          … ${r.current.name}, ${clock(Date.now() / 1000 - r.current.since)} so far`);
