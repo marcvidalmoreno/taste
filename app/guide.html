@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 21 Dec 2026 (<strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 21 Dec 2026 (removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -272,7 +272,8 @@
         <td>A step beyond Ignore: the image goes to the Windows Recycle Bin and leaves the batch and the Gallery. The message
           offers Undo for 60 seconds; after that you can still take it out of the Recycle Bin by hand. A thumb you gave
           stays and keeps teaching the style. An image you published says "Take it out of the public gallery first" and
-          stays put. On a batch's Ignored filter, <strong>Remove all N ignored</strong> does the whole set with one Undo.</td></tr>
+          stays put. On a batch's Ignored filter, <strong>Remove all N ignored</strong> does the whole set with one Undo. When you remove a batch's last picture, the empty batch leaves
+          Batches too once Undo runs out (its seed goes to the Recycle Bin with it).</td></tr>
     </tbody>
   </table>
   <p>After a thumb, the panel tells you what moved, for example: "New runs lean toward this image's light, framing
