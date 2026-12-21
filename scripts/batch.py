@@ -99,8 +99,9 @@ for style in styles:
             prog.fail(name, why)
             fails += 1
             if fails >= 3:
-                print('STOPPED: 3 failures in a row')
-                prog.line('STOPPED: 3 failures in a row')
+                stop = 'STOPPED: Codex limit reached' if why.startswith('Codex limit reached') else 'STOPPED: 3 failures in a row'
+                print(stop)
+                prog.line(stop)
                 break
     else:
         continue

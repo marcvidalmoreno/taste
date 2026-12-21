@@ -68,7 +68,8 @@ for j in jobs:
         prog.fail(j['name'], why)
         fails += 1
         if fails >= 2:
-            print('STOPPED: 2 failures in a row')
-            prog.line('STOPPED: 2 failures in a row')
+            stop = 'STOPPED: Codex limit reached' if why.startswith('Codex limit reached') else 'STOPPED: 2 failures in a row'
+            print(stop)
+            prog.line(stop)
             break
 prog.end('done')

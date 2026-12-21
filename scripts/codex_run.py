@@ -61,6 +61,40 @@ def readings(path):
     return out
 
 
+def reset_at(path):
+    """When a Codex limit that is used up (100 %) resets, from the last reading in one session log, as a datetime;
+    None when neither the five-hour nor the weekly limit is full or the log has no reading."""
+    last = None
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                if '"resets_at"' in line and '"rate_limits"' in line:
+                    last = line
+        rl = json.loads(last)['payload']['rate_limits']
+        full = [rl[k]['resets_at'] for k in ('primary', 'secondary') if (rl.get(k) or {}).get('used_percent', 0) >= 100]
+        return datetime.datetime.fromtimestamp(max(full)) if full else None
+    except (TypeError, KeyError, ValueError, OSError):
+        return None
+
+
+def limit_message(raw, session=None, now=None):
+    """Plain words when a failed image was the Codex usage limit (21 Dec 2026), else '' (the caller keeps its own
+    message). Codex's own data first (the session's rate_limits at 100 %), then the "try again at ..." in its
+    output; the limit is spotted by that text too, because a failed attempt can leave no reading."""
+    import re
+    when = reset_at(session) if session else None
+    text = re.search(r'try again (at [^.\n]+|in [^.\n]+)', raw or '', re.I)
+    if not when and 'usage limit' not in (raw or '').lower():
+        return ''
+    if when:
+        now = now or datetime.datetime.now()
+        day = '' if when.date() == now.date() else when.strftime(' on %a %d %b')
+        stamp = f"resets at {when.strftime('%H:%M')}{day}"
+    else:
+        stamp = f'resets {text.group(1).strip()}' if text else 'resets later'
+    return f'Codex limit reached: {stamp}. The remaining images wait; Resume then.'
+
+
 def find_session(cwd, since):
     """Newest Codex session log started after `since` whose working folder is `cwd`."""
     want = os.path.normcase(os.path.abspath(cwd))
@@ -258,11 +292,12 @@ def gen(a):
            first[1], last[1], first[2], last[2], secs, sid, a.prompt, 'codex']
     log_row(row)
     print(json.dumps(dict(zip(HEADER[:18], row[:18]))))
+    limit = '' if png.exists() else limit_message((res.stdout or '') + '\n' + (res.stderr or ''), session)
     if prog:
-        prog.ok(a.name) if png.exists() else prog.fail(a.name, f'Codex exit code {res.returncode}')
+        prog.ok(a.name) if png.exists() else prog.fail(a.name, limit or f'Codex exit code {res.returncode}')
         prog.end()
     if not png.exists():
-        print(f'FAILED: no image. Codex exit code {res.returncode}; see {a.name}.codex.log', file=sys.stderr)
+        print(limit or f'FAILED: no image. Codex exit code {res.returncode}; see {a.name}.codex.log', file=sys.stderr)
         sys.exit(2)
 
 
