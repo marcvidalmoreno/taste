@@ -30,8 +30,15 @@ export const zipUrl = (batch, files) => `/zip/${enc(batch)}${files ? '?files=' +
 export const thumbUrl = (batch, file, v = 0) => `/thumb/${enc(batch)}/${enc(file)}?v=${v}`;
 export const batchHref = (batch, show) => `#/b/${enc(batch)}${show ? '?show=' + show : ''}`;
 
-// '2026-11-13-linkedin-handshake' -> 'linkedin handshake'
-export const batchTitle = (b) => (/^\d{4}-\d\d-\d\d-/.test(b) ? b.slice(11) : b).replace(/-/g, ' ');
+// Batch titles (21 Dec 2026): the short names in generated/codex/titles.json (written by the local model, or typed by
+// Marc). Pages that only know a folder name look here first; main.js fills it before the first view is drawn.
+const TITLES = {};
+export const setTitles = (map) => { for (const k of Object.keys(TITLES)) delete TITLES[k]; Object.assign(TITLES, map); };
+export const setTitle = (b, t) => { if (t) TITLES[b] = t; else delete TITLES[b]; };
+
+// '2026-11-13-linkedin-handshake' -> 'linkedin handshake'; a batch with a title shows the title
+export const folderName = (b) => (/^\d{4}-\d\d-\d\d-/.test(b) ? b.slice(11) : b).replace(/-/g, ' ');
+export const batchTitle = (b) => TITLES[b] || folderName(b);
 
 // '2026-11-13' -> '13 Nov'
 export function shortDate(iso) {

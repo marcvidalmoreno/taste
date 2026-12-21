@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 21 Dec 2026 (<strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 21 Dec 2026 (<strong>batch titles</strong>: every batch gets a short title from what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -104,6 +104,14 @@
   <p>A batch is one folder of images made together. This page lists them all, newest first, grouped by day
     (Today, Yesterday, then dates). The heading says how many images are left to rate. Next to the filters,
     <strong>Remix a picture…</strong> opens Remix on a picture of yours (see Remix).</p>
+  <h3>Batch titles</h3>
+  <p>Each batch has a short title (2 to 4 words) that says what is in it. A remix, redo or variations batch also
+    says what changed ("Glasshouse, warmer light"). The model on this laptop writes it a little after a run ends,
+    and, once, for the older batches while nothing is running; nothing leaves the laptop, and if no local model is
+    there the old name stays until it is. <strong>Click a title</strong> to type your own: <strong>Enter</strong> saves,
+    <strong>Esc</strong> cancels, and an <strong>empty</strong> title gives it back to the automatic one. A title you
+    typed (or a name you gave in New run) is never replaced. The folder name does not change. Clicking the title
+    edits it; click anywhere else on the row to open the batch.</p>
   <h3>Now and next</h3>
   <p>At the top while something is running or waiting, or for 30 minutes after a run finished:</p>
   <ul>
@@ -147,7 +155,8 @@
 
 <section id="guide-batch">
   <h2>A batch</h2>
-  <p>Click a row to open the batch: a grid of thumbnails and everything about how they were made.</p>
+  <p>Click a row to open the batch: a grid of thumbnails and everything about how they were made. The big heading is
+    the batch's title; click it (or Tab to it and press Enter) to rename it, as on Batches.</p>
   <h3>Filters</h3>
   <ul>
     <li><strong>All</strong> (where a batch opens): every image except the ignored ones. Rating changes the thumb on

@@ -5,6 +5,7 @@ import { remixPictureButton } from './remix.js';
 import { job, onJob, KIND, nowAndNext, keepFocus, resumeAll } from './job.js';
 import { COST, MODELS, setModel, tryModel, tryPicker } from './cost.js';
 import { h, thumbUrl, batchHref, batchTitle, shortDate, plural, showError, toast } from './ui.js';
+import { editableTitle } from './titles.js';
 
 // Filters live for the session: coming back from a batch finds the list as it was left.
 const KINDS = { all: 'All', batch: 'Batches', derived: 'Variations & remixes', single: 'Single' };
@@ -199,11 +200,12 @@ function batchRow(b) {
   const making = job.running && job.batch === b.batch;
   // One link per row: the whole row is the target (Fitts), and Tab stops once per batch.
   return h('li', {},
-    h('a', { href: batchHref(b.batch), class: 'batch-row' + (done && !making ? ' is-done' : '') },
+    h('a', { href: batchHref(b.batch), 'data-batch': b.batch, class: 'batch-row' + (done && !making ? ' is-done' : '') },
       h('div', { class: 'strip', 'aria-hidden': 'true' },
         b.preview.map((f) => h('img', { src: thumbUrl(b.batch, f, b.newest), alt: '', loading: 'lazy' }))),
       h('div', { class: 'batch-text' },
-        h('strong', {}, b.title || batchTitle(b.batch)),
+        editableTitle('strong', { class: b.title_by ? 'titled' : '' }, b.batch, b.title || batchTitle(b.batch),
+          { onSaved: (r) => { b.title = r.title || ''; b.title_by = r.by || ''; } }),
         h('small', {}, [KIND[b.kind]?.label || b.kind, shortDate(b.date), plural(b.images, 'image'),
           b.styles?.length > 2 ? plural(b.styles.length, 'style') : b.styles?.join(', ')].filter(Boolean).join(' · '))),
       h('div', { class: 'batch-counts' },

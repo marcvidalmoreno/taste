@@ -8,6 +8,7 @@ import { api as call } from './api.js';
 import { openStyleEdit } from './styleedit.js';
 import { COST, modelName, modelTag, tryModel, tryPicker, MODELS } from './cost.js';
 import { h, thumbUrl, batchHref, batchTitle, shortDate, plural, ratingForKey, markBadge, isTyping, showError, toast, zipUrl } from './ui.js';
+import { editableTitle } from './titles.js';
 
 let view;
 
@@ -46,13 +47,15 @@ function draw() {
   const d = store.data;
   const focused = document.activeElement?.dataset?.name;
   const list = visible();
-  document.title = `${batchTitle(d.batch)} · taste`;
+  const title = d.title || batchTitle(d.batch);   // titles.json, then run.json's, then the folder name
+  document.title = `${title} · taste`;
   view.replaceChildren(h('div', { class: 'grid-page' },
     h('nav', { 'aria-label': 'Breadcrumb', class: 'crumbs' },
-      h('ul', {}, h('li', {}, h('a', { href: '#/' }, 'Batches')), h('li', {}, batchTitle(d.batch)))),
+      h('ul', {}, h('li', {}, h('a', { href: '#/' }, 'Batches')), h('li', {}, title))),
     h('header', { class: 'grid-head' },
       h('hgroup', {},
-        h('h1', {}, batchTitle(d.batch)),
+        editableTitle('h1', { class: d.title_by ? 'titled' : '' }, d.batch, title,
+          { focusable: true, onSaved: (r) => { d.title = r.title || ''; d.title_by = r.by || ''; draw(); } }),
         h('p', {}, [KIND[d.kind]?.label, shortDate(d.date), plural(d.items.length, 'image'), d.seed && d.kind !== 'variations' && 'with a seed']
           .filter(Boolean).join(' · '))),
       filters()),

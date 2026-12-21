@@ -92,6 +92,13 @@ main:focus { outline: none; }
 .strip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-radius: 3px; background: var(--frame); }
 .batch-text { display: grid; gap: .1rem; min-width: 0; }
 .batch-text strong { font-weight: 600; text-transform: capitalize; }
+.batch-text strong.titled, .grid-head h1.titled { text-transform: none; }   /* a written title keeps its own capitals */
+.title-edit .title-text { cursor: text; border-radius: 3px; }
+.title-edit .title-text:hover { text-decoration: underline dotted; text-underline-offset: .2em; }
+.title-edit-btn { all: unset; cursor: text; border-radius: 3px; }
+.title-edit-btn:hover .title-text { text-decoration: underline dotted; text-underline-offset: .2em; }
+.title-edit-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+input.title-input { font: inherit; font-weight: inherit; width: min(32rem, 100%); margin: 0; padding: .1rem .4rem; height: auto; }
 .batch-text small { color: var(--pico-muted-color); }
 .batch-counts { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
 .count { font-size: .85rem; padding: .15rem .55rem; border-radius: 99px; white-space: nowrap;
