@@ -1469,7 +1469,7 @@ def launch(spec):
             write_json(folder / 'run.json', rec)
     else:
         rec = {k: spec.get(k) for k in ('kind', 'title', 'source', 'styles', 'n', 'subjects', 'hints', 'ratio',
-                                         'wildcards', 'experimental', 'style', 'changes', 'subject', 'palette', 'note', 'change', 'keep', 'kept_refs', 'route', 'model', 'extra', 'combine', 'close', 'names')
+                                         'wildcards', 'experimental', 'style', 'changes', 'subject', 'palette', 'note', 'change', 'keep', 'kept_refs', 'route', 'model', 'extra', 'move', 'combine', 'close', 'names')
                if spec.get(k) not in (None, '', [], {})}
         rec.update(started=time.strftime('%Y-%m-%d %H:%M'), by='web app')
         write_json(folder / 'run.json', rec)
@@ -1919,6 +1919,39 @@ REMIX_BALANCED = 'The reference is a starting point, not a template: it may move
 REMIX_WILD = 'Reinterpret boldly: odd angles, surreal turns, another medium. Do not play it safe.'
 
 
+# Moves (21 Dec 2026): reusable visual operations from the AI art atlas, a second dial next to the style. A move
+# adds one sentence to every Remix image. Order: the three Marc liked first. The chip thumbnails are his own move
+# images (generated/codex/*-moves/<key>-<style>.png, local only); without one the chip shows its name only.
+REMIX_MOVES = {
+    'inverted': ('Impossible physics', 'Bend physics: part of the world hangs upside down, floats or folds over itself '
+                 '(a city hanging from the sky, floating islands), shown as if it were perfectly normal'),
+    'ordered': ('Ordered view', 'Show it as an ordered view: an isometric cutaway or cross-section where every room or '
+                'part is visible at once, neatly arranged'),
+    'vintage': ('Fake photography', 'Make it look like a found photograph: a faded 1970s film slide with soft grain, '
+                'shifted colours and worn edges, as if from an old archive'),
+    'illusion': ('Hidden image', 'Hide a second image in it: paths, shapes or shadows form one large spiral or figure '
+                 'that appears when you squint'),
+    'scale': ('Scale play', 'Play with scale: the whole scene fits inside a small everyday object such as a teacup, '
+              'a lightbulb or a jar'),
+    'material': ('Material swap', 'Swap the material: the main subject is made entirely of an unexpected material such '
+                 'as knitted wool, glass, clay, marble or inflatable plastic'),
+    'liminal': ('Liminal', 'Make it liminal: an empty, quiet, slightly uncanny place meant for people, with nobody '
+                'there, still light and an eerie nostalgia'),
+    'double': ('Double exposure', 'Double exposure: one large silhouette of the main subject, filled with another '
+               'scene such as a landscape, a forest or a city'),
+}
+
+
+def remix_moves():
+    """The moves for the Remix dialog, with Marc's own example image of each when there is one. Free."""
+    out = []
+    for key, (name, sentence) in REMIX_MOVES.items():
+        hits = sorted(BASE.glob(f'*-moves/{key}-*.png'))
+        out.append({'key': key, 'name': name, 'sentence': sentence,
+                    'thumb': {'batch': hits[-1].parent.name, 'file': hits[-1].name} if hits else None})
+    return {'moves': out}
+
+
 def remix_hex(colours):
     return [str(c).lower() for c in colours or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX]
 
@@ -1937,12 +1970,13 @@ def remix_plan(body, src, model=None):
     changes = [a for a in REMIX_AXES if a in (body.get('changes') or [])]
     pal = remix_hex(body.get('palette'))
     extra = clean(body.get('extra'), 400)
+    move = body.get('move') if body.get('move') in REMIX_MOVES else ''
     combine = 'together' if body.get('combine') == 'together' else 'separate'
     close = body.get('close') if body.get('close') in REMIX_CLOSE else 'close'
     n = int(body.get('n') or 3)
     if not 1 <= n <= 12:
         raise ApiError(400, 'how many: 1 to 12')
-    if not changes and not extra:
+    if not changes and not extra and not move:
         kinds = [[a] for a in REMIX_SPREAD]
     elif not changes:
         kinds = [[]]
@@ -1974,15 +2008,16 @@ def remix_plan(body, src, model=None):
             return REMIX_LIGHT
         return f'the composition to {comps[i % len(comps)]}'
 
-    must = (f' In every image{", and above the style notes" if notes else ""}: {extra.rstrip(".")}.') if extra else ''
+    asked = '; '.join(x.rstrip('.') for x in (REMIX_MOVES[move][1] if move else '', extra) if x)
+    must = (f' In every image{", and above the style notes" if notes else ""}: {asked}.') if asked else ''
     tail = {'balanced': REMIX_BALANCED, 'wild': REMIX_WILD}.get(close, '')
     prompts = {k: clean(v, 4000) for k, v in (body.get('prompts') or {}).items() if isinstance(k, str) and clean(v, 4000)}
     jobs, kind_info = [], {}
     for i in range(n):
         axes = kinds[i % len(kinds)]
-        key = '+'.join(axes) or 'text'
+        key = '+'.join(axes) or (move if move and not extra else 'text')
         cl = [clause(a) for a in axes]
-        wish = ' and '.join(cl) + (f'; {extra}' if extra and cl else extra) + (f'; {tail}' if close == 'wild' and (cl or extra) else '')
+        wish = ' and '.join(cl) + (f'; {asked}' if asked and cl else asked) + (f'; {tail}' if close == 'wild' and (cl or asked) else '')
         wish = wish or 'a new take on it'
         if key in prompts:
             prompt = prompts[key]
@@ -1996,7 +2031,7 @@ def remix_plan(body, src, model=None):
         jobs.append({'name': name, 'prompt': prompt, 'style': style, 'mode': 'remix', 'change': f'remix: {wish}'[:400], 'ref': ref})
         kind_info.setdefault(key, {'key': key, 'axes': axes, 'change': wish, 'prompt': prompt, 'images': 0})['images'] += 1
     meta = {'style': style, 'style_name': info.get('name', style), 'changes': changes, 'palette': pal, 'extra': extra,
-            'combine': combine, 'close': close, 'ref': bool(ref), 'base': base}
+            'move': move, 'combine': combine, 'close': close, 'ref': bool(ref), 'base': base}
     return jobs, list(kind_info.values()), meta
 
 
@@ -2059,11 +2094,13 @@ def spec_remix(body):
         return spec_remix_old(body, src)
     jobs, kinds, meta = remix_plan(body, src, body.get('model'))
     _, batch = free_slug(f'{src.stem}-remix', flux_end(body))
-    spoken = ', '.join(meta['changes']) or ('palette, subject, composition' if not meta['extra'] else '')
+    moved = REMIX_MOVES[meta['move']][0].lower() if meta['move'] else ''
+    spoken = ', '.join(meta['changes'] + ([moved] if moved else [])) or ('palette, subject, composition' if not meta['extra'] else '')
     summary = (spoken + (': ' if spoken and meta['extra'] else '') + meta['extra']).strip()
     return {'kind': 'remix', 'title': f'Remix of {src.stem}' + (f': {summary[:40]}' if summary else ''), 'batch': batch,
             'jobs': jobs, 'source': {'batch': src.parent.name, 'file': src.name}, 'change': summary,
             'changes': meta['changes'] or None, 'palette': meta['palette'] or None, 'extra': meta['extra'],
+            'move': meta['move'] or None,
             'combine': meta['combine'] if len(meta['changes']) > 1 else '', 'close': meta['close'],
             'styles': [meta['style']] if meta['style'] else [], 'n': len(jobs), 'names': [j['name'] for j in jobs],
             'expected': [j['name'] for j in jobs]}
@@ -3186,6 +3223,7 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/remix/plan'): 'post_remix_plan',
         ('POST', 'api/picture'): 'post_picture',
         ('GET', 'api/remix/palettes'): 'get_remix_palettes',
+        ('GET', 'api/moves'): 'get_moves',
         ('POST', 'api/run'): 'post_run',
         ('GET', 'api/stopped'): 'get_stopped',
         ('POST', 'api/resume-all'): 'post_resume_all',
@@ -3593,6 +3631,10 @@ class Handler(BaseHTTPRequestHandler):
         src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
         _, kinds, meta = remix_plan({**body, 'prompts': {}}, src, body.get('model'))
         return {'kinds': kinds, 'style': meta['style'], 'style_name': meta['style_name'], 'ref': meta['ref'], 'prompt': meta['base']}
+
+    def get_moves(self):
+        """The moves Remix offers (impossible physics, ordered view…), each with Marc's example image if any. Free."""
+        return remix_moves()
 
     def get_remix_palettes(self, batch='', file='', style=''):
         """Palettes to offer when Remix changes the palette. Free."""

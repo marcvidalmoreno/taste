@@ -1,0 +1,51 @@
+"""Moves in Remix (21 Dec 2026): a "Move" row of picture cards (impossible physics, ordered view…) under "Change".
+One move at a time; its sentence goes into every image, picking one moves "How close" from Close to Balanced (and
+back when it is taken off), and the queued remix names the move. A move image in a *-moves batch is its card's
+picture; without one the card shows its name only."""
+import shutil
+
+from conftest import B1, BASE, api, go, post
+from test_2_actions import queued_titles, quiet, wait_until
+
+DLG = 'dialog:not(.viewer)[open]'
+
+
+def test_remix_with_a_move(page, watch):
+    moves = api(page, 'moves')['moves']
+    assert [m['key'] for m in moves][:3] == ['inverted', 'ordered', 'vintage'], 'the three liked moves come first'
+
+    # The plan puts the move's sentence into the prompt; with nothing else picked it is one kind, named after the move.
+    status, plan = post(page, 'remix/plan', {'batch': B1, 'file': 'quiet-meadow-4.png', 'close': 'balanced', 'move': 'ordered', 'n': 2})
+    assert status == 200, plan
+    assert [k['key'] for k in plan['kinds']] == ['ordered'], plan['kinds']
+    assert 'isometric cutaway' in plan['kinds'][0]['prompt']
+    status, plan = post(page, 'remix/plan', {'batch': B1, 'file': 'quiet-meadow-4.png', 'close': 'close', 'move': 'no-such-move', 'n': 1})
+    assert status == 200 and 'isometric' not in plan['kinds'][0]['prompt'], 'an unknown move is ignored'
+
+    folder = BASE / '2026-01-05-moves'
+    folder.mkdir(exist_ok=True)
+    shutil.copy(BASE / B1 / 'quiet-meadow-4.png', folder / 'ordered-quiet-meadow.png')
+    try:
+        go(page, f'/b/{B1}/quiet-meadow-4')
+        page.wait_for_selector('dialog[open]')
+        page.keyboard.press('r')
+        page.wait_for_selector(f'{DLG} button.make')
+        cards = page.locator(f'{DLG} button.rx-move')
+        assert cards.count() == len(moves)
+        assert page.locator(f'{DLG} button.rx-move[data-focus="move-ordered"] img').count() == 1, 'the move image shows on its card'
+        assert page.locator(f'{DLG} button.rx-move[data-focus="move-liminal"] img').count() == 0, 'no image: name only'
+
+        page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')
+        assert page.get_attribute(f'{DLG} button.rx-move[data-focus="move-ordered"]', 'aria-pressed') == 'true'
+        assert page.get_attribute(f'{DLG} .rx-seg button:has-text("Balanced")', 'aria-pressed') == 'true', 'Close moves to Balanced'
+        assert 'Ordered view' in page.inner_text(f'{DLG} .rx-will')
+        page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')   # take it off: back to Close
+        assert page.get_attribute(f'{DLG} .rx-seg button:has-text("Close")', 'aria-pressed') == 'true'
+
+        page.click(f'{DLG} button.rx-move[data-focus="move-vintage"]')
+        page.click(f'{DLG} button.make')
+        wait_until(lambda: any('fake photography' in t for t in queued_titles(page)), 'the remix to name the move')
+        watch.assert_clean('remix with a move')
+    finally:
+        quiet(page)
+        shutil.rmtree(folder, ignore_errors=True)

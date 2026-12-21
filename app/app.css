@@ -1007,6 +1007,13 @@ dialog.remix footer .keys kbd { font-size: .75rem; }
 dialog.remix [role=group] > * { flex: 0 0 auto; }
 dialog.remix .rx-pals[role=group] > .rx-pal { flex: 1 1 5.5rem; }   /* chips share the row; liked-image chips have no label */
 dialog.remix .rx-chips[role=group], dialog.remix .rx-pals[role=group] { display: flex; flex-wrap: wrap; }
+/* Move cards (21 Dec 2026): a small picture of the move above its name, like the palette cards. */
+dialog.remix .rx-moves { display: flex; flex-wrap: wrap; gap: .5rem; }
+dialog.remix .rx-move { display: flex; flex-direction: column; gap: .3rem; width: 7.5rem; padding: .3rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--pico-card-background-color); color: var(--text); font-size: .8rem; line-height: 1.2; text-align: left; }
+dialog.remix .rx-move:hover { border-color: #777; }
+dialog.remix .rx-move[aria-pressed=true] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); font-weight: 600; }
+dialog.remix .rx-move img, dialog.remix .rx-move .rx-move-blank { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) / 2); background: var(--surface-2); }
 
 /* The regression check found a break (26 Nov 2026): a calm chip, no alarm colour; it leaves when a check passes. */
 .e2e-chip { font-size: .8rem; padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 99px; color: var(--text); white-space: nowrap; cursor: help; }
