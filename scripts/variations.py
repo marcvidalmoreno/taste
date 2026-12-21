@@ -97,9 +97,12 @@ for i, change, text in jobs:
     prog.begin(f'{i}-{change}', change)
     r = subprocess.run([PY, '-I', str(ROOT / 'scripts' / 'codex_run.py'), 'gen', '--out', str(batch),
                         '--name', f'{i}-{change}', '--prompt', prompt, '--ref', str(seed), '--style', style,
-                        '--mode', 'variations', '--change', change], env=CHILD_ENV)
+                        '--mode', 'variations', '--change', change], env=CHILD_ENV, stderr=subprocess.PIPE, text=True,
+                       encoding='utf-8', errors='replace')
+    if r.stderr:
+        print(r.stderr, end='', file=sys.stderr)
     if r.returncode:
-        prog.fail(f'{i}-{change}')
+        prog.fail(f'{i}-{change}', ((r.stderr or '').strip().splitlines() or [''])[-1][:200])
         failed += 1
         if failed == 2:
             print('two failures: stopping the batch, report and do not retry', file=sys.stderr)
