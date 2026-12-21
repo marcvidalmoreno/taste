@@ -1,286 +1,436 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>taste – progress, 8 Nov to 20 Dec 2026</title>
-<style>
-  :root { --ink:#222; --muted:#666; --line:#e4e4df; --paper:#fff; --soft:#f5f5f2; --accent:#2b4c7e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --ink:#e6e6e3; --muted:#a0a09c; --line:#33332f; --paper:#1b1b19; --soft:#252523; --accent:#8fb0e0; }
-  }
-  body { font:16px/1.55 system-ui, sans-serif; max-width:46rem; margin:3rem auto; padding:0 1rem;
-         color:var(--ink); background:var(--paper); }
-  .mail-head { border:1px solid var(--line); border-radius:.5rem; padding:1rem 1.2rem; margin-bottom:2rem; }
-  .mail-head h1 { font-size:1.35rem; line-height:1.3; margin:0 0 .8rem; }
-  .meta { display:grid; grid-template-columns:4.5rem 1fr; gap:.15rem .5rem; color:var(--muted); font-size:.92rem; margin:0; }
-  .meta dt { font-weight:600; }
-  .meta dd { margin:0; }
-  .actions { margin-top:1rem; display:flex; gap:.6rem; flex-wrap:wrap; }
-  .actions a, .actions button { font:inherit; font-size:.92rem; padding:.45rem .9rem; border-radius:.4rem;
-         border:1px solid var(--accent); background:transparent; color:var(--accent); cursor:pointer; text-decoration:none; }
-  .actions a.primary { background:var(--accent); color:var(--paper); }
-  h2 { font-size:1.15rem; margin:2.4rem 0 .4rem; padding-bottom:.3rem; border-bottom:1px solid var(--line); }
-  h2 small { font-weight:400; color:var(--muted); }
-  h3 { font-size:1rem; margin:1.6rem 0 .3rem; }
-  h3 small { font-weight:400; color:var(--muted); }
-  ul { padding-left:1.2rem; margin:.3rem 0; }
-  li { margin:.25rem 0; }
-  .glance { background:var(--soft); border-radius:.5rem; padding:.8rem 1.2rem; }
-  .glance ul { margin:.2rem 0; }
-  .note { color:var(--muted); font-size:.92rem; }
-  blockquote { margin:1rem 0; padding:.2rem 1rem; border-left:3px solid var(--accent); color:var(--muted); }
-  code { font-size:.9em; background:var(--soft); padding:.05rem .3rem; border-radius:.25rem; }
-  a { color:var(--accent); }
-</style>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>taste – progress, 8 Nov to 21 Dec 2026</title>
+	<link rel="stylesheet" href="calma/design-system.css">
+	<style>
+		/* Page layout only, Calma tokens only. Project classes: tp- */
+		.tp-section { scroll-margin-block-start: var(--ds-space-16); }
+		.tp-section > h2 { margin-block-end: var(--ds-space-2); }
+		.tp-sub { color: var(--ds-color-text-muted); margin-block: 0 var(--ds-space-6); max-inline-size: 60ch; }
+		.tp-chart { position: relative; }
+		.tp-bar { fill: currentColor; }
+		.tp-bar-hit { fill: transparent; cursor: default; }
+		.tp-bar-hit:hover + .tp-bar, .tp-bar-hit:focus + .tp-bar { opacity: 0.8; }
+		.tp-bar-hit:focus { outline: none; }
+		.tp-bar-hit:focus-visible { stroke: var(--ds-color-focus); stroke-width: 2; }
+		.tp-tip { position: absolute; pointer-events: none; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md);
+			background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); box-shadow: var(--ds-shadow-2);
+			font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); white-space: nowrap; transform: translate(-50%, -100%); }
+		.tp-tip strong { display: block; }
+		.tp-week { border-block-start: 1px solid var(--ds-color-border-subtle); padding-block: var(--ds-space-4); }
+		.tp-week > summary { cursor: pointer; list-style-position: outside; }
+		.tp-week > summary h3 { display: inline; font-size: var(--ds-text-lg); }
+		.tp-week > summary .tp-count { color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); margin-inline-start: var(--ds-space-2); }
+		.tp-week h4 { margin-block: var(--ds-space-5) var(--ds-space-1); font-size: var(--ds-text-base); }
+		.tp-week h4 small { font-weight: var(--ds-weight-regular); color: var(--ds-color-text-muted); }
+		.tp-week ul, .tp-list { padding-inline-start: var(--ds-space-5); margin-block: var(--ds-space-1); }
+		.tp-week li, .tp-list li { margin-block: var(--ds-space-1); max-inline-size: 72ch; }
+		.tp-quote { margin: var(--ds-space-4) 0; padding-inline-start: var(--ds-space-4); border-inline-start: 2px solid var(--ds-color-border); color: var(--ds-color-text-muted); }
+		.tp-note { color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); }
+		.tp-when, .ds-table .ds-tag { white-space: nowrap; }
+	</style>
+</head>
+<body class="ds">
+	<a class="ds-skip-link" href="#main">Skip to content</a>
+	<header class="ds-header">
+		<a class="ds-header-brand" href="#now">taste <span>progress</span></a>
+		<button class="ds-btn ds-btn--ghost ds-header-menu" type="button" aria-expanded="false" aria-controls="page-nav">Menu</button>
+		<nav class="ds-nav" id="page-nav" aria-label="Page sections">
+			<ul>
+				<li><a class="ds-nav-link" href="#now">Now</a></li>
+				<li><a class="ds-nav-link" href="#reports">Reports</a></li>
+				<li><a class="ds-nav-link" href="#history">History</a></li>
+			</ul>
+		</nav>
+	</header>
 
-<header class="mail-head">
-  <h1>taste, 8 Nov to 20 Dec 2026: from a rating script to an app that makes, steers and explains its images</h1>
-  <dl class="meta">
-    <dt>From</dt><dd>the taste repo</dd>
-    <dt>To</dt><dd>Marc</dd>
-    <dt>Date</dt><dd>Sun 20 Dec 2026</dd>
-    <dt>Covers</dt><dd>218 commits, 22 working days, 7 weeks (newest week first)</dd>
-  </dl>
-  <div class="actions">
-    <a class="primary" id="mail" href="#">Open in my mail app</a>
-    <button id="copy" type="button">Copy text</button>
-  </div>
-</header>
+	<main class="ds-shell" id="main">
+		<div class="ds-page-head">
+			<div>
+				<h1 class="ds-page-head-title">taste, 8 Nov to 21 Dec 2026</h1>
+				<p class="ds-page-head-lede">From a rating script to an app that makes, steers and explains its images. What stands now, every report in one list, and the full history, newest first.</p>
+			</div>
+		</div>
 
-<main id="body">
+		<!-- ============ NOW ============ -->
+		<section class="tp-section ds-stack ds-stack--loose" id="now" aria-labelledby="now-title">
+			<div>
+				<h2 id="now-title">Now</h2>
+				<p class="tp-sub">State on Mon 21 Dec 2026. Image and rating counts are from 20 Dec.</p>
+			</div>
 
-<section class="glance">
-  <strong>At a glance</strong>
-  <ul>
-    <li><strong>Where it stands (20 Dec):</strong> 34 styles, nine image models (GPT Image through Codex, FLUX on
-      Cloudflare's free allowance, and seven on this laptop), about 6,350 images made and 1,650 rated. Everything
-      happens in the web app: start runs, rate with thumbs, remix, change or fork a style, distil.</li>
-    <li><strong>Biggest shift since 15 Nov:</strong> on 21 Nov the app stopped being a place to rate and became the
-      interface. Marc gives feedback where he feels it; Claude and Codex do the rest behind the scenes.</li>
-    <li><strong>Guarded:</strong> since 26 Nov a regression check (81 tests on a fake-data copy) runs after every
-      commit; since 15 Dec a local usage log shows where the app gets in the way.</li>
-    <li><strong>Private by design:</strong> the styles moved to a private repo on 23 Nov. Only picked images and
-      counts reach the public gallery.</li>
-  </ul>
-</section>
+			<div class="ds-callout ds-callout--warning" role="note" id="check-callout">
+				<svg class="ds-callout-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2.8 18 17H2z" stroke-linejoin="round"/><path d="M10 8v4M10 14.4v.1" stroke-linecap="round"/></svg>
+				<div class="ds-callout-body">
+					<p class="ds-callout-title">Regression check: 3 tests failing since this morning's last commit</p>
+					<p>Two pages and the Redo, fix the body action timed out after 30 s in the check run at 04:28. Being looked at before new work lands.</p>
+				</div>
+			</div>
 
-<h2>How Marc uses it</h2>
-<p>The usage log and its report stay on the laptop (they record every click), so this public page holds no usage
-numbers. On the laptop: <a href="../generated/ux/report.html">generated/ux/report.html</a>, rebuilt by asking
-Claude for a "UX review of my usage".</p>
+			<div class="ds-grid ds-grid--sm">
+				<div class="ds-stat">
+					<p class="ds-stat-label">Styles</p>
+					<p class="ds-stat-value">34</p>
+					<p class="ds-stat-delta ds-stat-delta--up">+29 <span class="ds-visually-hidden">up </span>since 8 Nov</p>
+				</div>
+				<div class="ds-stat">
+					<p class="ds-stat-label">Image models</p>
+					<p class="ds-stat-value">9</p>
+					<p class="ds-stat-delta ds-stat-delta--flat">7 on this laptop, 2 online</p>
+				</div>
+				<div class="ds-stat">
+					<p class="ds-stat-label">Images made</p>
+					<p class="ds-stat-value">~6,350</p>
+					<p class="ds-stat-delta ds-stat-delta--flat">About 1,650 rated (26 %)</p>
+				</div>
+				<div class="ds-stat">
+					<p class="ds-stat-label">Commits</p>
+					<p class="ds-stat-value">234</p>
+					<p class="ds-stat-delta ds-stat-delta--flat">23 working days in 7 weeks</p>
+				</div>
+			</div>
 
-<h2>Week of 14 to 20 Dec <small>· 28 commits</small></h2>
+			<figure class="ds-figure tp-chart" id="weekly">
+				<figcaption class="ds-figure-caption"><strong>One week did half the work: 23 to 29 Nov, 113 of 234 commits</strong>Commits per week, Monday to Sunday. This week has only one day so far.</figcaption>
+				<svg id="weekly-svg" viewBox="0 0 640 230" role="img" aria-label="Bar chart of commits per week. 23 to 29 Nov peaks at 113 commits; 30 Nov to 6 Dec had none; 14 to 20 Dec had 35."></svg>
+				<div class="tp-tip" id="weekly-tip" hidden></div>
+				<details>
+					<summary>Show as a table</summary>
+					<div class="ds-table-wrap" tabindex="0" role="region" aria-labelledby="weekly-cap">
+						<table class="ds-table">
+							<caption id="weekly-cap">Commits per week</caption>
+							<thead><tr><th scope="col">Week</th><th scope="col" class="ds-num">Commits</th><th scope="col">Main change</th></tr></thead>
+							<tbody id="weekly-rows"></tbody>
+						</table>
+					</div>
+				</details>
+			</figure>
 
-<h3>Tue 15 Dec <small>· watching how the app is used · 10 commits</small></h3>
-<ul>
-  <li><strong>Usage log and UX report:</strong> views, clicks (mouse or key), dead and repeated clicks, popups,
-    searches, errors and request times, turned into one local page that opens with what is worth a look.</li>
-  <li><strong>Speed:</strong> the app reads its logs once per change. The batch page went from 3.9 s to 0.05 s, the
-    Gallery from 1.5 s to 0.35 s.</li>
-  <li>The Gallery shows new images without a reload. One switch look everywhere. ChatGPT images read
-    <em>GPT Image</em>, the model, instead of Codex, the route.</li>
-</ul>
+			<div class="ds-grid ds-grid--cols-2">
+				<section class="ds-card" aria-labelledby="latest-title">
+					<header class="ds-card-header">
+						<h3 class="ds-card-title" id="latest-title">Latest, 20 Dec evening and 21 Dec</h3>
+						<p class="ds-card-meta">11 commits, mostly polish after the queue manager</p>
+					</header>
+					<div class="ds-card-body">
+						<ul class="tp-list">
+							<li>Removing a batch's last picture takes the empty batch off Batches once Undo runs out.</li>
+							<li>Codex usage-limit failures say so in plain words, with the reset time.</li>
+							<li>Redo, fix the body now works in the Gallery large view too.</li>
+							<li>Remix of an image with no style gets a Style picker.</li>
+							<li>Pause and Run wait for the image's record before stopping, so a fresh picture never shows "no style".</li>
+							<li>Run status has its own row under the menu; small fixes to buttons and checkboxes.</li>
+						</ul>
+					</div>
+				</section>
+				<section class="ds-card" aria-labelledby="open-title">
+					<header class="ds-card-header">
+						<h3 class="ds-card-title" id="open-title">Open ideas</h3>
+						<p class="ds-card-meta">Not started; none decided yet</p>
+					</header>
+					<div class="ds-card-body">
+						<ul class="tp-list">
+							<li><strong>Make this a style</strong> in one step from a single image in the viewer.</li>
+							<li><strong>Pick one of two:</strong> rate by choosing the better of two images, a sharper signal for Distil.</li>
+							<li><strong>Three-slot Remix:</strong> subject, scene and style as swappable chips.</li>
+							<li><strong>Style codes:</strong> a short public handle per style while its text stays private.</li>
+							<li>From 15 Nov, still open: the copy check on every image, and crossing two styles inside one image.</li>
+						</ul>
+					</div>
+				</section>
+			</div>
+		</section>
 
-<h3>16 to 18 Dec <small>· 6 commits</small></h3>
-<ul>
-  <li><strong>Remove</strong> sends an image to the Recycle Bin, with Undo for 60 s.</li>
-  <li><strong>New style from images</strong> takes up to 8 pictures.</li>
-  <li><strong>The header stays on top of the large view</strong>, so the main pages are always one click away.</li>
-  <li><strong>A style reads like a document</strong> with its version history: recipe, palette and references on
-    top, and View, Restore or Fork from any earlier version.</li>
-</ul>
+		<!-- ============ REPORTS ============ -->
+		<section class="tp-section" id="reports" aria-labelledby="reports-title">
+			<h2 id="reports-title">Reports</h2>
+			<p class="tp-sub">Everything written about the project, newest first. "Laptop only" files stay off GitHub because they hold usage, ratings or unfinished work; their links work only when this page is opened on the laptop.</p>
+			<div class="ds-table-wrap" tabindex="0" role="region" aria-labelledby="reports-cap">
+				<table class="ds-table">
+					<caption id="reports-cap">Reports, audits, guides and mockups</caption>
+					<thead>
+						<tr><th scope="col">Report</th><th scope="col">What it answers</th><th scope="col">Kind</th><th scope="col" class="ds-num">Date</th><th scope="col">Where</th></tr>
+					</thead>
+					<tbody>
+						<tr><th scope="row"><a href="../generated/e2e/e2e.log">Regression check log</a></th><td>Did the last commit break anything? Rewritten after every commit.</td><td>Check</td><td class="ds-num tp-when">21 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="../generated/2026-12-20-weekly-email.md">Weekly email, 14 to 20 Dec</a></th><td>The week in four lines.</td><td>Summary</td><td class="ds-num tp-when">20 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="../generated/ux/report.html">UX review of my usage</a></th><td>Where the app gets in the way: dead and repeated clicks, waits, errors.</td><td>Usage report</td><td class="ds-num tp-when">20 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="mockups/2026-12-20-queue-manager.html">Queue manager</a></th><td>One row per run with one Pause / Resume / Run button.</td><td>Mockup</td><td class="ds-num tp-when">20 Dec</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+						<tr><th scope="row"><a href="mockups/2026-12-19-large-view-panel.html">Large view panel</a></th><td>What sits beside a picture in the large view.</td><td>Mockup</td><td class="ds-num tp-when">19 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="mockups/2026-12-17-style-versions.html">Style versions</a></th><td>A style read as a document with its version history.</td><td>Mockup</td><td class="ds-num tp-when">17 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="../ux-audit/report.md">UX audit on fake data</a></th><td>18 findings over 8 criteria, with outlined screenshots of the top 5.</td><td>Audit</td><td class="ds-num tp-when">28 Nov</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+						<tr><th scope="row"><a href="2026-11-27-architecture.html">Architecture</a></th><td>How the app, Codex, the models and the files fit together.</td><td>Explainer</td><td class="ds-num tp-when">27 Nov</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="regression-coverage.html">Regression coverage</a></th><td>Which actions the regression check tests, and which it does not.</td><td>Check</td><td class="ds-num tp-when">27 Nov</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="mockups/2026-11-27-new-run-merged.html">New run, merged</a></th><td>One New run dialog for every kind of run.</td><td>Mockup</td><td class="ds-num tp-when">27 Nov</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="local-route.md">Models on this laptop</a></th><td>How the local image models run through ComfyUI.</td><td>Guide</td><td class="ds-num tp-when">26 Nov</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+						<tr><th scope="row"><a href="mockups/2026-11-25-remix-merged.html">One Remix</a></th><td>Remix and Variations merged into one dialog.</td><td>Mockup</td><td class="ds-num tp-when">25 Nov</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+						<tr><th scope="row"><a href="cloudflare-route.md">FLUX on Cloudflare</a></th><td>The free second image route and its daily allowance.</td><td>Guide</td><td class="ds-num tp-when">24 Nov</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+						<tr><th scope="row"><a href="research/2026-11-inspiration.md">Inspiration</a></th><td>What other image tools do that taste could borrow.</td><td>Research</td><td class="ds-num tp-when">21 Nov</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+						<tr><th scope="row"><a href="how-it-works.md">How it works</a></th><td>The loop from collection to style to image, and what Claude saw.</td><td>Explainer</td><td class="ds-num tp-when">15 Nov</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
 
-<h3>19 and 20 Dec <small>· from the first UX report · 6 commits</small></h3>
-<ul>
-  <li><strong>Flicking never waits:</strong> More like this and How it got here ask only once an image stays on
-    screen, and drop the request of the image left behind.</li>
-  <li><strong>Runs that hit Codex's usage limit start again by themselves</strong> after the reset time Codex gives.</li>
-  <li>Palettes of up to 12 colours, with accents of distinct hues instead of muddy averages.</li>
-  <li>Two fixes behind flaky check results: the server lets 128 connections wait instead of 5, and a cancelled
-    request no longer comes back as an empty answer.</li>
-</ul>
+		<!-- ============ HISTORY ============ -->
+		<section class="tp-section" id="history" aria-labelledby="history-title">
+			<div class="ds-cluster ds-cluster--between">
+				<h2 id="history-title">History</h2>
+				<div class="ds-cluster">
+					<button class="ds-btn ds-btn--secondary" type="button" id="mail">Open in my mail app</button>
+					<button class="ds-btn ds-btn--ghost" type="button" id="copy">Copy text</button>
+				</div>
+			</div>
+			<p class="tp-sub">Every week since the first commit, newest first. The two latest weeks are open; open any other to read it.</p>
 
-<h3>Sun 20 Dec, later <small>· styles and the queue · 6 commits</small></h3>
-<ul>
-  <li><strong>Merge…</strong> on the Taste card: Codex proposes one new style from 2 to 4 styles, its history reads
-    Made from / Merged into, with Undo.</li>
-  <li><strong>Change the style takes 1 to 8 pictures:</strong> the words shift, the palette moves towards them, and
-    the pictures join the style's references (Undo takes them out).</li>
-  <li><strong>Queue manager on Batches:</strong> one row per run, one big Pause / Resume / Run button, Run now
-    wherever a run starts (it says what is happening while the current image finishes), Start again on unfinished
-    batches.</li>
-  <li><strong>Remix a picture of yours</strong> from Batches or under any Started from picture. A small fix to the
-    Remix footer.</li>
-</ul>
+			<div id="history-body">
 
-<h2>30 Nov to 13 Dec <small>· quiet · 5 commits</small></h2>
-<ul>
-  <li>README screenshot and the link to the public gallery; a model badge on each picture there.</li>
-</ul>
+			<details class="tp-week" open>
+				<summary><h3>Week of 21 Dec</h3><span class="tp-count">6 commits so far</span></summary>
+				<h4>Mon 21 Dec <small>· polish after the queue manager</small></h4>
+				<ul>
+					<li>Opening a batch writes back a picture's missing record, so a hand edit can no longer leave a picture with "no style".</li>
+					<li><strong>Redo, fix the body</strong> in the Gallery large view too, shown as soon as Down is pressed.</li>
+					<li>Test for dropping and pasting pictures (the 9th is refused, 768 px with 8 pictures).</li>
+					<li>Log window: Stop the same size as the big Pause button, right next to it.</li>
+					<li><strong>Codex usage-limit failures</strong> say so in plain words, with the reset time, not an exit code.</li>
+					<li>Removing a batch's last picture takes the empty batch off Batches once Undo runs out; running or queued batches stay.</li>
+				</ul>
+			</details>
 
-<h2>Week of 23 to 29 Nov <small>· 113 commits, the busiest week</small></h2>
+			<details class="tp-week" open>
+				<summary><h3>Week of 14 to 20 Dec</h3><span class="tp-count">35 commits</span></summary>
+				<h4>Tue 15 Dec <small>· watching how the app is used · 10 commits</small></h4>
+				<ul>
+					<li><strong>Usage log and UX report:</strong> views, clicks (mouse or key), dead and repeated clicks, popups, searches, errors and request times, turned into one local page that opens with what is worth a look.</li>
+					<li><strong>Speed:</strong> the app reads its logs once per change. The batch page went from 3.9 s to 0.05 s, the Gallery from 1.5 s to 0.35 s.</li>
+					<li>The Gallery shows new images without a reload. One switch look everywhere. ChatGPT images read <em>GPT Image</em>, the model, instead of Codex, the route.</li>
+				</ul>
+				<h4>16 to 18 Dec <small>· 6 commits</small></h4>
+				<ul>
+					<li><strong>Remove</strong> sends an image to the Recycle Bin, with Undo for 60 s.</li>
+					<li><strong>New style from images</strong> takes up to 8 pictures.</li>
+					<li><strong>The header stays on top of the large view</strong>, so the main pages are always one click away.</li>
+					<li><strong>A style reads like a document</strong> with its version history: recipe, palette and references on top, and View, Restore or Fork from any earlier version.</li>
+				</ul>
+				<h4>Sat 19 Dec <small>· from the first UX report · 5 commits</small></h4>
+				<ul>
+					<li><strong>Flicking never waits:</strong> More like this and How it got here ask only once an image stays on screen, and drop the request of the image left behind.</li>
+					<li><strong>Runs that hit Codex's usage limit start again by themselves</strong> after the reset time Codex gives.</li>
+					<li>Palettes of up to 12 colours, with accents of distinct hues instead of muddy averages.</li>
+					<li>Two fixes behind flaky check results: the server lets 128 connections wait instead of 5, and a cancelled request no longer comes back as an empty answer.</li>
+				</ul>
+				<h4>Sun 20 Dec <small>· styles and the queue · 14 commits</small></h4>
+				<ul>
+					<li><strong>Merge…</strong> on the Taste card: Codex proposes one new style from 2 to 4 styles, its history reads Made from / Merged into, with Undo.</li>
+					<li><strong>Change the style takes 1 to 8 pictures:</strong> the words shift, the palette moves towards them, and the pictures join the style's references (Undo takes them out).</li>
+					<li><strong>Queue manager on Batches:</strong> one row per run, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on unfinished batches.</li>
+					<li><strong>Remix a picture of yours</strong> from Batches or under any Started from picture.</li>
+					<li>Evening: Remix of an image with no style gets a Style picker; run status moves to its own row; Pause and Run wait for the image's record before stopping; ticked checkboxes are blue; New run gets the same corners as the other buttons.</li>
+				</ul>
+			</details>
 
-<h3>Mon 23 Nov <small>· one day, 58 commits</small></h3>
-<ul>
-  <li><strong>Styles go private</strong> (<code>taste-private</code>); generated images are no longer tracked.</li>
-  <li><strong>A second, free image route:</strong> FLUX on Cloudflare (about 80 free images a day), with a FLUX badge,
-    and a one-click retry with FLUX for images the ChatGPT filter blocked.</li>
-  <li><strong>Public gallery:</strong> a Publish toggle (P key), an export with a privacy check, and a site that
-    follows by itself after each commit.</li>
-  <li><strong>Gallery grows up:</strong> Find, image sizes, its own link per image, the same large view as a batch.</li>
-  <li><strong>Runs you can trust:</strong> Resume all after a usage limit, Finish this batch, failures that say why
-    in one shared message, a queue that holds instead of failing when a script breaks, an app that restarts itself.</li>
-  <li>Styles page (on / off, history, thumbs-up rate), Download and Download all, Experimental runs.</li>
-</ul>
+			<details class="tp-week">
+				<summary><h3>30 Nov to 13 Dec</h3><span class="tp-count">5 commits, quiet</span></summary>
+				<ul>
+					<li>README screenshot and the link to the public gallery; a model badge on each picture there.</li>
+				</ul>
+			</details>
 
-<h3>Tue 24 to Wed 25 Nov <small>· models and memory · 31 commits</small></h3>
-<ul>
-  <li><strong>Fork a style</strong> into a variant, with its lineage kept.</li>
-  <li><strong>How it got here:</strong> every earlier version of an image, how each was made, and the style's own
-    story up to that image.</li>
-  <li><strong>Models on this laptop:</strong> FLUX, Z-Image and Playground through ComfyUI, a Models page with
-    defaults per style, and a Local only switch.</li>
-  <li><strong>Remix and Variations merged</strong> into one Remix dialog. Palette-only images: pick a palette, say what
-    you want.</li>
-</ul>
+			<details class="tp-week">
+				<summary><h3>Week of 23 to 29 Nov</h3><span class="tp-count">113 commits, the busiest week</span></summary>
+				<h4>Mon 23 Nov <small>· one day, 58 commits</small></h4>
+				<ul>
+					<li><strong>Styles go private</strong> (a separate private repo); generated images are no longer tracked.</li>
+					<li><strong>A second, free image route:</strong> FLUX on Cloudflare (about 80 free images a day), with a FLUX badge, and a one-click retry with FLUX for images the ChatGPT filter blocked.</li>
+					<li><strong>Public gallery:</strong> a Publish toggle (P key), an export with a privacy check, and a site that follows by itself after each commit.</li>
+					<li><strong>Gallery grows up:</strong> Find, image sizes, its own link per image, the same large view as a batch.</li>
+					<li><strong>Runs you can trust:</strong> Resume all after a usage limit, Finish this batch, failures that say why in one shared message, a queue that holds instead of failing when a script breaks, an app that restarts itself.</li>
+					<li>Styles page (on / off, history, thumbs-up rate), Download and Download all, Experimental runs.</li>
+				</ul>
+				<h4>Tue 24 to Wed 25 Nov <small>· models and memory · 31 commits</small></h4>
+				<ul>
+					<li><strong>Fork a style</strong> into a variant, with its lineage kept.</li>
+					<li><strong>How it got here:</strong> every earlier version of an image, how each was made, and the style's own story up to that image.</li>
+					<li><strong>Models on this laptop:</strong> FLUX, Z-Image and Playground through ComfyUI, a Models page with defaults per style, and a Local only switch.</li>
+					<li><strong>Remix and Variations merged</strong> into one Remix dialog. Palette-only images: pick a palette, say what you want.</li>
+				</ul>
+				<h4>Thu 26 to Sat 28 Nov <small>· safety net · 24 commits</small></h4>
+				<ul>
+					<li><strong>Regression check:</strong> Playwright tests the whole app on a throwaway copy after each commit, with an email on a break, and a guard so no new action lands untested.</li>
+					<li>Four SDXL models and a blind test (the model is revealed once the batch is rated). Several models in one run.</li>
+					<li><strong>Pause</strong> next to Stop. <strong>Redo, fix the body</strong> in one click. Subjects written ahead, so the queue never stops for them.</li>
+					<li>A first UX audit on fake data: 18 findings with outlined screenshots.</li>
+				</ul>
+			</details>
 
-<h3>Thu 26 to Sat 28 Nov <small>· safety net · 24 commits</small></h3>
-<ul>
-  <li><strong>Regression check:</strong> Playwright tests the whole app on a throwaway copy after each commit, with an
-    email on a break, and a guard so no new action lands untested.</li>
-  <li>Four SDXL models and a blind test (the model is revealed once the batch is rated). Several models in one run.</li>
-  <li><strong>Pause</strong> next to Stop. <strong>Redo, fix the body</strong> in one click. Subjects written ahead,
-    so the queue never stops for them.</li>
-  <li>A first UX audit on fake data: 18 findings with outlined screenshots.</li>
-</ul>
+			<details class="tp-week">
+				<summary><h3>Week of 16 to 22 Nov</h3><span class="tp-count">37 commits</span></summary>
+				<h4>16 to 20 Nov <small>· pruning and steering · 18 commits</small></h4>
+				<ul>
+					<li>Styles pruned and reshaped by eye, then five new ones from a 19 Nov collection.</li>
+					<li><strong>Thumbs up / down</strong> replace keep / almost / no.</li>
+					<li>Fresh subjects per batch, looks spread across a style's images, one wildcard per style.</li>
+					<li>The weekly image budget was remeasured from real runs: 40 → 200.</li>
+				</ul>
+				<h4>Sat 21 Nov <small>· the app becomes the interface · 19 commits</small></h4>
+				<ul>
+					<li><strong>Start runs from the page:</strong> New run, one queue, remix, retry, notes for Claude.</li>
+					<li><strong>Change a style from the page</strong> and <strong>distil in the app</strong>: Codex proposes, Marc applies, with Undo.</li>
+					<li><strong>Thumbs save at once and steer</strong> the style's next runs.</li>
+					<li><strong>New style from images</strong>, <strong>Keep as example</strong> and <strong>More like this</strong>.</li>
+					<li>A Guide page that lists everything the app does.</li>
+				</ul>
+			</details>
 
-<h2>Week of 16 to 22 Nov <small>· 37 commits</small></h2>
+			<details class="tp-week">
+				<summary><h3>Week of 9 to 15 Nov</h3><span class="tp-count">37 commits</span></summary>
+				<h4>Fri 13 Nov <small>· the loop is born · 16 commits</small></h4>
+				<ul>
+					<li><strong>Codex route:</strong> ChatGPT image generation through Codex CLI, no API key and no bill. One fresh <code>codex exec</code> per image. A run log, variations (each changes one thing), contact sheets, ratings and distil.</li>
+					<li><strong>Taste rebuilt from zero:</strong> 14 styles defined by eye on contact sheets (subject, medium, mood, light), approved one by one. Palettes measured from the images. Every style guess is shown as a top 3 (right 63 % of the time) and confirmed by eye.</li>
+					<li><strong>Allowance measured:</strong> 1672 × 941 px, about 60 s and ~95k tokens per image. Budgeting 10 % of the weekly allowance gives at least ~40 images a week.</li>
+					<li><strong>Rating web app:</strong> batch grid, large view, keys K / A / N, drafts until "Save ratings", variations from the large view, an overview with the distil countdown. Built in 10 commits in 20 minutes.</li>
+					<li>First real Codex run (3 images, all made). The live-progress glitches it showed were fixed the same night.</li>
+				</ul>
+				<h4>Sat 14 Nov <small>· seeing and widening · 7 commits</small></h4>
+				<ul>
+					<li><strong>Gallery, Taste and About pages</strong> (read-only). Every image in justified rows. Each style shows its kept and rejected images as examples.</li>
+					<li><strong>A note for every variation</strong>, e.g. "no planet in the sky", to add or remove one thing across a batch.</li>
+					<li><strong>Fractal worlds</strong>, the 15th style: real Mandelbrot, Julia and Burning Ship fractals computed with numpy and coloured with a style's palette. No image allowance used.</li>
+					<li><strong>Add a collection:</strong> <code>ingest.py</code> takes any folder through inventory, dedupe and a colour triage. First run, ART: 828 unique images in 37 groups. The colour triage was a weak hint there, so every sheet needed tagging by eye.</li>
+				</ul>
+				<h4>Sun 15 Nov <small>· from 15 to 27 styles, and variety inside each · 14 commits</small></h4>
+				<ul>
+					<li><strong>Eight styles from ART</strong>, tagged by eye on 17 sheets (798 images), then four more. <strong>27 styles.</strong></li>
+					<li><strong>How it works</strong> written up (<a href="how-it-works.md">how-it-works.md</a>), including an honest note on what Claude saw: 150 px thumbnails, folder names and its own knowledge, no web search.</li>
+					<li><strong>Feed a style:</strong> one inbox folder per style. An image dropped in a folder joins that style; loose images go to a sheet for tagging. <code>remeasure.py</code> refreshes a palette from all of a style's images.</li>
+					<li><strong>108 new images</strong>, 4 per style, each changing one thing: subject, composition, mood or format. 106 made in about 1 h 45; 2 blocked by the image safety filter.</li>
+					<li><strong>Copy check:</strong> one image traced from style file to PNG and compared with the 884 ART sources (outlines, layout, perceptual hash). No near-copy: it borrows a manner, not a picture.</li>
+					<li><strong>Looks:</strong> styles came out too alike, so light, composition, mood and palette can now be lists. The core of each style (description, medium, avoid) stays fixed.</li>
+					<li>New working rule: style edits get <strong>one OK per set</strong>, not one per edit.</li>
+				</ul>
+			</details>
 
-<h3>16 to 20 Nov <small>· pruning and steering · 18 commits</small></h3>
-<ul>
-  <li>Styles pruned and reshaped by eye, then five new ones from a 19 Nov collection.</li>
-  <li><strong>Thumbs up / down</strong> replace keep / almost / no.</li>
-  <li>Fresh subjects per batch, looks spread across a style's images, one wildcard per style.</li>
-  <li>The weekly image budget was remeasured from real runs: 40 → 200.</li>
-</ul>
+			<details class="tp-week">
+				<summary><h3>Week of 2 to 8 Nov</h3><span class="tp-count">1 commit</span></summary>
+				<h4>Sun 8 Nov <small>· first version</small></h4>
+				<ul>
+					<li>Five styles found by <strong>colour clustering</strong> (k-means on 64 px thumbnails of the saved wallpapers).</li>
+					<li><code>pack.py</code> prompt packs for the Gemini app (Nano Banana), an inbox sorter and instructions for a Gemini Gem.</li>
+					<li><strong>Lesson:</strong> colour groups mix a city, a face and a planet as long as they share a magenta-blue glow. They group like peripheral vision does: what you notice from across the room, not what the picture shows.</li>
+				</ul>
+			</details>
 
-<h3>Sat 21 Nov <small>· the app becomes the interface · 19 commits</small></h3>
-<ul>
-  <li><strong>Start runs from the page:</strong> New run, one queue, remix, retry, notes for Claude.</li>
-  <li><strong>Change a style from the page</strong> and <strong>distil in the app</strong>: Codex proposes, Marc
-    applies, with Undo.</li>
-  <li><strong>Thumbs save at once and steer</strong> the style's next runs.</li>
-  <li><strong>New style from images</strong>, <strong>Keep as example</strong> and <strong>More like this</strong>.</li>
-  <li>A Guide page that lists everything the app does.</li>
-</ul>
+			<details class="tp-week">
+				<summary><h3>Where this is going</h3><span class="tp-count">the ideas of 15 Nov, and what became of them</span></summary>
+				<p>By 21 Dec: thumbs steer a style's next runs at once (21 Nov), styles can be forked and remixed (24–25 Nov), New style from images turns a few pictures into a style (21 Nov), anyone can start from the public gallery's starter kit (23 Nov), and Merge… crosses 2 to 4 styles into a new one (20 Dec). The copy check on every image and crossing two styles inside one image are still open.</p>
+				<ul>
+					<li><strong>Reasons become rules.</strong> The "why" next to each rating is the richest signal. Repeated reasons can become avoid-list entries without waiting for a full distil.</li>
+					<li><strong>Looks that earn their place.</strong> Show the looks that get kept more often, while still trying the others now and then: explore, then exploit.</li>
+					<li><strong>Crossing styles.</strong> Combine the medium of one style with the light of another, and let ratings say which pairings work.</li>
+					<li><strong>New styles from the inbox.</strong> When enough loose images look alike, they become a proposed style.</li>
+					<li><strong>A conscience built in.</strong> The copy check, run on every image, keeps borrowing honest: a manner taken, never a picture.</li>
+					<li><strong>Others' taste.</strong> Anyone can fork the repo and start from their own folder. Two tastes could also meet in one image.</li>
+				</ul>
+				<blockquote class="tp-quote">Art is putting things together: taking from here and there, filtered through your own taste and perspective.</blockquote>
+				<p>Collections are the "from here and there". Tagging by eye and the ratings are the taste. The written styles are the perspective, made explicit so a machine can share it. The AI does the copying and measuring at speed; the human decides what is worth keeping.</p>
+			</details>
 
-<h2>Week of 9 to 15 Nov <small>· 34 commits</small></h2>
+			</div>
+			<p class="tp-note">Sources: git history and the README changelog of this repo. Counts only; no reference images, ratings or personal data on this page.</p>
+		</section>
+	</main>
 
-<h3>Fri 13 Nov <small>· the loop is born · 16 commits</small></h3>
-<ul>
-  <li><strong>Codex route:</strong> ChatGPT image generation through Codex CLI, no API key and no bill. One fresh
-    <code>codex exec</code> per image. A run log, variations (each changes one thing), contact sheets, ratings
-    and distil.</li>
-  <li><strong>Taste rebuilt from zero:</strong> 14 styles defined by eye on contact sheets (subject, medium, mood,
-    light), approved one by one. Palettes measured from the images. Every style guess is now shown as a top 3
-    (right 63 % of the time) and confirmed by eye.</li>
-  <li><strong>Allowance measured:</strong> 1672 × 941 px, about 60 s and ~95k tokens per image. Budgeting 10 % of the
-    weekly allowance gives at least ~40 images a week.</li>
-  <li><strong>Rating web app</strong> (127.0.0.1:8777): batch grid, large view, keys K / A / N, drafts until "Save
-    ratings", variations from the large view, an overview with the distil countdown. Built in 10 commits in 20 minutes.</li>
-  <li>First real Codex run (3 images, all made). The live-progress glitches it showed were fixed the same night.</li>
-</ul>
+	<script>
+		// Weekly commits: one list feeds the chart and its table.
+		var WEEKS = [
+			{ label: '2 Nov', name: '2 to 8 Nov', n: 1, what: 'First version' },
+			{ label: '9 Nov', name: '9 to 15 Nov', n: 37, what: 'Codex route, 27 styles' },
+			{ label: '16 Nov', name: '16 to 22 Nov', n: 37, what: 'The app becomes the interface' },
+			{ label: '23 Nov', name: '23 to 29 Nov', n: 113, what: 'Private styles, FLUX, gallery, regression check' },
+			{ label: '30 Nov', name: '30 Nov to 6 Dec', n: 0, what: 'Pause' },
+			{ label: '7 Dec', name: '7 to 13 Dec', n: 5, what: 'README and gallery badges' },
+			{ label: '14 Dec', name: '14 to 20 Dec', n: 35, what: 'Usage log, Merge…, queue manager' },
+			{ label: '21 Dec', name: '21 Dec (so far)', n: 6, what: 'Polish and plain-words errors' }
+		];
+		(function () {
+			var NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('weekly-svg');
+			var L = 40, R = 630, T = 24, B = 196, max = 120, step = (R - L) / WEEKS.length, bw = 40;
+			function el(name, attrs, text) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+			[0, 40, 80, 120].forEach(function (v) {
+				var y = B - (v / max) * (B - T);
+				el('line', { 'class': 'ds-chart-grid', x1: L, x2: R, y1: y, y2: y });
+				el('text', { 'class': 'ds-chart-text', x: L - 8, y: y + 4, 'text-anchor': 'end' }, v);
+			});
+			var tip = document.getElementById('weekly-tip'), fig = document.getElementById('weekly');
+			WEEKS.forEach(function (w, i) {
+				var cx = L + step * i + step / 2, x = cx - bw / 2, h = (w.n / max) * (B - T), y = B - h, r = Math.min(4, h);
+				var hit = el('rect', { 'class': 'tp-bar-hit', x: L + step * i, y: T, width: step, height: B - T, tabindex: 0, 'aria-label': w.name + ': ' + w.n + ' commits' });
+				if (w.n > 0) el('path', { 'class': 'tp-bar ds-series-1', d: 'M' + x + ',' + B + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y + ' ' + (x + bw) + ',' + (y + r) + 'V' + B + 'Z' });
+				else svg.appendChild(document.createComment('no bar'));
+				el('text', { 'class': 'ds-chart-text', x: cx, y: B + 18, 'text-anchor': 'middle' }, w.label);
+				if (w.n === 113 || w.n === 0 || i === WEEKS.length - 1) el('text', { 'class': 'ds-chart-text', x: cx, y: y - 6, 'text-anchor': 'middle' }, i === WEEKS.length - 1 ? w.n + ' so far' : w.n);
+				function show() {
+					var box = svg.getBoundingClientRect(), fb = fig.getBoundingClientRect(), s = box.width / 640;
+					tip.innerHTML = '<strong></strong><span></span>';
+					tip.firstChild.textContent = w.name + ': ' + w.n + ' commits';
+					tip.lastChild.textContent = w.what;
+					tip.style.left = (box.left - fb.left + cx * s) + 'px';
+					tip.style.top = (box.top - fb.top + Math.min(y, B - 8) * s - 8) + 'px';
+					tip.hidden = false;
+				}
+				function hide() { tip.hidden = true; }
+				hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
+				hit.addEventListener('mouseleave', hide); hit.addEventListener('blur', hide);
+			});
+			el('line', { 'class': 'ds-chart-axis', x1: L, x2: R, y1: B, y2: B });
+			var rows = document.getElementById('weekly-rows');
+			WEEKS.slice().reverse().forEach(function (w) {
+				var tr = document.createElement('tr');
+				tr.innerHTML = '<th scope="row"></th><td class="ds-num"></td><td></td>';
+				tr.children[0].textContent = w.name; tr.children[1].textContent = w.n; tr.children[2].textContent = w.what;
+				rows.appendChild(tr);
+			});
+		})();
 
-<h3>Sat 14 Nov <small>· seeing and widening · 7 commits</small></h3>
-<ul>
-  <li><strong>Gallery, Taste and About pages</strong> (read-only). Every image in justified rows. Each style shows
-    its kept and rejected images as examples.</li>
-  <li><strong>A note for every variation</strong>, e.g. "no planet in the sky", to add or remove one thing across a batch.</li>
-  <li><strong>Fractal worlds</strong>, the 15th style: real Mandelbrot, Julia and Burning Ship fractals computed with
-    numpy and coloured with a style's palette. No image allowance used.</li>
-  <li><strong>Add a collection:</strong> <code>ingest.py</code> takes any folder through inventory, dedupe and a colour
-    triage. First run, ART: 828 unique images in 37 groups. The colour triage was a weak hint there (Dubuffet,
-    Escher and Léger landed under japanese-print), so every sheet needed tagging by eye.</li>
-</ul>
+		// Copy text and Open in my mail app send the History section.
+		(function () {
+			var subject = 'taste – progress, 8 Nov to 21 Dec 2026';
+			function text() {
+				var body = document.getElementById('history-body');
+				var shut = [].slice.call(body.querySelectorAll('details:not([open])'));
+				shut.forEach(function (d) { d.open = true; });
+				var t = body.innerText;
+				shut.forEach(function (d) { d.open = false; });
+				return t;
+			}
+			document.getElementById('copy').addEventListener('click', function (e) {
+				var btn = e.currentTarget;
+				navigator.clipboard.writeText(subject + '\n\n' + text()).then(function () {
+					btn.textContent = 'Copied';
+					setTimeout(function () { btn.textContent = 'Copy text'; }, 1500);
+				});
+			});
+			document.getElementById('mail').addEventListener('click', function () {
+				location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text());
+			});
+		})();
 
-<h3>Sun 15 Nov <small>· from 15 to 27 styles, and variety inside each · 11 commits</small></h3>
-<ul>
-  <li><strong>Eight styles from ART</strong>, tagged by eye on 17 sheets (798 images): art brut, Goyon, Japanese
-    landscape, clear-line science fiction, microscope rocks, erotic (suggestive, not explicit), robots, Escher.
-    Then four more: pastel retro sci-fi, cubist machine, cave painting, botanical fresco. <strong>27 styles.</strong></li>
-  <li><strong>How it works</strong> written up (<a href="how-it-works.md">how-it-works.md</a>), including an honest
-    note on what Claude saw: 150 px thumbnails, folder names and its own knowledge, no web search.</li>
-  <li><strong>Feed a style:</strong> one inbox folder per style. An image dropped in a folder joins that style; loose
-    images go to a sheet for tagging. <code>remeasure.py</code> refreshes a palette from all of a style's images.</li>
-  <li><strong>108 new images</strong>, 4 per style, each changing one thing: subject, composition, mood or format.
-    106 made in about 1 h 45; 2 blocked by the image safety filter, both in botanical fresco.</li>
-  <li><strong>Copy check:</strong> one Japanese landscape image traced from style file to PNG and compared with the
-    884 ART sources (outlines, layout, perceptual hash). No near-copy: it borrows a manner, not a picture.</li>
-  <li><strong>Looks:</strong> styles came out too alike, so light, composition, mood and palette can now be lists. A
-    trial on 3 styles, then the other 24 in one approved set. The core of each style (description, medium, avoid)
-    stays fixed.</li>
-  <li>New working rule: style edits get <strong>one OK per set</strong>, not one per edit.</li>
-  <li>Smaller things: Keep / Almost / No buttons under each tile, the large views fit narrow and zoomed windows,
-    and the erotic style moved to sensual pose and draped fabric after two filter blocks.</li>
-</ul>
-
-<h2>Week of 2 to 8 Nov <small>· 1 commit</small></h2>
-
-<h3>Sun 8 Nov <small>· first version</small></h3>
-<ul>
-  <li>Five styles found by <strong>colour clustering</strong> (k-means on 64 px thumbnails of the saved
-    wallpapers): neon dusk, deep space dark, warm interiors Japan, bright airy minimal, retro sci-fi painting.</li>
-  <li><code>pack.py</code> prompt packs for the Gemini app (Nano Banana), an inbox sorter and instructions for a Gemini Gem.</li>
-  <li><strong>Lesson:</strong> colour groups mix a city, a face and a planet as long as they share a magenta-blue
-    glow. They group like peripheral vision does: what you notice from across the room, not what the picture shows.</li>
-</ul>
-
-<h2>Where this is going <small>· the ideas of 15 Nov, and what became of them</small></h2>
-<p class="note">By 20 Dec: thumbs steer a style's next runs at once (21 Nov), styles can be forked and remixed (24–25
-Nov), New style from images turns a few pictures into a style (21 Nov), and anyone can start from the public
-gallery's starter kit (23 Nov). Merge… crosses 2 to 4 styles into a new one (20 Dec). The copy check on every image
-and crossing two styles inside one image are still open.</p>
-<p>On 15 Nov the system learned slowly and only when asked: ratings piled up, and every ~20 a distil proposed edits.
-The ideas were to make that loop tighter and more of a conversation:</p>
-<ul>
-  <li><strong>Reasons become rules.</strong> The "why" written next to each rating ("too busy", "too dark") is the
-    richest signal. Repeated reasons can become avoid-list entries without waiting for a full distil.</li>
-  <li><strong>Looks that earn their place.</strong> Each style now rotates several looks. Track which looks get kept
-    and show those more often, while still trying the others now and then: explore, then exploit.</li>
-  <li><strong>Crossing styles.</strong> Combine the medium of one style with the light of another, and let ratings
-    say which pairings work. Recombination is where new styles come from.</li>
-  <li><strong>New styles from the inbox.</strong> Loose images that fit no style pile up as candidates. When enough
-    of them look alike, they become a proposed style.</li>
-  <li><strong>A conscience built in.</strong> The copy check, run on every image, keeps borrowing honest: a manner
-    taken, never a picture.</li>
-  <li><strong>Others' taste.</strong> "Make your own taste" already lets anyone fork the repo and start from their
-    own folder. Two tastes could also meet in one image.</li>
-</ul>
-
-<h2>The idea behind it</h2>
-<blockquote>Art is putting things together: taking from here and there, filtered through your own taste and
-perspective.</blockquote>
-<p>That is what this repo does in slow motion. Collections are the "from here and there". Tagging by eye and
-the ratings are the taste. The written styles are the perspective, made explicit so a machine can share it.
-The AI does the copying and measuring at speed. The human decides what is worth keeping. That split, made
-visible and kept small enough to steer, is how the two of you get to express something together.</p>
-
-<p class="note">Sources: git history and the README changelog of this repo. Counts only; no reference images,
-ratings or personal data on this page.</p>
-
-</main>
-
-<script>
-  const text = () => document.getElementById('body').innerText;
-  const subject = document.querySelector('h1').innerText;
-  document.getElementById('copy').addEventListener('click', async (e) => {
-    await navigator.clipboard.writeText(subject + '\n\n' + text());
-    e.target.textContent = 'Copied';
-    setTimeout(() => (e.target.textContent = 'Copy text'), 1500);
-  });
-  document.getElementById('mail').addEventListener('click', (e) => {
-    e.preventDefault();
-    location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text());
-  });
-</script>
+		// Calma: Menu button (from the starter).
+		document.querySelectorAll('.ds-header-menu').forEach(function (btn) {
+			btn.addEventListener('click', function () { btn.setAttribute('aria-expanded', String(btn.getAttribute('aria-expanded') !== 'true')); });
+			(btn.closest('.ds-header') || btn.parentElement).addEventListener('keydown', function (e) {
+				if (e.key !== 'Escape' || btn.getAttribute('aria-expanded') !== 'true') return;
+				btn.setAttribute('aria-expanded', 'false'); btn.focus();
+			});
+		});
+		document.querySelectorAll('#page-nav a').forEach(function (a) {
+			a.addEventListener('click', function () { var m = document.querySelector('.ds-header-menu'); if (m) m.setAttribute('aria-expanded', 'false'); });
+		});
+	</script>
+</body>
 </html>
