@@ -528,7 +528,14 @@ def drop_emptied_batch(batch):
             return
         try:
             send_away([p for p in folder.iterdir() if p.is_file()], batch)
-            folder.rmdir()
+            for wait in (0, 0.2, 0.5, 1, 2):   # Windows can keep the emptied folder busy for a moment (indexer, Drive)
+                time.sleep(wait)
+                try:
+                    folder.rmdir()
+                    break
+                except OSError:
+                    if wait == 2:
+                        raise
         except OSError as e:
             sys.stderr.write(f'remove: {e}\n')
             return
