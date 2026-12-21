@@ -466,8 +466,8 @@ def test_redo_fix_the_body(page, watch):
 
 def test_subjects_written_ahead_while_a_run_draws(page, watch):
     """Subject writer (28 Nov 2026): a queued New batch gets its subjects while another run is drawing."""
-    for i in range(3):
-        status, body = post(page, 'run', {'kind': 'batch', 'styles': ['quiet-meadow'], 'n': 4, 'ratio': 'mixed', 'model': 'codex', 'name': f'ahead-{i}'})
+    for i in range(3):   # the first is long (24 images): three short dry runs could all end before Pause on a busy laptop (21 Dec 2026)
+        status, body = post(page, 'run', {'kind': 'batch', 'styles': ['quiet-meadow'], 'n': 4 if i else 24, 'ratio': 'mixed', 'model': 'codex', 'name': f'ahead-{i}'})
         assert status == 200, body
     go(page, '/')
     wait_until(lambda: api(page, 'job').get('running') and any(q.get('subjects_state') == 'ready' for q in api(page, 'job')['queue']),
