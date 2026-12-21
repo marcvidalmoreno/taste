@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup – one style page (recipe, versions, Restore, Fork from here)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Same rule as the app: pure greys, no hue near the images. Sample style is invented (no private style text). */
+  :root { --bg:#161616; --card:#1d1d1d; --surface-2:#242424; --line:#2c2c2c; --line-2:#3a3a3a; --text:#e4e4e4;
+          --muted:#9a9a9a; --keep:#2f9e7a; --no:#d9567f; --radius:.5rem; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  :where(a, button):focus-visible { outline:2px solid #d0d0d0; outline-offset:2px; }
+  .muted { color:var(--muted); } .small { font-size:.85rem; }
+  .wrap { max-width:62rem; margin:0 auto; padding:1.5rem; }
+  .intro h1 { font-size:1.4rem; margin:0 0 .3rem; }
+  .intro p { margin:.2rem 0; max-width:48rem; }
+  .option { border-top:1px solid var(--line-2); margin-top:2.5rem; padding-top:1.5rem; }
+  .option > h2 { font-size:1.15rem; margin:0; }
+  .option > .idea { margin:.25rem 0 1.2rem; max-width:48rem; }
+  .frame { background:#111; border:1px solid var(--line); border-radius:.6rem; padding:1.2rem; }
+
+  /* the style page */
+  .shead { display:flex; align-items:baseline; gap:.8rem; flex-wrap:wrap; margin-bottom:.8rem; }
+  .shead h3 { margin:0; font-size:1.3rem; }
+  .badge { font-size:.8rem; border:1px solid var(--line-2); border-radius:999px; padding:.05rem .55rem; color:var(--muted); }
+  .badge.past { color:#111; background:#cfcfcf; border-color:#cfcfcf; font-weight:600; }
+  .actions { margin-left:auto; display:flex; gap:.4rem; }
+  .btn { border:1px solid var(--line-2); background:transparent; border-radius:var(--radius); padding:.35rem .8rem; }
+  .btn:hover { background:var(--surface-2); }
+  .btn.primary { background:var(--text); color:#111; border-color:var(--text); font-weight:600; }
+  .recipe { display:grid; grid-template-columns:9rem 1fr; gap:.35rem 1rem; background:var(--card);
+            border:1px solid var(--line); border-radius:var(--radius); padding:.9rem 1rem; }
+  .recipe dt { color:var(--muted); } .recipe dd { margin:0; }
+  .recipe .chg { background:rgba(255,255,255,.07); border-radius:.25rem; padding:0 .25rem; }
+  .recipe del { color:var(--muted); }
+  .thumbs { display:flex; gap:.35rem; margin:.7rem 0 0; }
+  .thumbs span { width:3.4rem; height:2.3rem; border-radius:.25rem; background:linear-gradient(135deg,#2a2a2a,#3b3b3b); }
+  .rate { font-variant-numeric:tabular-nums; }
+  .rate b { color:var(--keep); font-weight:600; }
+
+  /* A: timeline */
+  .tl { list-style:none; margin:1rem 0 0; padding:0; border-left:2px solid var(--line-2); }
+  .tl li { position:relative; padding:.5rem 0 .5rem 1rem; display:grid; grid-template-columns:6.5rem 1fr auto; gap:.8rem; align-items:center; }
+  .tl li::before { content:""; position:absolute; left:-.42rem; top:1rem; width:.7rem; height:.7rem; border-radius:50%;
+                   background:var(--bg); border:2px solid var(--muted); }
+  .tl li.now::before { background:var(--text); border-color:var(--text); }
+  .tl li[aria-current]::before { background:#cfcfcf; border-color:#cfcfcf; box-shadow:0 0 0 3px rgba(255,255,255,.15); }
+  .tl li[aria-current] { background:var(--surface-2); border-radius:0 var(--radius) var(--radius) 0; }
+  .tl .what { min-width:0; }
+  .tl .row-actions { display:flex; gap:.3rem; opacity:.35; }
+  .tl li:hover .row-actions, .tl li:focus-within .row-actions, .tl li[aria-current] .row-actions { opacity:1; }
+  .linkbtn { border:0; background:none; padding:.15rem .4rem; color:var(--muted); text-decoration:underline; text-underline-offset:.2em; }
+  .linkbtn:hover { color:var(--text); }
+
+  /* B: compare */
+  .cmp { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  .cmp .col h4 { margin:0 0 .5rem; font-size:1rem; display:flex; gap:.5rem; align-items:baseline; }
+  .picker { display:flex; gap:.3rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .pill { border:1px solid var(--line-2); background:transparent; border-radius:999px; padding:.2rem .7rem; font-size:.85rem; }
+  .pill[aria-pressed=true] { background:var(--text); color:#111; border-color:var(--text); font-weight:600; }
+  @media (max-width:760px) { .cmp { grid-template-columns:1fr; } .recipe { grid-template-columns:1fr; } .recipe dt { margin-top:.4rem; }
+    .tl li { grid-template-columns:1fr; gap:.2rem; } .actions { margin-left:0; } }
+
+  /* C: family */
+  .tree { font-variant-numeric:tabular-nums; }
+  .node { display:flex; align-items:center; gap:.7rem; background:var(--card); border:1px solid var(--line);
+          border-radius:var(--radius); padding:.55rem .8rem; margin:.35rem 0; }
+  .node.child { margin-left:2.2rem; position:relative; }
+  .node.child::before { content:""; position:absolute; left:-1.4rem; top:-.7rem; width:1.1rem; height:1.6rem;
+                        border-left:2px solid var(--line-2); border-bottom:2px solid var(--line-2); border-bottom-left-radius:.4rem; }
+  .node .name { font-weight:600; } .node .from { margin-left:auto; }
+  .bar { height:.4rem; width:6rem; background:var(--surface-2); border-radius:1rem; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--keep); }
+
+  .notes { margin-top:1rem; }
+  .notes li { margin:.2rem 0; }
+  .toast { position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); background:#e4e4e4; color:#111;
+           padding:.55rem 1rem; border-radius:var(--radius); display:none; gap:1rem; align-items:center; }
+  .toast.on { display:flex; }
+  .toast button { background:none; border:0; text-decoration:underline; font-weight:600; color:#111; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <h1>Mockup – a style as one page: recipe, versions, Restore, Fork from here</h1>
+    <p class="muted">17 Dec 2026 · rough options, stacked. The sample style "Quiet harbour" is invented.</p>
+    <p>A style has three layers: the <strong>recipe</strong> (the words every prompt is built from), its
+      <strong>versions</strong> (each change, with the date) and its <strong>results</strong> (images and 👍 rate).
+      Today they sit on three pages. Each option shows them on one page; they differ in what is in front.</p>
+  </header>
+
+  <!-- ===================== A ===================== -->
+  <section class="option" aria-labelledby="a-h">
+    <h2 id="a-h">A · Document with version history (my pick)</h2>
+    <p class="idea muted">The Google Docs model: the current recipe on top, the timeline under it. Click a version to
+      see the recipe as it was, with what changed. Restore and Fork sit on that version.</p>
+    <div class="frame">
+      <div class="shead">
+        <h3>Quiet harbour</h3>
+        <span class="badge" id="a-badge">Current version</span>
+        <span class="rate small muted" id="a-rate"><b>71 %</b> 👍 · 24 images</span>
+        <div class="actions" id="a-actions">
+          <button class="btn">New run</button>
+          <button class="btn">Change this style…</button>
+        </div>
+      </div>
+      <dl class="recipe" id="a-recipe"></dl>
+      <div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+
+      <h4 style="margin:1.4rem 0 0">Versions</h4>
+      <ol class="tl" id="a-tl"></ol>
+    </div>
+    <ul class="notes small muted">
+      <li><strong>Why:</strong> the version model is familiar, so nothing new to learn; the 👍 rate per version turns "which one was better" into a glance instead of a memory test.</li>
+      <li>Looking at an old version changes nothing. Restore makes it the current version as a <em>new</em> step (the timeline never loses anything), with Undo.</li>
+      <li>Fork from here makes a new style from that version; the fork says "Forked from Quiet harbour, 2 Dec".</li>
+    </ul>
+  </section>
+
+  <!-- ===================== B ===================== -->
+  <section class="option" aria-labelledby="b-h">
+    <h2 id="b-h">B · Compare two versions side by side</h2>
+    <p class="idea muted">For "which was better?": pick any two versions, read the recipes next to each other, see
+      their images and 👍 rate. Restore or Fork from the left one.</p>
+    <div class="frame">
+      <div class="picker" role="group" aria-label="Version to compare with Current">
+        <span class="small muted" style="align-self:center">Compare Current with:</span>
+        <button class="pill" aria-pressed="false">9 Dec</button>
+        <button class="pill" aria-pressed="true">2 Dec</button>
+        <button class="pill" aria-pressed="false">24 Nov</button>
+        <button class="pill" aria-pressed="false">Created, 20 Nov</button>
+      </div>
+      <div class="cmp">
+        <div class="col">
+          <h4>2 Dec <span class="rate small muted"><b>82 %</b> 👍 · 11 images</span></h4>
+          <dl class="recipe">
+            <dt>Light</dt><dd>low winter sun, long shadows</dd>
+            <dt>Mood</dt><dd><span class="chg">still, a little lonely</span></dd>
+            <dt>Lean towards</dt><dd>empty piers, fog</dd>
+            <dt>Avoid</dt><dd>people, bright boats</dd>
+          </dl>
+          <div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <p style="display:flex;gap:.4rem;margin:.8rem 0 0"><button class="btn primary" data-restore="2 Dec">Restore this version</button><button class="btn">Fork from here</button></p>
+        </div>
+        <div class="col">
+          <h4>Current <span class="rate small muted"><b>71 %</b> 👍 · 24 images</span></h4>
+          <dl class="recipe">
+            <dt>Light</dt><dd>low winter sun, long shadows</dd>
+            <dt>Mood</dt><dd><span class="chg">calm, warm</span></dd>
+            <dt>Lean towards</dt><dd>empty piers, fog, <span class="chg">a single lit window</span></dd>
+            <dt>Avoid</dt><dd>people, bright boats</dd>
+          </dl>
+          <div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+    <ul class="notes small muted">
+      <li><strong>Why:</strong> judging two things side by side is far easier than recalling one while looking at the other (working memory).</li>
+      <li>Could live inside A as "Compare with current" on a version, rather than as its own page.</li>
+    </ul>
+  </section>
+
+  <!-- ===================== C ===================== -->
+  <section class="option" aria-labelledby="c-h">
+    <h2 id="c-h">C · Style family (branches first)</h2>
+    <p class="idea muted">For when you keep several versions of one idea running at once: the parent and its forks as a
+      small tree, each with its 👍 rate. Versions open inside each style, as in A.</p>
+    <div class="frame tree">
+      <div class="node"><span class="name">Quiet harbour</span><span class="small muted">5 versions</span>
+        <span class="bar" title="71 % 👍"><i style="width:71%"></i></span><span class="rate small"><b>71 %</b></span></div>
+      <div class="node child"><span class="name">Quiet harbour – lonely</span><span class="small muted">2 versions</span>
+        <span class="bar" title="84 % 👍"><i style="width:84%"></i></span><span class="rate small"><b>84 %</b></span>
+        <span class="from small muted">forked from the 2 Dec version</span></div>
+      <div class="node child"><span class="name">Quiet harbour – night</span><span class="small muted">1 version</span>
+        <span class="bar" title="40 % 👍"><i style="width:40%"></i></span><span class="rate small"><b>40 %</b></span>
+        <span class="from small muted">forked from Current, 12 Dec</span></div>
+    </div>
+    <ul class="notes small muted">
+      <li><strong>Why:</strong> only worth it if forks become common; today it would show mostly single nodes.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toast-t"></span><button id="undo">Undo</button></div>
+
+<script>
+// Option A only: clicking a version shows the recipe as it was, with changes marked. Invented sample data.
+const versions = [
+  { id:'now', date:'Current', when:'since 9 Dec', what:'Lean towards: + "a single lit window"', rate:71, n:24,
+    r:{ Light:'low winter sun, long shadows', Mood:'calm, warm', 'Lean towards':'empty piers, fog, a single lit window', Avoid:'people, bright boats' },
+    changed:['Lean towards'] },
+  { id:'d2', date:'2 Dec', when:'2 Dec – 9 Dec', what:'Mood: "calm, warm" → "still, a little lonely"', rate:82, n:11,
+    r:{ Light:'low winter sun, long shadows', Mood:'still, a little lonely', 'Lean towards':'empty piers, fog', Avoid:'people, bright boats' },
+    changed:['Mood'], was:{ Mood:'calm, warm' } },
+  { id:'n24', date:'24 Nov', when:'24 Nov – 2 Dec', what:'Avoid: + "bright boats"', rate:64, n:14,
+    r:{ Light:'low winter sun, long shadows', Mood:'calm, warm', 'Lean towards':'empty piers, fog', Avoid:'people, bright boats' },
+    changed:['Avoid'] },
+  { id:'n20', date:'20 Nov', when:'20 Nov – 24 Nov', what:'Created from 6 images', rate:50, n:8,
+    r:{ Light:'low sun', Mood:'calm, warm', 'Lean towards':'empty piers, fog', Avoid:'people' }, changed:[] },
+];
+let sel = 'now';
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function draw() {
+  const v = versions.find(x => x.id === sel), past = sel !== 'now';
+  $('#a-badge').textContent = past ? 'Looking at ' + v.date + ' – nothing changed yet' : 'Current version';
+  $('#a-badge').className = 'badge' + (past ? ' past' : '');
+  $('#a-rate').innerHTML = `<b>${v.rate} %</b> 👍 · ${v.n} images`;
+  $('#a-actions').innerHTML = past
+    ? `<button class="btn primary" data-restore="${v.date}">Restore this version</button><button class="btn">Fork from here</button><button class="btn" data-back>Back to current</button>`
+    : `<button class="btn">New run</button><button class="btn">Change this style…</button>`;
+  $('#a-recipe').innerHTML = Object.entries(v.r).map(([k, val]) =>
+    `<dt>${k}</dt><dd>${v.changed.includes(k) ? `<span class="chg">${esc(val)}</span>` : esc(val)}${v.was && v.was[k] ? ` <del class="small">${esc(v.was[k])}</del>` : ''}</dd>`).join('');
+  $('#a-tl').innerHTML = versions.map(x => `
+    <li class="${x.id === 'now' ? 'now' : ''}" ${x.id === sel ? 'aria-current="true"' : ''}>
+      <span><strong>${x.date}</strong><br><span class="small muted">${x.when}</span></span>
+      <span class="what">${esc(x.what)}<br><span class="rate small muted"><b>${x.rate} %</b> 👍 · ${x.n} images</span></span>
+      <span class="row-actions">${x.id === 'now' ? '' : `<button class="linkbtn" data-view="${x.id}">View</button><button class="linkbtn" data-restore="${x.date}">Restore</button><button class="linkbtn">Fork</button>`}</span>
+    </li>`).join('');
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.view) { sel = t.dataset.view; draw(); }
+  else if (t.closest('#a-tl li') && !t.closest('button')) {
+    const i = [...document.querySelectorAll('#a-tl li')].indexOf(t.closest('li')); sel = versions[i].id; draw(); }
+  else if ('back' in t.dataset) { sel = 'now'; draw(); }
+  else if (t.dataset.restore) {
+    $('#toast-t').textContent = `Restored the ${t.dataset.restore} version as a new step. Nothing is lost.`;
+    $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 5000); }
+  else if (t.classList.contains('pill')) {
+    document.querySelectorAll('.pill').forEach(p => p.setAttribute('aria-pressed', p === t)); }
+  else if (t.id === 'undo') $('#toast').classList.remove('on');
+});
+draw();
+</script>
+</body>
+</html>

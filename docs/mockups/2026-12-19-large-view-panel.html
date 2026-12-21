@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup – large view panel, A / B / C (19 Dec 2026)</title>
+<style>
+/* Same neutral dark tokens as app/app.css: no hue near the images. */
+:root {
+  --bg: #161616; --text: #e4e4e4; --muted: #9a9a9a; --line: #2c2c2c;
+  --surface: #1d1d1d; --surface-2: #242424; --frame: #101010; --border: #3a3a3a;
+  --keep: #2f9e7a; --no: #d9567f; --radius: .5rem;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0c0c0c; color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+kbd { font: .72rem/1 ui-monospace, Consolas, monospace; padding: .15rem .3rem; border-radius: .25rem;
+      background: #2a2a2a; border: 1px solid #3a3a3a; color: #c8c8c8; }
+.muted { color: var(--muted); }
+.small { font-size: .82rem; }
+
+/* ---------- the mockup's own header (outside the app frame) ---------- */
+.doc { width: 1280px; margin: 0 auto; padding: 1.2rem 0 1rem; display: grid; gap: .6rem; }
+.doc h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.doc .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; padding: .35rem 1rem; border-radius: 999px; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--text); color: #111; font-weight: 600; }
+.why-line { margin: 0; max-width: 1100px; }
+.why-line b { font-weight: 600; }
+.data { margin: 0; }
+.opt { display: inline-flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .88rem; }
+.opt[hidden] { display: none; }
+
+/* ---------- the app frame, 1280 wide ---------- */
+.app { width: 1280px; height: 760px; margin: 0 auto 2rem; background: var(--bg); border: 1px solid #262626;
+       border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr);
+       grid-template-columns: minmax(0, 1fr) 380px; }
+.app.v-c { grid-template-columns: minmax(0, 1fr) auto; }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; padding: .55rem 1rem;
+          border-bottom: 1px solid var(--line); font-size: .9rem; }
+.topbar .spacer { flex: 1; }
+.ghost { background: none; border: 0; color: var(--muted); padding: .3rem .5rem; border-radius: .35rem; }
+.ghost:hover { background: var(--surface-2); color: var(--text); }
+
+.stage { position: relative; background: var(--frame); display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+.canvas { position: relative; display: grid; place-items: center; padding: 1.25rem 4rem; min-height: 0; }
+.pic { height: 100%; max-height: 600px; aspect-ratio: 4 / 5; border-radius: 2px; position: relative; overflow: hidden;
+       transition: background .25s; }
+.nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: .4rem;
+       background: rgba(255,255,255,.04); color: #bbb; font-size: 1.6rem; }
+.nav:hover { background: rgba(255,255,255,.1); color: #fff; }
+.nav.prev { left: .6rem; } .nav.next { right: .6rem; }
+.badge { position: absolute; top: .6rem; right: .6rem; font-size: .72rem; padding: .1rem .4rem; border-radius: .25rem;
+         background: rgba(0,0,0,.55); color: #ddd; }
+
+/* ---------- panel ---------- */
+.panel { border-left: 1px solid var(--line); overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.panel-head { display: flex; align-items: baseline; gap: .6rem; }
+.panel-head .num { color: var(--muted); }
+.panel-head h2 { margin: 0; font-size: 1.05rem; }
+.panel-head .kind { margin-left: auto; font-size: .78rem; color: var(--muted); }
+section h3 { margin: 0 0 .5rem; font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+
+.marks { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .6rem; }
+.mark-btn { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .3rem; font-size: .92rem; height: 36px; }
+.mark-btn:hover { background: var(--surface-2); border-color: #555; }
+.big .mark-btn { height: 48px; font-size: 1rem; }            /* 44 px target and more: the main job gets the biggest target */
+.mark-btn[aria-pressed=true] { color: #111; font-weight: 600; }
+.mark-btn[aria-pressed=true] kbd { background: rgba(0,0,0,.15); border-color: transparent; color: #111; }
+.mark-btn.up[aria-pressed=true] { background: var(--keep); border-color: var(--keep); }
+.mark-btn.down[aria-pressed=true] { background: var(--no); border-color: var(--no); }
+input.why { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            color: var(--text); padding: .55rem .7rem; font: inherit; margin-bottom: .4rem; }
+input.why:focus { outline: none; border-color: #8a8a8a; }
+.status { margin: 0; }
+
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.btn { background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: .4rem .8rem; font-size: .9rem;
+       color: #c8c8c8; display: inline-flex; align-items: center; gap: .4rem; }
+.btn:hover { border-color: #666; color: var(--text); background: var(--surface); }
+.btn.quiet { border-color: transparent; color: var(--muted); }
+.btn.quiet:hover { border-color: var(--border); color: var(--text); }
+.btn[aria-pressed=true] .star { color: #e8c56a; }
+
+/* More menu */
+.more-wrap { position: relative; }
+.menu { position: absolute; z-index: 5; min-width: 250px; background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: .3rem; box-shadow: 0 12px 30px rgba(0,0,0,.5); display: none; }
+.menu.open { display: block; }
+.menu button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 1rem; border: 0;
+               background: none; padding: .5rem .6rem; border-radius: .35rem; text-align: left; font-size: .9rem; }
+.menu button:hover { background: var(--surface-2); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: .3rem 0; }
+.menu .danger { color: #e58aa5; }
+.menu.down { top: calc(100% + .35rem); left: 0; }
+.menu.up { bottom: calc(100% + .35rem); right: 0; }
+
+.thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: .35rem; }
+.thumbs i { aspect-ratio: 4 / 5; border-radius: 2px; display: block; }
+.hist { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; font-size: .88rem; }
+.hist li { display: flex; gap: .6rem; align-items: center; }
+.hist i { width: 30px; aspect-ratio: 4 / 5; border-radius: 2px; flex: none; }
+details summary { cursor: pointer; color: var(--muted); font-size: .88rem; }
+details dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem .9rem; font-size: .86rem; margin: .6rem 0 0; }
+details dt { color: var(--muted); } details dd { margin: 0; }
+.keys { margin-top: auto; line-height: 2; }
+.keys.quiet { opacity: .7; }
+
+/* B: action bar under the image */
+.bar { display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-top: 1px solid var(--line); background: var(--bg); }
+.bar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 .25rem; }
+.bar .spacer { flex: 1; }
+
+/* C: overlay on the image + collapsed panel */
+.overlay { position: absolute; left: 50%; bottom: 1rem; transform: translate(-50%, .4rem); display: flex; gap: .4rem;
+           padding: .35rem; border-radius: 999px; background: rgba(16,16,16,.78); backdrop-filter: blur(6px);
+           border: 1px solid rgba(255,255,255,.08); opacity: 0; transition: opacity .15s, transform .15s; }
+.pic:hover .overlay, .pic:focus-within .overlay, .overlay.pinned { opacity: 1; transform: translate(-50%, 0); }
+.overlay .mark-btn, .overlay .btn { white-space: nowrap; flex-direction: row; height: 44px; border-radius: 999px; padding: 0 1rem; background: transparent; border-color: transparent; color: var(--text); }
+.overlay .mark-btn:hover, .overlay .btn:hover { background: rgba(255,255,255,.1); }
+.overlay .mark-btn.up[aria-pressed=true] { background: var(--keep); }
+.overlay .mark-btn.down[aria-pressed=true] { background: var(--no); }
+.rated-dot { position: absolute; top: .6rem; left: .6rem; font-size: .75rem; padding: .15rem .5rem; border-radius: 999px; color: #111; font-weight: 600; }
+.rail { border-left: 1px solid var(--line); width: 52px; display: flex; flex-direction: column; align-items: center; padding-top: .8rem; gap: .6rem; }
+.rail button { writing-mode: vertical-rl; transform: rotate(180deg); background: none; border: 1px solid var(--border);
+               border-radius: var(--radius); padding: .8rem .35rem; color: var(--muted); font-size: .85rem; }
+.rail button:hover { color: var(--text); border-color: #666; }
+.app.v-c .panel { width: 380px; }
+
+.note { width: 1280px; margin: -1rem auto 2.5rem; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <h1>Large view – side panel: which layout?</h1>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Variant">
+      <button data-v="now">Now</button>
+      <button data-v="a" aria-pressed="true">A · More menu</button>
+      <button data-v="b">B · Bar under image</button>
+      <button data-v="c">C · Hover overlay</button>
+    </div>
+    <label class="opt" id="optA"><input type="checkbox" id="keepVisible"> Remix and Keep stay visible next to More</label>
+  </div>
+  <p class="why-line" id="why"></p>
+  <p class="data muted small">Your use, 15–19 Dec: arrows 872 + Next 247 · Up 63 · Remix 62 · Keep 52 · Publish 27 · Change the style 7 · Note 1 · Ignore 1.
+     Try it: click the thumbs, press <kbd>U</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd>, open More.</p>
+</div>
+
+<div class="app" id="app"></div>
+<p class="note">Fake images (gradients), 1280 × 760. Nothing in the app has changed.</p>
+
+<script>
+const WHY = {
+  now: '<b>Now:</b> 9 buttons with the same weight under the rating. Every look at the panel is a choice among 11 things (Hick), and the 36 px thumbs are no bigger than "Note for Claude".',
+  a: '<b>A:</b> one strong pair, everything else one click away. The eye lands on Up / Down first (one figure, the rest is ground), the choice drops from 11 to 3, and the 48 px thumbs are easy to hit with the mouse (Fitts). Cost: Remix and Keep, which you use often, take two clicks – tick the box above to keep them out.',
+  b: '<b>B:</b> judge in the panel, act under the image. Rating and why stay together on the right; doing something with the image sits next to the image, so the panel is calm. Cost: two places to look, and the eye travels across the screen between rating and Remix.',
+  c: '<b>C:</b> only the image. The least to look at while flicking with the arrows, and the controls sit on the picture where the mouse already is. Cost: the controls only appear on hover (nothing to learn from at a glance), the why field and More like this are one click away, and Keep needs the ⋯ menu.',
+};
+
+const IMGS = [
+  ['linear-gradient(180deg,#2b3a4a 0%,#7a6a5c 55%,#c9a27a 70%,#3a2e28 71%,#1c1815 100%)', 'Quiet harbour'],
+  ['radial-gradient(circle at 30% 35%,#d8c6a8 0 12%,transparent 13%),linear-gradient(160deg,#3d4a3a,#8d9a7c 60%,#20261c)', 'Field at noon'],
+  ['linear-gradient(200deg,#1a1d2b 0%,#3e3a5a 40%,#a77b6c 75%,#e0b48a 100%)', 'Dusk window'],
+];
+const THUMBS = ['#4b5a68,#a3896f', '#3e4c3c,#a1a685', '#272a3d,#b58a72', '#5a4a3e,#d2b28c', '#2e3a3e,#7c9a9a'];
+const tg = (c) => `linear-gradient(170deg,${c})`;
+
+let v = 'a', at = 0, keepVisible = false, panelOpen = false;
+const marks = [null, null, null];
+const whys = ['', '', ''];
+let kept = false, published = false;
+
+const app = document.getElementById('app');
+const h = (html) => html;
+
+function markBtns(cls = '') {
+  const r = marks[at];
+  return `<div class="marks ${cls}" role="group" aria-label="Mark">
+    <button class="mark-btn up" data-mark="up" aria-pressed="${r === 'up'}"><span aria-hidden="true">👍</span> Up <kbd>U</kbd></button>
+    <button class="mark-btn down" data-mark="down" aria-pressed="${r === 'down'}"><span aria-hidden="true">👎</span> Down <kbd>D</kbd></button>
+  </div>`;
+}
+function status() {
+  const r = marks[at];
+  return !r ? 'Not marked yet. A mark counts at once and steers the next runs of this style.'
+    : `Saved. New Calm dusk runs lean ${r === 'up' ? 'toward' : 'away from'} this image's light and palette.`;
+}
+function markBox(big) {
+  return `<section class="mark-box">${markBtns(big ? 'big' : '')}
+    <input class="why" placeholder="Why? a few words (optional)" value="${whys[at]}" aria-label="Why">
+    <p class="muted small status">${status()}</p></section>`;
+}
+const head = () => `<header class="panel-head"><span class="num">#${at + 3}</span><h2>Calm dusk</h2><span class="kind">Remix of #1</span></header>`;
+const keepBtn = (cls = 'btn') => `<button class="${cls}" data-act="keep" aria-pressed="${kept}"><span class="star" aria-hidden="true">${kept ? '★' : '☆'}</span> ${kept ? 'Kept as example' : 'Keep as example'} <kbd>X</kbd></button>`;
+const remixBtn = (cls = 'btn') => `<button class="${cls}" data-act="remix">Remix… <kbd>R</kbd></button>`;
+const similar = () => `<section><h3>More like this</h3><div class="thumbs">${THUMBS.map((c) => `<i style="background:${tg(c)}"></i>`).join('')}</div></section>`;
+const history = () => `<section><h3>How it got here</h3><ul class="hist">
+  <li><i style="background:${tg(THUMBS[3])}"></i><span>#1 in <u>Calm dusk, 17 Dec</u> <span class="muted">· Up</span></span></li>
+  <li><i style="background:${IMGS[at][0]}"></i><span>Remix: warmer light <span class="muted">· this image</span></span></li></ul></section>`;
+const details = () => `<details><summary>Details and prompt</summary><dl>
+  <dt>Style</dt><dd>Calm dusk</dd><dt>Made with</dt><dd>gpt-image</dd><dt>Size</dt><dd>1024 × 1280</dd><dt>Made</dt><dd>19 Dec · 14:02 · 41 s</dd></dl></details>`;
+function menuItems(skip = []) {
+  const items = [
+    ['keep', `${kept ? '★ Kept as example' : '☆ Keep as example'}`, 'X'],
+    ['remix', 'Remix…', 'R'],
+    ['pub', published ? '◉ In public gallery' : '○ Publish', 'P'],
+    ['style', 'Change the style…', 'E'],
+    ['note', 'Note for Claude…', 'C'],
+    marks[at] === 'down' ? ['redo', 'Redo, fix the body', ''] : null,
+    '-',
+    !marks[at] ? ['ignore', 'Ignore', 'I'] : null,
+    ['remove', 'Remove', 'Del', 'danger'],
+  ].filter((x) => x && !skip.includes(x[0]));
+  return items.map((x) => x === '-' ? '<hr>' : `<button data-act="${x[0]}" class="${x[3] || ''}"><span>${x[1]}</span>${x[2] ? `<kbd>${x[2]}</kbd>` : ''}</button>`).join('');
+}
+const fullKeys = () => `<footer class="keys muted small"><kbd>←</kbd><kbd>→</kbd> move &nbsp;<kbd>U</kbd><kbd>D</kbd> up / down &nbsp;<kbd>Enter</kbd> why &nbsp;<kbd>I</kbd> ignore &nbsp;<kbd>Del</kbd> remove &nbsp;<kbd>R</kbd> remix &nbsp;<kbd>X</kbd> keep as example &nbsp;<kbd>P</kbd> publish &nbsp;<kbd>E</kbd> change style &nbsp;<kbd>C</kbd> note &nbsp;<kbd>1</kbd> real pixels &nbsp;<kbd>F</kbd> full screen &nbsp;<kbd>Esc</kbd> close</footer>`;
+const quietKeys = () => `<footer class="keys quiet muted small"><kbd>←</kbd><kbd>→</kbd> move · <kbd>U</kbd><kbd>D</kbd> up / down · <kbd>Enter</kbd> why · <kbd>?</kbd> all keys</footer>`;
+
+const topbar = () => `<div class="topbar"><span>Batches</span><span class="muted">›</span><button class="ghost">Calm dusk, 19 Dec</button>
+  <span class="muted">${at + 3} of 24</span><span class="spacer"></span><button class="ghost">Download</button><button class="ghost">1 : 1</button><button class="ghost">⛶</button></div>`;
+
+function stage(extraPic = '', below = '') {
+  return `<div class="stage"><div class="canvas"><div class="pic" style="background:${IMGS[at][0]}"><span class="badge">GPT</span>${extraPic}</div>
+    <button class="nav prev" data-step="-1" aria-label="Previous image">‹</button><button class="nav next" data-step="1" aria-label="Next image">›</button></div>${below}</div>`;
+}
+
+function render() {
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  document.getElementById('optA').hidden = v !== 'a';
+  document.getElementById('why').innerHTML = WHY[v];
+  app.className = `app v-${v}`;
+  let html = topbar();
+
+  if (v === 'now') {
+    html += stage() + `<aside class="panel">${head()}${markBox(false)}
+      <section class="actions">${keepBtn()}<button class="btn" data-act="pub">${published ? '◉ In public gallery' : '○ Publish'} <kbd>P</kbd></button>${remixBtn()}
+        <button class="btn" data-act="style">Change the style… <kbd>E</kbd></button><button class="btn" data-act="note">Note for Claude… <kbd>C</kbd></button>
+        ${!marks[at] ? '<button class="btn" data-act="ignore">Ignore <kbd>I</kbd></button>' : ''}<button class="btn" data-act="remove">Remove <kbd>Del</kbd></button></section>
+      ${similar()}${history()}${details()}${fullKeys()}</aside>`;
+  }
+
+  if (v === 'a') {
+    const skip = keepVisible ? ['keep', 'remix'] : [];
+    html += stage() + `<aside class="panel">${head()}${markBox(true)}
+      <section class="actions">${keepVisible ? remixBtn('btn quiet') + keepBtn('btn quiet') : ''}
+        <span class="more-wrap"><button class="btn quiet" data-more aria-haspopup="menu" aria-expanded="false">More ▾</button>
+        <div class="menu down" role="menu">${menuItems(skip)}</div></span></section>
+      ${similar()}${history()}${details()}${quietKeys()}</aside>`;
+  }
+
+  if (v === 'b') {
+    const bar = `<div class="bar">${keepBtn()}${remixBtn()}<span class="sep"></span>
+      <button class="btn quiet" data-act="pub">${published ? '◉ In public gallery' : '○ Publish'} <kbd>P</kbd></button>
+      <button class="btn quiet" data-act="style">Change the style… <kbd>E</kbd></button>
+      <span class="spacer"></span>
+      <span class="more-wrap"><button class="btn quiet" data-more aria-haspopup="menu" aria-expanded="false">More ▾</button>
+      <div class="menu up" role="menu">${menuItems(['keep', 'remix', 'pub', 'style'])}</div></span></div>`;
+    html += stage('', bar) + `<aside class="panel">${head()}${markBox(true)}${similar()}${history()}${details()}${quietKeys()}</aside>`;
+  }
+
+  if (v === 'c') {
+    const r = marks[at];
+    const dot = r ? `<span class="rated-dot" style="background:var(--${r === 'up' ? 'keep' : 'no'})">${r === 'up' ? '👍 Up' : '👎 Down'}</span>` : '';
+    const overlay = `<div class="overlay">
+      <button class="mark-btn up" data-mark="up" aria-pressed="${r === 'up'}">👍 Up</button>
+      <button class="mark-btn down" data-mark="down" aria-pressed="${r === 'down'}">👎 Down</button>
+      <button class="btn" data-act="remix">Remix…</button>
+      <span class="more-wrap"><button class="btn" data-more aria-haspopup="menu" aria-expanded="false">⋯</button>
+      <div class="menu up" role="menu">${menuItems(['remix'])}</div></span></div>`;
+    html += stage(dot + overlay);
+    html += panelOpen
+      ? `<aside class="panel"><div style="display:flex;justify-content:space-between;align-items:center">${head()}</div>
+          <button class="btn quiet" data-panel style="align-self:flex-start">Hide details ›</button>
+          ${markBox(true)}${similar()}${history()}${details()}${quietKeys()}</aside>`
+      : `<div class="rail"><button data-panel title="Rating, why, More like this, history">‹ Details · why · more like this</button></div>`;
+  }
+  app.innerHTML = html;
+}
+
+function toast(text) {
+  const t = document.createElement('div');
+  t.textContent = text;
+  Object.assign(t.style, { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', background: '#2a2a2a',
+    border: '1px solid #3a3a3a', padding: '.5rem 1rem', borderRadius: '.5rem', fontSize: '.9rem', zIndex: 10 });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 1600);
+}
+
+function mark(r) { marks[at] = marks[at] === r ? null : r; render(); }
+function act(a) {
+  if (a === 'keep') { kept = !kept; render(); return; }
+  if (a === 'pub') { published = !published; render(); return; }
+  const names = { remix: 'Remix opens', style: 'Change the style opens', note: 'Note for Claude opens', ignore: 'Ignored', remove: 'Removed (Undo 60 s)', redo: 'Redo queued' };
+  toast(`${names[a]} – mockup`);
+  closeMenus();
+}
+function closeMenus() { app.querySelectorAll('.menu.open').forEach((m) => { m.classList.remove('open'); m.previousElementSibling.setAttribute('aria-expanded', 'false'); }); }
+
+document.querySelector('.seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { v = b.dataset.v; render(); } });
+document.getElementById('keepVisible').addEventListener('change', (e) => { keepVisible = e.target.checked; render(); });
+
+app.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) { closeMenus(); return; }
+  if (t.dataset.mark) return mark(t.dataset.mark);
+  if (t.dataset.act) return act(t.dataset.act);
+  if (t.dataset.step) { at = (at + Number(t.dataset.step) + 3) % 3; return render(); }
+  if (t.hasAttribute('data-panel')) { panelOpen = !panelOpen; return render(); }
+  if (t.hasAttribute('data-more')) {
+    const m = t.nextElementSibling, open = !m.classList.contains('open');
+    closeMenus();
+    m.classList.toggle('open', open);
+    t.setAttribute('aria-expanded', String(open));
+  }
+});
+app.addEventListener('input', (e) => { if (e.target.matches('input.why')) whys[at] = e.target.value; });
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') e.target.blur(); return; }
+  const k = e.key.toLowerCase();
+  if (k === 'u') mark('up');
+  else if (k === 'd') mark('down');
+  else if (e.key === 'ArrowRight') { at = (at + 1) % 3; render(); }
+  else if (e.key === 'ArrowLeft') { at = (at + 2) % 3; render(); }
+  else if (k === 'x') act('keep');
+  else if (k === 'p') act('pub');
+  else if (k === 'r') act('remix');
+  else if (e.key === 'Escape') closeMenus();
+});
+
+// A window narrower than 1280 shows the whole frame scaled down, never cut off.
+function fit() { document.body.style.zoom = Math.min(1, (innerWidth - 24) / 1280); }
+addEventListener('resize', fit);
+fit();
+render();
+</script>
+</body>
+</html>

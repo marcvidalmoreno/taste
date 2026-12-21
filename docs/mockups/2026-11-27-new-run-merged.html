@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup – one New run (Batch + One image + New style from images)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Same rule as the app: pure greys, no hue near the image. */
+  :root { --bg:#161616; --card:#1d1d1d; --surface:#232323; --surface-2:#2b2b2b; --line:#3a3a3a; --text:#e4e4e4;
+          --muted:#9a9a9a; --radius:.4rem; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  button, select, textarea, input { font:inherit; color:inherit; }
+  .muted { color:var(--muted); } .small { font-size:.85rem; }
+  .switch { max-width:70rem; margin:1.2rem auto 0; padding:0 1.5rem; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  .switch strong { margin-right:.4rem; }
+  .opt { border:1px solid var(--line); background:transparent; border-radius:var(--radius); padding:.4rem .8rem; cursor:pointer; text-align:left; }
+  .opt[aria-pressed=true] { background:var(--text); color:#111; border-color:var(--text); font-weight:600; }
+  .why { max-width:70rem; margin:.6rem auto 0; padding:0 1.5rem; }
+  .page { display:grid; grid-template-columns: minmax(0, 46rem) 17rem; gap:2rem; max-width:70rem; margin:1.4rem auto 3rem; padding:0 1.5rem; }
+  @media (max-width: 1000px) { .page { grid-template-columns:1fr; } }
+  h1 { margin:0; font-size:1.5rem; } .lead { margin:.2rem 0 1.2rem; }
+  .row { margin-bottom:1.3rem; }
+  .label { display:block; font-weight:600; margin-bottom:.4rem; } .label .muted { font-weight:400; }
+  .hint { margin:.4rem 0 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:.4rem; }
+  .chip { border:1px solid var(--line); background:transparent; border-radius:999px; padding:.35rem .85rem; cursor:pointer; }
+  .chip:hover { background:var(--surface-2); }
+  .chip[aria-pressed=true] { background:var(--text); color:#111; border-color:var(--text); font-weight:600; }
+  .chip.add { border-style:dashed; color:var(--muted); }
+  .chip.add:hover { color:var(--text); }
+  .chip.new { box-shadow:0 0 0 2px #777; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .seg button { border:0; background:transparent; padding:.35rem .75rem; cursor:pointer; border-right:1px solid var(--line); }
+  .seg button:last-child { border-right:0; }
+  .seg button[aria-pressed=true] { background:var(--text); color:#111; font-weight:600; }
+  .step { display:inline-flex; align-items:center; gap:.5rem; }
+  .step button { width:2rem; height:2rem; border:1px solid var(--line); background:transparent; border-radius:var(--radius); cursor:pointer; }
+  .card { background:var(--card); border:1px solid #2c2c2c; border-radius:.5rem; padding:.8rem .9rem; margin-bottom:.6rem; }
+  .card h4 { margin:0 0 .4rem; font-size:.95rem; }
+  textarea, input[type=text] { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:var(--radius); padding:.5rem .65rem; }
+  textarea:focus, input:focus, button:focus-visible { outline:2px solid #8a8a8a; outline-offset:1px; }
+  .linkbtn { border:0; background:none; padding:0; cursor:pointer; color:var(--text); text-decoration:underline; text-underline-offset:3px; text-decoration-color:#666; font-size:.85rem; }
+  details { border-top:1px solid #2c2c2c; padding-top:.8rem; }
+  summary { cursor:pointer; font-weight:600; }
+  .sw { display:inline-flex; vertical-align:middle; } .sw i { width:14px; height:14px; display:block; }
+  aside { position:sticky; top:1rem; align-self:start; background:var(--card); border:1px solid #2c2c2c; border-radius:.6rem; padding:1rem 1.1rem; }
+  aside h2 { font-size:1rem; margin:0 0 .5rem; }
+  aside .big { font-size:1.6rem; font-weight:700; }
+  .start { width:100%; margin-top:.9rem; padding:.6rem; border:0; border-radius:var(--radius); background:var(--text); color:#111; font-weight:700; cursor:pointer; }
+  .ghost { width:100%; margin-top:.5rem; padding:.5rem; border:1px solid var(--line); border-radius:var(--radius); background:transparent; cursor:pointer; }
+  .tabs { display:flex; border-bottom:1px solid #333; margin:0 0 1.2rem; }
+  .tab { border:0; background:none; padding:.45rem .9rem; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab[aria-current=page] { color:var(--text); border-color:var(--text); font-weight:600; }
+  .drop { border:1px dashed var(--line); border-radius:.5rem; padding:1.2rem; text-align:center; color:var(--muted); display:flex; gap:.6rem; justify-content:center; align-items:center; flex-wrap:wrap; }
+  .ref { width:64px; height:64px; border-radius:var(--radius); background:linear-gradient(160deg,#2b3a4a,#6a4a3a); }
+  .ref.b { background:linear-gradient(200deg,#3a2b4a,#c08a5a); } .ref.c { background:linear-gradient(120deg,#1f2a2a,#8aa08a); }
+  .sub { margin-top:.6rem; padding:.8rem .9rem; background:var(--surface); border-radius:var(--radius); border-left:2px solid #555; }
+  .radio { display:flex; gap:.5rem; align-items:flex-start; margin:.35rem 0; cursor:pointer; }
+  .radio input { margin-top:.3rem; }
+  dialog { background:var(--card); color:var(--text); border:1px solid #333; border-radius:.6rem; padding:1.3rem 1.4rem; width:min(36rem, 92vw); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h3 { margin:0 0 .3rem; }
+  .btns { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; }
+  .btns button { padding:.45rem .9rem; border-radius:var(--radius); cursor:pointer; border:1px solid var(--line); background:transparent; }
+  .btns .primary { background:var(--text); color:#111; border-color:var(--text); font-weight:700; }
+  .note { font-size:.8rem; color:var(--muted); border-left:2px solid #555; padding-left:.6rem; margin:.4rem 0 0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+
+<div class="switch" role="group" aria-label="Option">
+  <strong>Option</strong>
+  <button class="opt" data-opt="A" aria-pressed="true">A · One form + style tile</button>
+  <button class="opt" data-opt="B" aria-pressed="false">B · One form, images inline</button>
+  <button class="opt" data-opt="C" aria-pressed="false">C · Three tabs</button>
+</div>
+<p class="why muted small" id="why"></p>
+
+<div class="page">
+  <main id="form"></main>
+  <aside aria-label="This run">
+    <h2>This run</h2>
+    <div class="big" id="sumN">4 images</div>
+    <p class="muted small" id="sumWhat"></p>
+    <p class="small">Made with <strong>Codex</strong> · about <span id="sumMin">8</span> min · 4% of the week</p>
+    <button class="start" id="startBtn">Start</button>
+    <button class="ghost" id="previewBtn">Preview the prompts (free)</button>
+  </aside>
+</div>
+
+<dialog id="nsDlg" aria-labelledby="nsTitle">
+  <h3 id="nsTitle">New style from images</h3>
+  <p class="muted small">The same dialog as on Taste and Styles today, steps unchanged.</p>
+  <div class="drop"><span class="ref"></span><span class="ref b"></span><span class="ref c"></span><span>+ add (1–4)</span></div>
+  <div class="row" style="margin-top:.8rem"><label class="label">Name <span class="muted">(optional)</span></label><input type="text" value="Dusk paper"></div>
+  <p class="muted small">… Propose the style → read and edit every field …</p>
+  <div class="btns"><button onclick="nsDlg.close()">Cancel</button><button class="primary" id="nsCreate">Create style and use it</button></div>
+  <p class="note">Change from today: the last button is "Create style and use it". It closes the dialog and the new style is picked in New run (today: "First run" opens New run).</p>
+</dialog>
+
+<script>
+const STYLES = ['Robots', 'Ink city', 'Paper birds', 'Night market', 'Soft brutal'];
+const PAL = { 'Robots':['#1d3557','#e63946','#f1faee'], 'Ink city':['#111','#555','#ddd'] };
+const S = { opt:'A', picked:['Robots'], n:1, ratio:'Wide', repeat:'new', pal:false, src:'styles', tab:'Batch', made:false };
+const $ = (s) => document.querySelector(s);
+const WHY = {
+  A: 'Batch and One image are one form: what you pick and how many decide which it is. Building a style stays a focused dialog (one task at a time), reached from the style list, and comes back with the new style picked.',
+  B: 'Everything in the page. The style-building steps unfold inside the form, so the form is long while you build a style, and Start sits far from where you are working.',
+  C: 'Least change: today\'s two forms plus the New style dialog as a third tab. Three places to learn, and New style still ends with a jump to another tab.',
+};
+
+function chip(label, pressed, on, cls='') {
+  return `<button class="chip ${cls}" aria-pressed="${pressed}" onclick="${on}">${label}</button>`;
+}
+function stylesRow(withAdd) {
+  const list = (S.made ? [...STYLES, 'Dusk paper'] : STYLES);
+  return `<div class="row"><span class="label">Start from <span class="muted">· one or more styles</span></span>
+    <div class="chips">${list.map(k => chip(k, S.picked.includes(k) && !S.pal, `pick('${k}')`, k==='Dusk paper' && S.justMade ? 'new' : '')).join('')}
+    ${chip('No style · palette only', S.pal, 'palOnly()')}
+    ${withAdd ? chip('+ New style from images…', false, 'nsDlg.showModal()', 'add') : ''}</div>
+    ${S.justMade ? '<p class="hint small muted">Dusk paper was created and picked. It is on the Taste page too.</p>' : ''}</div>`;
+}
+function howMany() {
+  return `<div class="row" style="display:flex;gap:2.5rem;flex-wrap:wrap">
+    <div><span class="label">Images <span class="muted">${S.pal || S.picked.length < 2 ? '' : 'per style'}</span></span>
+      <span class="step"><button onclick="setN(-1)" aria-label="Fewer">−</button><strong>${S.n}</strong><button onclick="setN(1)" aria-label="More">+</button></span></div>
+    <div><span class="label">Shape</span><span class="seg">${['Mixed','Wide','Portrait','Square'].filter(r => S.n>1 || r!=='Mixed').map(r => `<button aria-pressed="${S.ratio===r}" onclick="S.ratio='${r}';draw()">${r}</button>`).join('')}</span></div></div>`;
+}
+function subjects() {
+  if (S.pal) return `<div class="row"><span class="label">Palette</span><div class="chips">${Object.entries(PAL).map(([k,c],i)=>`<button class="chip" aria-pressed="${i===0}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span> ${k}</button>`).join('')}</div></div>
+    <div class="row"><span class="label">What you want</span><textarea rows="3">a lighthouse in fog, seen from a small boat</textarea>
+    <p class="hint small muted">Codex writes the prompt from your words and the palette. <button class="linkbtn">Write the prompt now</button></p></div>`;
+  const one = S.picked.length === 1;
+  return `<div class="row"><span class="label">Subjects</span>` + S.picked.map(k => `<div class="card"><h4>${k}</h4>
+    <textarea rows="${Math.min(4, Math.max(1, S.n))}" placeholder="One subject per line. Empty lines: Codex writes them.">${one && S.n===1 ? 'a robot watering a balcony garden' : 'a robot watering a balcony garden'}</textarea>
+    ${S.n > 1 && one ? `<div class="sub small"><span class="label" style="font-size:.85rem">The other ${S.n-1}</span>
+      <label class="radio"><input type="radio" name="rep" ${S.repeat==='new'?'checked':''} onclick="S.repeat='new';draw()"> New subjects, written by Codex <span class="muted">(today's Batch)</span></label>
+      <label class="radio"><input type="radio" name="rep" ${S.repeat==='same'?'checked':''} onclick="S.repeat='same';draw()"> This subject again, Codex varies the image <span class="muted">(today's One image, "How many")</span></label></div>` : ''}
+    <p class="hint small muted"><button class="linkbtn">Write ${Math.max(0,S.n-1) || 1} now</button> · <button class="linkbtn">Use examples</button></p></div>`).join('') + `</div>`;
+}
+function more() {
+  if (S.pal) return '';
+  const batch = S.n > 1 || S.picked.length > 1;
+  return `<details ${batch ? '' : ''}><summary>More options <span class="muted small">${batch ? '· Wildcard on' : '· for runs of 2 or more'}</span></summary>
+    <div style="padding-top:.7rem">${batch ? `
+      <label class="radio"><input type="checkbox" checked> <span><strong>Wildcard</strong> <span class="muted small">the last image of each style pushes one thing to an extreme</span></span></label>
+      <label class="radio"><input type="checkbox"> <span><strong>Experimental</strong> <span class="muted small">bolder subjects, new palettes</span></span></label>` :
+      '<p class="muted small">Wildcard and Experimental show here once a run has 2 images or more.</p>'}
+      <div class="row" style="margin:.6rem 0 0"><span class="label">Name <span class="muted">(optional)</span></span><input type="text" placeholder="becomes the folder name after the date"></div></div></details>`;
+}
+
+function formA() {
+  return `<h1>New run</h1><p class="lead muted">Runs wait in a queue and go one at a time. Nothing is spent until you press Start.</p>`
+    + stylesRow(true) + howMany() + subjects() + more();
+}
+function formB() {
+  const src = (v, l, sub) => `<label class="radio"><input type="radio" name="src" ${S.src===v?'checked':''} onclick="S.src='${v}';S.pal=${v==='pal'};draw()"> <span><strong>${l}</strong>${sub ? ` <span class="muted small">${sub}</span>` : ''}</span></label>`;
+  let body = `<h1>New run</h1><p class="lead muted">Runs wait in a queue and go one at a time. Nothing is spent until you press Start.</p>
+    <div class="row"><span class="label">Start from</span>${src('styles','My styles','one or more')}${src('pal','Palette only','no style rules')}${src('img','New style from images','1 to 4 pictures with one look')}</div>`;
+  if (S.src === 'styles') body += stylesRow(false).replace(/<span class="label">.*?<\/span>/, '') ;
+  if (S.src === 'img') body += `<div class="sub" style="margin-bottom:1.3rem">
+      <div class="drop"><span class="ref"></span><span class="ref b"></span><span class="ref c"></span><span>+ add (1–4)</span></div>
+      <div class="row" style="margin-top:.8rem"><span class="label">Name <span class="muted">(optional)</span></span><input type="text" value="Dusk paper"></div>
+      <div class="row"><span class="label">What draws you to them <span class="muted">(optional)</span></span><input type="text" placeholder="the muted dusk colours, flat shapes"></div>
+      <button class="ghost" style="width:auto;padding:.45rem .9rem">Propose the style</button>
+      <p class="muted small">… then Description, Medium, Detail, Light, Composition, Mood, Lean towards, Avoid, Subjects, Palette, all editable here …</p>
+      <p class="note">Start creates the style first, then runs it.</p></div>`;
+  return body + howMany() + subjects() + more();
+}
+function formC() {
+  const tabs = ['Batch','One image','From images'];
+  let body = `<h1>New run</h1><p class="lead muted">Runs wait in a queue and go one at a time. Nothing is spent until you press Start.</p>
+    <nav class="tabs">${tabs.map(t => `<button class="tab" aria-current="${S.tab===t?'page':'false'}" onclick="S.tab='${t}';draw()">${t}</button>`).join('')}</nav>`;
+  if (S.tab === 'Batch') return body + stylesRow(false) + howMany() + subjects() + more();
+  if (S.tab === 'One image') return body + `<div class="row"><span class="label">Style</span><div class="chips">${STYLES.map((k,i)=>chip(k, i===0, '')).join('')}${chip('No style · palette only', false, '')}</div></div>`
+    + `<div class="row"><span class="label">Subject</span><textarea rows="2">a robot watering a balcony garden</textarea></div>` + howMany();
+  return body + `<div class="drop"><span class="ref"></span><span class="ref b"></span><span class="ref c"></span><span>+ add (1–4)</span></div>
+    <p class="muted small" style="margin-top:.8rem">… today's New style steps: name, what draws you, Propose, edit fields …</p>
+    <button class="ghost" style="width:auto;padding:.45rem .9rem">Create style</button> <button class="ghost" style="width:auto;padding:.45rem .9rem">First run → Batch tab</button>`;
+}
+
+function draw() {
+  document.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', b.dataset.opt === S.opt));
+  $('#why').textContent = WHY[S.opt];
+  $('#form').innerHTML = { A: formA, B: formB, C: formC }[S.opt]();
+  const per = S.pal ? 1 : Math.max(1, S.picked.length);
+  const n = S.n * per;
+  $('#sumN').textContent = `${n} image${n>1?'s':''}`;
+  $('#sumWhat').textContent = S.opt==='B' && S.src==='img' ? 'Creates the style Dusk paper, then makes its images.'
+    : S.pal ? 'No style: your words and a palette.'
+    : n === 1 ? `One image of ${S.picked[0]}.`
+    : S.picked.length === 1 && S.repeat === 'same' ? `${S.picked[0]}: the same subject ${S.n} times.`
+    : `${S.picked.join(', ')}: ${S.n} each, one batch.`;
+  $('#sumMin').textContent = n * 2;
+  $('#previewBtn').hidden = S.pal;
+}
+function pick(k) { S.pal = false; S.justMade = false; S.picked = S.picked.includes(k) ? S.picked.filter(x => x !== k) : [...S.picked, k]; if (!S.picked.length) S.picked = [k]; draw(); }
+function palOnly() { S.pal = !S.pal; draw(); }
+function setN(d) { const steps = [1,2,3,4,5,6,7,8,10,12,16,20,24]; const i = steps.indexOf(S.n); S.n = steps[Math.max(0, Math.min(steps.length-1, i+d))]; draw(); }
+document.querySelectorAll('.opt').forEach(b => b.onclick = () => { S.opt = b.dataset.opt; draw(); });
+$('#nsCreate').onclick = () => { nsDlg.close(); S.made = true; S.justMade = true; S.pal = false; S.picked = ['Dusk paper']; draw(); };
+draw();
+</script>
+</body>
+</html>
