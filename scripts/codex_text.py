@@ -18,7 +18,7 @@ Usage (from the project root):
         # a blend of 2-4 styles (20 Dec 2026): answers {"style": {...every field any source has...}, "base": {...}, "summary": "..."}
   .venv/Scripts/python -I scripts/codex_text.py compose --text "<what Marc wants>" --palette "#112233,#aabbcc" --ratio "<sentence>"
         # palette only, no style (24 Nov 2026): Codex writes the whole prompt from Marc's text and the palette
-  .venv/Scripts/python -I scripts/codex_text.py name --batch <folder> [--parent "<title of the batch it came from>"] [--local]
+  .venv/Scripts/python -I scripts/codex_text.py name --batch <folder> [--parent "<title>"] [--source <batch>/<file>] [--avoid "<t1>|<t2>"]
         # a 2-4 word title from what the batch shows (21 Dec 2026); always the local model, never Codex; {"title": "..."}
   add --dry-run to any of them: no Codex call, a stand-in answer at once (for trying the web app)
   add --local to subjects, rewrite (with --prompt) or compose: a local Ollama model writes it instead of Codex, no
@@ -141,24 +141,32 @@ The colours are handled elsewhere: do not write a palette.
 Answer exactly: {{"changes": {{"<field>": <new value>, ...}}, "summary": "<what shifted, under 25 words>"}}"""
 
 # Batch titles (21 Dec 2026): a 2-4 word title from what is in a batch, written by the local model only.
-NAME = """You give one short title to a batch of AI-made pictures so its owner finds it again by what is in it.
+NAME = """You give one short title to a batch of AI-made pictures so its owner finds it again among hundreds of others.
 Do not run commands, do not read or write files. Answer with JSON only.
 
-What the pictures show (one line each, some repeat):
+What the pictures show (one line each):
 {subjects}
 {derived}
-Write the title: 2 to 4 words that name what is in the pictures (a place, an object, a creature, a material). If the
-lines differ, name what they share (the common thread), not just the first one. Plain, calm words. Capital letter on
-the first word only. No quotes, no full stop, no colon. Never use words such as "ethereal", "symphony", "tapestry",
-"whispers", "journey" or "dreamscape". No style names, no brands, no real people.
-{change_rule}Answer exactly: {{"title": "<the title>"}}"""
+Write the title: 2 to 5 words naming the concrete things in the pictures: the main object, creature, person or place,
+with one telling detail when it helps (a material, a colour, a time of day). Good: "Orbital foundry", "Robot and child
+on a beach", "Striped cell maze", "Woman on a sea terrace", "Radio dishes at night". If the lines show different things,
+name the two that stand out ("Robot, radio dishes"), never a vague theme above them.
+Never vague category words such as structures, forms, elements, shapes, scenes, spaces, moments, landscapes,
+infrastructure, celestial, digital, cosmic, urban, nightscape, frames, bodies. Never ethereal, symphony, tapestry,
+whispers, journey, dreamscape. No style names, no image-model names, no brands, no real people. Capital letter on the
+first word only. No quotes, no full stop, no colon.
+{change_rule}{avoid}Answer exactly: {{"title": "<the title>"}}"""
 NAME_DERIVED = """
-This batch was made from an earlier batch titled "{parent}".{change}
+These pictures were remade from {parent}. What was changed (one line each, some repeat):
+{change}
 """
-NAME_CHANGE_RULE = ('Because it was made from an earlier batch, the title is the earlier title (cut to 1-3 words) + a comma + '
-                    'what changed in 1-3 plain words, 3 to 5 words in all. Examples: "Glasshouse, warmer light"; '
-                    '"Fern observatory, new composition"; "Red sails, fewer objects"; "Harbour town, redone body". '
-                    'Say the change in your own plain words (no field names such as "palette" alone: "new colours").\n')
+NAME_CHANGE_RULE = ('Because they were remade, the title is the earlier title (cut to 1-3 words) + a comma + the actual '
+                    'change in 1-3 plain words, taken from the lines above: "Glasshouse, warmer light"; "Foundry, brown '
+                    'and cream"; "Terrace, closer view"; "Foundry, now an archive"; "Woman on a bed, anatomy fixed". '
+                    'Never "new colours" or "new composition" when the lines say which colours or which view; '
+                    'with several changes, name the most visible one or two.\n')
+NAME_AVOID = ('These titles are taken by related batches; yours must differ from each, by a detail true for these '
+              'pictures:\n{taken}\n')
 BAD_WORDS = ('ethereal', 'symphony', 'tapestry', 'whisper', 'journey', 'dreamscape', 'undefined')
 
 EDITABLE = ('description', 'light', 'composition', 'camera_or_medium', 'mood', 'texture_detail', 'prefer', 'avoid',
@@ -369,53 +377,147 @@ def rewrite(a):
     return {'prompt': prompt, 'summary': clean(d.get('summary', ''), 160), 'seconds': secs}
 
 
-def batch_content(batch):
-    """What a batch shows and what changed in it, from its folder: ({subjects}, change text, kind). run.json when the
-    folder has one, else the runs.csv rows (older folders). Reads only; nothing is written."""
+_ROWS = {}
+
+
+def runs_rows():
+    """runs.csv rows by batch, read once per call of the script."""
+    if not _ROWS:
+        runs = BASE / 'runs.csv'
+        _ROWS['by'] = {}
+        if runs.exists():
+            for r in csv.DictReader(open(runs, encoding='utf-8')):
+                _ROWS['by'].setdefault(r.get('batch'), []).append(r)
+    return _ROWS['by']
+
+
+def colour_word(h):
+    """'#2a221f' -> 'dark brown': a rough plain name, enough for a title."""
+    import colorsys
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    hue, light, sat = colorsys.rgb_to_hls(r, g, b)
+    deg = hue * 360
+    if light < 0.1:
+        return 'black'
+    if light > 0.93:
+        return 'white'
+    if sat < 0.12:
+        return 'grey' if light < 0.75 else 'pale grey'
+    name = next(n for top, n in ((15, 'red'), (45, 'orange'), (68, 'yellow'), (165, 'green'), (200, 'teal'),
+                                 (255, 'blue'), (290, 'violet'), (335, 'pink'), (361, 'red')) if deg < top)
+    if name in ('red', 'orange', 'yellow') and light < 0.45 and sat < 0.7:
+        name = 'brown'
+    elif name in ('orange', 'yellow') and light > 0.75:
+        name = 'cream'
+    elif name in ('red', 'orange', 'yellow') and sat < 0.35:
+        name = 'tan'
+    return ('dark ' if light < 0.3 and name != 'brown' else 'pale ' if light > 0.78 and name != 'cream' else '') + name
+
+
+def hex_words(text):
+    """A list of hex colours in a change line becomes plain colour names, once each."""
+    def words(m):
+        names = list(dict.fromkeys(colour_word(h) for h in re.findall(r'#[0-9a-fA-F]{6}', m.group(0))))
+        return ', '.join(names)
+    return re.sub(r'#[0-9a-fA-F]{6}(?:\s*,\s*#[0-9a-fA-F]{6})*', words, text)
+
+
+def prompt_subject(prompt):
+    """The subject a prompt was written for: 'Subject: ...' when it says so, '' for a remix prompt (its subject is the
+    seed's), else its first sentence that is not the format line ('Wide 16:9 desktop wallpaper.')."""
+    p = (prompt or '').replace('\ufffd', "'")
+    m = re.search(r'Subject: (.+?)\.(?: |$)', p)
+    if m:
+        return m.group(1)
+    if re.search(r'\bseed\b|\breference\b', p[:400]):
+        return ''
+    for sent in re.split(r'(?<=\.)\s+', p.strip()):
+        if sent and not re.search(r'wallpaper|background|\b\d+:\d+\b|\bformat\b', sent, re.I):
+            return sent.rstrip('.')
+    return ''
+
+
+def read_run(batch):
+    try:
+        return json.load(open(BASE / batch / 'run.json', encoding='utf-8')) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def subjects_of(batch, stem=None, source=None, depth=0):
+    """What the pictures of a batch (or one picture of it) show. A remix or variations batch whose prompts only say
+    'keep the seed' shows what its source picture showed, so the source is followed, up to four steps back."""
+    rec = read_run(batch)
+    rows = [r for r in runs_rows().get(batch, []) if stem is None or r.get('name') == stem]
+    subs = []
+    if stem is None and isinstance(rec.get('subjects'), dict):
+        for v in rec['subjects'].values():
+            subs += [str(x) for x in v if str(x).strip()]
+    if not subs:
+        subs = [s for s in (prompt_subject(r.get('prompt')) for r in rows) if s]
+    subs = [re.sub(r'^In every image, and above the style notes:\s*', '', s) for s in subs]
+    src = rec.get('source') or source
+    remade = any(re.search(r'\bseed\b', (r.get('prompt') or '')[:600]) for r in rows)
+    if (not subs or remade) and depth < 4 and isinstance(src, dict) and src.get('batch') and src.get('batch') != batch:
+        # a remade picture shows its source's subject; a 'Subject:' of its own is only what was asked on top
+        subs = subjects_of(src['batch'], Path(str(src.get('file') or '')).stem or None, None, depth + 1) + subs
+    return subs
+
+
+def row_change(r, extra=''):
+    """What one remade picture changed, in words: the runs.csv change ('remix: ...'), else the prompt's
+    'change only ...' sentence; hex colours become colour names. The batch's extra text is said once, apart."""
+    c = str(r.get('change') or '')
+    if c.startswith('remix: '):
+        c = c[7:]
+        if extra:
+            c = '; '.join(x for x in c.split('; ') if not extra.startswith(x[:40]))
+    else:
+        m = re.search(r'change only (?:the )?(.+?)(?:\.(?: |$)|$)', r.get('prompt') or '')
+        c = m.group(1) if m else c
+    c = re.sub(r'\s*(?:that suits|to match) the style notes', '', c)
+    c = re.sub(r'^(?:the )?colour palette to these colours, dark to light:', 'colours:', hex_words(c))
+    return clean(c, 140)
+
+
+def batch_content(batch, source=None):
+    """What a batch shows and what changed in it, from its folder: ([subjects], [changes], kind). run.json when the
+    folder has one, else the runs.csv rows (older folders); `source` is the picture it was made from when run.json
+    does not say (older variations batches). Reads only; nothing is written."""
     folder = BASE / batch
     if not batch or '/' in batch or '\\' in batch or not folder.is_dir():
         sys.exit(f'no batch "{batch}"')
-    rec = {}
-    try:
-        rec = json.load(open(folder / 'run.json', encoding='utf-8')) or {}
-    except (OSError, ValueError):
-        pass
-    subs = []
-    for v in (rec.get('subjects') or {}).values() if isinstance(rec.get('subjects'), dict) else []:
-        subs += [str(x) for x in v if str(x).strip()]
-    rows = []
-    runs = BASE / 'runs.csv'
-    if runs.exists():
-        rows = [r for r in csv.DictReader(open(runs, encoding='utf-8')) if r.get('batch') == batch]
-    if not subs:
-        for r in rows:
-            m = re.search(r'Subject: (.+?)\.(?: |$)', r.get('prompt') or '')
-            if m:
-                subs.append(m.group(1))
-    subs = list(dict.fromkeys(clean(s.replace('\ufffd', "'"), 140) for s in subs))[:6]
-    if not subs and rec.get('subject'):
-        subs = [clean(rec['subject'], 140)]
-    if not subs:   # nothing else on record: the style names or the old title
-        subs = [clean(x, 80) for x in ((rec.get('styles') or []) + [rec.get('title') or ''])[:3] if str(x).strip()]
+    rec = read_run(batch)
+    rows = runs_rows().get(batch, [])
     kind = rec.get('kind') or ('variations' if any(folder.glob('seed.*')) else 'batch')
+    subs = subjects_of(batch, source=source)
+    if not subs and rec.get('subject') and kind == 'batch':
+        subs = [str(rec['subject'])]
+    if not subs:   # nothing on record: what the styles look like, else the old title
+        for k in (rec.get('styles') or list(dict.fromkeys(r.get('style') for r in rows if r.get('style'))))[:3]:
+            try:
+                d = json.load(open(ROOT / 'taste' / 'styles' / f'{k}.json', encoding='utf-8'))
+                subs.append(re.split(r'(?<=[.:])\s', str(d.get('description') or ''))[0])
+            except (OSError, ValueError):
+                pass
+        subs = [s for s in subs if s] or [str(rec.get('title') or batch)]
+    subs = list(dict.fromkeys(clean(s.replace('\ufffd', "'"), 140) for s in subs))[:6]
     bits = []
-    if kind == 'remix':
+    if kind in ('remix', 'variations'):
         if 'Redo of' in str(rec.get('title') or ''):
             bits.append('made again with the body fixed')
         else:
-            bits += [str(c) for c in rec.get('changes') or []]
+            bits += [row_change(r, str(rec.get('extra') or '')) for r in rows]
             if rec.get('move'):
-                bits.append(str(rec['move']).replace('-', ' '))
-            if rec.get('extra') or rec.get('change'):
-                bits.append(str(rec.get('extra') or rec.get('change')))
-        if rec.get('model') not in (None, '', 'codex'):
-            bits.append(f'made with {rec["model"]}')
-    elif kind == 'variations':
-        bits += [str(c) for c in rec.get('changes') or []] or [clean((rows[0].get('change') if rows else '') or '', 80)]
-        if rec.get('subject'):
-            bits.append(str(rec['subject']))
-    bits = list(dict.fromkeys(b.strip() for b in bits if b and b.strip()))
-    return subs, clean('; '.join(bits).replace('\ufffd', "'"), 200), kind
+                bits.append('a twist: ' + str(rec['move']).replace('-', ' '))
+            if rec.get('extra'):
+                bits.append('asked for: ' + clean(str(rec['extra']), 120))
+            if kind == 'variations' and rec.get('subject'):
+                bits.append('subject: ' + clean(str(rec['subject']), 120))
+            if not [b for b in bits if b] and rec.get('changes'):
+                bits += [str(c) for c in rec['changes']]
+    bits = list(dict.fromkeys(b.strip() for b in bits if b and b.strip()))[:6]
+    return subs, [b.replace('\ufffd', "'") for b in bits], kind
 
 
 def name_title(raw, fallback=''):
@@ -433,17 +535,26 @@ def name_title(raw, fallback=''):
 
 
 def name_job(a):
-    subs, change, kind = batch_content(a.batch)
+    src = None
+    if a.source and '/' in a.source:
+        sb, sf = a.source.split('/', 1)
+        src = {'batch': sb, 'file': sf}
+    subs, changes, kind = batch_content(a.batch, src)
     parent = clean(a.parent, 80)
+    taken = [clean(t, 60) for t in (a.avoid or '').split('|') if clean(t, 60)][:12]
     if a.dry_run:
         base = clean(subs[0], 40) if subs else a.batch
         t = ' '.join(re.sub(r'[^\w ]', '', base).split()[:2]) or 'Dry run'
-        return {'title': name_title(f'{parent.split(",")[0] if parent else t}{", " + change.split(";")[0][:20] if change and parent else ""} (dry)'),
+        return {'title': name_title(f'{parent.split(",")[0] if parent else t}{", " + changes[0][:20] if changes and parent else ""} (dry)'),
                 'seconds': 0, 'dry_run': True}
-    derived = NAME_DERIVED.format(parent=parent, change=f' What changed: {change}.' if change else '') \
-        if parent or (change and kind != 'batch') else ''
-    text = NAME.format(subjects='\n'.join('- ' + s for s in subs) or '- (nothing on record)', derived=derived,
-                       change_rule=NAME_CHANGE_RULE if derived else '')
+    derived = ''
+    if kind != 'batch' or parent:
+        derived = NAME_DERIVED.format(parent=f'an earlier batch titled "{parent}"' if parent else 'one earlier picture',
+                                      change='\n'.join('- ' + c for c in changes) or '- (not on record)')
+    text = NAME.format(subjects='\n'.join('- ' + s for s in subs), derived=derived,
+                       change_rule=NAME_CHANGE_RULE.replace('the earlier title', 'what the pictures show')
+                       if derived and not parent else NAME_CHANGE_RULE if derived else '',
+                       avoid=NAME_AVOID.format(taken='\n'.join('- ' + t for t in taken)) if taken else '')
     LOCAL[0] = True   # naming never goes to Codex
     answer, secs = ask(f'name:{a.batch}', text)
     t = name_title(parse_json(answer).get('title', ''))
@@ -806,6 +917,8 @@ if __name__ == '__main__':
     nm = sub.add_parser('name')
     nm.add_argument('--batch', required=True, help='the batch folder name; its subjects and what changed are read here')
     nm.add_argument('--parent', default='', help='the title of the batch it was made from (remix, redo, variations)')
+    nm.add_argument('--source', default='', help='<batch>/<file> of the picture it was made from, when run.json does not say')
+    nm.add_argument('--avoid', default='', help='titles taken by related batches, separated by |')
     nm.add_argument('--dry-run', action='store_true')
     nm.add_argument('--local', action='store_true', help='accepted; naming is always local')
     for sp in (s, r, c):

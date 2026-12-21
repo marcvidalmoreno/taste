@@ -112,3 +112,27 @@ def test_the_namer_never_replaces_a_title_marc_wrote():
         assert not any(p.name.endswith('.tmp') for p in BASE.iterdir())
     finally:
         clear()
+
+
+def test_no_two_batches_share_a_title():
+    """22 Dec 2026: on a clash the namer adds what tells the batch apart (model, day, then a number)."""
+    a = app()
+    clear()
+    try:
+        a.set_title(B2, 'Glass dome, warmer light', 'marc')
+        t = a.distinct_title(B1, 'Glass dome, warmer light')
+        assert t != 'Glass dome, warmer light' and t.startswith('Glass dome, warmer light · '), t
+        assert a.distinct_title(B1, 'glass dome, WARMER light').lower() != 'glass dome, warmer light'
+        assert a.distinct_title(B1, 'Something else') == 'Something else'
+        assert a.distinct_title(B2, 'Glass dome, warmer light') == 'Glass dome, warmer light', 'its own title is no clash'
+    finally:
+        clear()
+
+
+def test_the_namer_reads_colours_as_words():
+    import sys
+    sys.path.insert(0, str(COPY / 'scripts'))
+    import codex_text
+    line = 'the colour palette to these colours, dark to light: #2a221f, #7c6256, #b69983, #e2ccb9, #fbf9f6'
+    assert codex_text.hex_words(line) == 'the colour palette to these colours, dark to light: brown, tan, cream, white'
+    assert codex_text.colour_word('#0f1f4a') == 'dark blue' and codex_text.colour_word('#808080') == 'grey'

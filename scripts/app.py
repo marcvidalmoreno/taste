@@ -946,6 +946,12 @@ def auto_title(batch, depth=0):
     cmd = [PY, '-I', str(ROOT / 'scripts' / 'codex_text.py'), 'name', '--batch', batch, '--local']
     if parent_title:
         cmd += ['--parent', parent_title]
+    src = lineage().get(batch) or {}
+    if src.get('batch') and src.get('file'):
+        cmd += ['--source', f"{src['batch']}/{src['file']}"]
+    taken = related_titles(batch)
+    if taken:
+        cmd += ['--avoid', '|'.join(taken)]
     if DRY_RUN:
         cmd.append('--dry-run')
     r, out = None, {}
@@ -962,7 +968,35 @@ def auto_title(batch, depth=0):
         return False
     if not is_batch(batch):   # deleted while the model thought
         return False
-    return bool(set_title(batch, got, 'auto'))
+    return bool(set_title(batch, distinct_title(batch, got), 'auto'))
+
+
+def related_titles(batch, most=12):
+    """Titles the model must not repeat (22 Dec 2026): the batch it was made from and the other batches made from the
+    same one (the same remix on another model, a second remix of the same picture)."""
+    lin = lineage()
+    parent = (lin.get(batch) or {}).get('batch')
+    out = [title_of(parent)] if parent else []
+    out += [title_of(b) for b, src in lin.items() if parent and b != batch and src.get('batch') == parent]
+    return list(dict.fromkeys(t for t in out if t))[:most]
+
+
+def distinct_title(batch, title):
+    """No two batches share a title (22 Dec 2026): on a clash, add what tells this batch apart, in this order: the
+    image model (when not GPT Image), the day it was made, then a number."""
+    taken = {clean(v.get('title'), 60).lower() for b, v in read_titles().items() if b != batch}
+    if title.lower() not in taken:
+        return title
+    model = (run_record(batch) or {}).get('model') or ''
+    badge = (MODELS.get(model) or {}).get('badge', '') if model not in ('', 'codex') else ''
+    m = re.match(r'(\d{4})-(\d{2})-(\d{2})', batch)
+    day = f"{int(m.group(3))} {time.strftime('%b', time.strptime(m.group(2), '%m'))}" if m else ''
+    tails = [t for t in (badge, day, f'{badge} {day}'.strip() if badge and day else '') if t]
+    for tail in tails + [str(n) for n in range(2, 100)]:
+        t = clean(f'{title} · {tail}', 60)
+        if t.lower() not in taken:
+            return t
+    return title
 
 
 def next_to_name():
