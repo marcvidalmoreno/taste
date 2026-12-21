@@ -1,8 +1,7 @@
 // New run: make images with my styles from the page instead of from chat.
 //   #/new                     a batch: one or more styles, N images each, fresh subjects
-//   #/new?mode=one            one image (or a few) from one style and a subject I write
 //   #/new?style=a,b           start with exactly these styles picked (from the Taste page or a batch)
-//   Palette only (24 Nov 2026): One image without a style: pick a palette, write what you want, Codex writes the prompt
+//   One image and Palette only were removed (21 Dec 2026): a batch of one style covers them.
 //   Experimental (23 Nov 2026): a batch switch for bolder subjects, new palettes and a wildcard on all but the first image
 // The form survives leaving the page (sessionStorage), so a look at another batch never loses a half-made run.
 // Nothing spends until "Start": the preview prints the exact prompts for free, the cost is always in view.
@@ -17,20 +16,17 @@ const RATIO_HINT = {
   mixed: 'Wide, portrait, square, wide in turn: one batch shows how the style holds up in each shape.',
   wide: '16:9, desktop and Teams backgrounds.', portrait: '4:5, LinkedIn posts and phones.', square: '1:1, LinkedIn posts.',
 };
-const fresh = () => ({ mode: 'batch', styles: [], n: 4, ratio: 'mixed', wildcards: true, experimental: false, useKept: true, subjects: {}, hints: {}, name: '',
-  one: { style: '', subject: '', ratio: 'wide', n: 1, palOnly: false, palette: [], palFrom: '', text: '', prompt: '', summary: '' } });
-const PAL = '__palette';
+const fresh = () => ({ styles: [], n: 4, ratio: 'mixed', wildcards: true, experimental: false, useKept: true, subjects: {}, hints: {}, name: '' });
 
 let kept = {};   // style -> how many images are kept as examples
-let state, all, view, alw = null, filter = '', writing = {}, unsub = null, composing = false;
+let state, all, view, alw = null, filter = '', writing = {}, unsub = null;
 
 export async function renderNewRun(el, query) {
   view = el;
   view.replaceChildren(h('p', { 'aria-busy': 'true' }, 'Loading the styles…'));
   all = await styles();
   try { state = { ...fresh(), ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch { state = fresh(); }
-  state.one = { ...fresh().one, ...state.one };
-  if (query.get('mode') === 'one' || query.get('mode') === 'batch') state.mode = query.get('mode');
+  delete state.mode; delete state.one;   // left in a form saved before One image was removed
   // Coming from a style ("New run" on Taste, a batch, a new style): start with exactly those styles, in view.
   // A key the cached list doesn't know yet means the list is stale: read it again once.
   let pre = (query.get('style') || '').split(',').filter(Boolean);
@@ -39,15 +35,12 @@ export async function renderNewRun(el, query) {
   // The saved form can name a style that was since renamed or deleted: drop it, or the form can't draw (25 Nov 2026).
   const before = state.styles.length;
   state.styles = state.styles.filter((k) => all[k]);
-  if (!all[state.one.style]) state.one.style = '';
   if (state.styles.length !== before) save();
   if (pre.length) {
     filter = '';
-    if (state.mode === 'one') state.one.style = pre[0];
-    else state.styles = pre;
+    state.styles = pre;
     save();
   }
-  if (!state.one.style) state.one.style = state.styles[0] || Object.keys(all)[0];
   document.title = 'New run · taste';
   resetPreselect();
   kept = await api('kept').then((d) => d.counts).catch(() => ({}));
@@ -58,7 +51,7 @@ export async function renderNewRun(el, query) {
 }
 
 const save = () => sessionStorage.setItem(KEY, JSON.stringify(state));
-const total = () => (state.mode === 'one' ? state.one.n : state.styles.length * state.n);   // per model
+const total = () => state.styles.length * state.n;   // per model
 // Several models (26 Nov 2026): the same run once per model, each its own batch.
 const many = () => models().length;
 const modelsLine = () => (many() > 1 ? ` Made with ${many()} models: ${models().map((m) => MODELS[m].badge).join(', ')}, one batch each (${plural(total() * many(), 'image')} in all).` : '');
@@ -74,10 +67,7 @@ function draw() {
   view.replaceChildren(h('div', { class: 'newrun' },
     h('header', { class: 'grid-head' },
       h('hgroup', {}, h('h1', {}, 'New run'),
-        h('p', {}, 'Runs wait in a queue and go one at a time. Nothing is spent until you press Start.')),
-      h('nav', { class: 'filters', 'aria-label': 'Kind of run' },
-        h('a', { href: '#/new?mode=batch', 'aria-current': state.mode === 'batch' ? 'page' : null }, 'Batch'),
-        h('a', { href: '#/new?mode=one', 'aria-current': state.mode === 'one' ? 'page' : null }, 'One image'))),
+        h('p', {}, 'Runs wait in a queue and go one at a time. Nothing is spent until you press Start.'))),
     h('div', { class: 'newrun-cols' }, form, summary)));
   drawForm();
   drawSummary();
@@ -88,7 +78,7 @@ function draw() {
 
 function drawForm(focusSel) {
   const keep = focusSel || selectorOf(document.activeElement);
-  form.replaceChildren(...(state.mode === 'one' ? oneForm() : batchForm()).filter(Boolean));   // no stray "null" when a part is hidden
+  form.replaceChildren(...batchForm().filter(Boolean));   // no stray "null" when a part is hidden
   if (keep) form.querySelector(keep)?.focus();
 }
 
@@ -248,109 +238,6 @@ function useExamples(k) {
   drawSummary();
 }
 
-// ---------------------------------------------------------------- one image
-
-function oneForm() {
-  const o = state.one;
-  const keys = Object.keys(all).sort((a, b) => all[a].name.localeCompare(all[b].name));
-  const st = all[o.style];
-  return [
-    h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'Style'),
-      h('div', { class: 'nr-row' },
-        h('select', { 'data-focus': 'one-style', 'aria-label': 'Style', onChange: (e) => {
-          o.palOnly = e.target.value === PAL;
-          if (!o.palOnly) o.style = e.target.value;
-          save(); drawForm(); drawSummary(); } },
-          h('option', { value: PAL, selected: o.palOnly }, 'No style · palette only'),
-          keys.map((k) => h('option', { value: k, selected: !o.palOnly && k === o.style }, all[k].name))),
-        !o.palOnly && st && h('span', { class: 'swatches big', 'aria-hidden': 'true' }, (st.palette || []).map((c) => h('i', { style: { background: c } })))),
-      o.palOnly ? h('p', { class: 'muted small' }, 'No style rules: Codex writes the whole prompt from your words, in the palette you pick.')
-        : st?.description && h('p', { class: 'muted small' }, st.description)),
-    ...(o.palOnly ? paletteParts() : [keptTick(o.style ? [o.style] : []),
-    h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'Subject'),
-      h('textarea', { rows: 3, maxlength: 200, 'data-focus': 'one-subject', 'aria-label': 'Subject',
-        placeholder: (st?.subjects || []).slice(0, 1).map((x) => `e.g. ${x}`).join('') || 'What the image shows',
-        onInput: (e) => { o.subject = e.target.value; save(); drawStart(); } }, o.subject),
-      st?.subjects?.length > 0 && h('details', { class: 'small' },
-        h('summary', {}, "The style's example subjects"),
-        h('ul', { class: 'plain examples-list' }, st.subjects.map((x) => h('li', {},
-          h('button', { class: 'ghost small', onClick: () => { o.subject = x; save(); drawForm('[data-focus="one-subject"]'); drawStart(); } }, x))))))]),
-    h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'Images'),
-      h('div', { class: 'nr-grid' },
-        h('div', {}, h('span', { class: 'nr-label' }, 'How many'), stepper(o.n, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (v) => { o.n = v; }, 'one-n')),
-        h('div', {}, h('span', { class: 'nr-label' }, 'Shape'),
-          ratioSeg(o.ratio, { wide: 'Wide', portrait: 'Portrait', square: 'Square' }, (v) => { o.ratio = v; }, 'one-ratio'))),
-      h('p', { class: 'muted small' }, RATIO_HINT[o.ratio] + (o.n > 1 ? ' Same prompt each time: Codex varies the result on its own.' : ''))),
-  ];
-}
-
-// Palette only: the palettes of my styles to pick from, my own words, and the prompt Codex writes from them.
-function paletteParts() {
-  const o = state.one;
-  const keys = Object.keys(all).filter((k) => (all[k].palette || []).length >= 2).sort((a, b) => all[a].name.localeCompare(all[b].name));
-  const shown = keys.filter((k) => !filter || all[k].name.toLowerCase().includes(filter.toLowerCase()));
-  const pick = (k) => {
-    if (o.palFrom === k) return;
-    o.palFrom = k; o.palette = [...all[k].palette]; o.prompt = ''; o.summary = '';   // the old prompt names the old colours
-    save(); drawForm(`[data-focus="pal-${k}"]`); drawSummary();
-  };
-  return [
-    h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'Palette ', h('span', { class: 'muted' }, o.palFrom && all[o.palFrom] ? `· from ${all[o.palFrom].name}` : '· pick one')),
-      keys.length > 8 && h('div', { class: 'nr-row' },
-        h('input', { type: 'search', placeholder: 'Filter palettes by style', value: filter, 'aria-label': 'Filter palettes', 'data-focus': 'filter',
-          onInput: (e) => { filter = e.target.value; drawForm(); } })),
-      h('div', { class: 'style-picker', role: 'radiogroup', 'aria-label': 'Palette' },
-        shown.map((k) => h('button', { type: 'button', class: 'style-chip', role: 'radio', 'aria-checked': String(o.palFrom === k),
-          'aria-pressed': String(o.palFrom === k), 'data-focus': 'pal-' + k, onClick: () => pick(k), title: all[k].palette.join(' ') },
-        h('span', { class: 'swatches', 'aria-hidden': 'true' }, all[k].palette.slice(0, 7).map((c) => h('i', { style: { background: c } }))),
-        h('span', {}, all[k].name))),
-        !shown.length && h('p', { class: 'muted small' }, 'No palette matches.'))),
-    h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'What you want'),
-      h('textarea', { rows: 3, maxlength: 600, 'data-focus': 'pal-text', 'aria-label': 'What the image shows',
-        placeholder: 'In your own words: what it shows, and any feel or medium you have in mind',
-        onInput: (e) => { o.text = e.target.value; save(); drawStart(); syncWrite(); } }, o.text),
-      h('div', { class: 'nr-row' },
-        h('button', { class: 'secondary outline small-btn', 'data-focus': 'pal-write', disabled: composing || !o.text.trim() || !o.palette.length,
-          'aria-busy': composing ? 'true' : null, onClick: () => compose().catch(showError),
-          title: 'Codex writes the prompt now (about 15 s), so you can read and edit it before Start' },
-        composing ? 'Writing the prompt…' : o.prompt ? 'Write it again' : 'Write the prompt now'),
-        !o.prompt && h('small', { class: 'muted' }, 'Or just press Start: Codex writes it first.'))),
-    o.prompt && h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'The prompt ', h('span', { class: 'muted' }, '· edit freely')),
-      h('textarea', { rows: 6, maxlength: 4000, 'data-focus': 'pal-prompt', 'aria-label': 'The prompt',
-        onInput: (e) => { o.prompt = e.target.value; save(); drawStart(); } }, o.prompt),
-      o.summary && h('p', { class: 'muted small' }, `Codex added: ${o.summary}`)),
-  ];
-}
-
-// Typing never redraws the form (it would steal the caret): only the write button follows the text.
-function syncWrite() {
-  const b = form.querySelector('[data-focus="pal-write"]');
-  if (b) b.disabled = composing || !state.one.text.trim() || !state.one.palette.length;
-}
-
-async function compose() {
-  const o = state.one;
-  composing = true;
-  drawForm('[data-focus="pal-write"]');
-  drawStart();
-  try {
-    const r = await api('text/compose', { method: 'POST', body: { text: o.text, palette: o.palette, ratio: o.ratio } });
-    o.prompt = r.prompt; o.summary = r.summary || '';
-    save();
-    return r;
-  } finally {
-    composing = false;
-    drawForm(o.prompt ? '[data-focus="pal-prompt"]' : '[data-focus="pal-write"]');
-    drawStart();
-  }
-}
-
 // ---------------------------------------------------------------- small controls
 
 // Steps through a list of allowed values (one at a time up to 8, then bigger jumps).
@@ -376,27 +263,23 @@ function ratioSeg(value, options, set, id) {
 function drawSummary() {
   if (!summary) return;
   const n = total();
-  const codexStyles = state.mode === 'batch' ? state.styles.filter((k) => lines(k).length < state.n).length : 0;
-  previewBtn = h('button', { class: 'secondary outline', onClick: preview, disabled: state.mode !== 'batch' || !state.styles.length,
-    title: state.mode === 'batch' ? 'The exact prompts, printed without running Codex' : 'One image: the prompt is the style block plus your subject' }, 'Preview the prompts (free)');
+  const codexStyles = state.styles.filter((k) => lines(k).length < state.n).length;
+  previewBtn = h('button', { class: 'secondary outline', onClick: preview, disabled: !state.styles.length,
+    title: 'The exact prompts, printed without running Codex' }, 'Preview the prompts (free)');
   startBtn = h('button', { class: 'start', onClick: () => start() });
   // Run now (20 Dec 2026): only while something runs or waits; it goes first, the run going steps aside after its image.
   nowBtn = h('button', { class: 'secondary outline run-now', onClick: () => start(true), hidden: true,
     title: 'First in the queue: the run going finishes the image it is on, waits, and goes on by itself after this one' }, 'Run now');
   summary.replaceChildren(
     h('h2', {}, 'This run'),
-    state.mode === 'batch'
-      ? h('p', { class: 'small' }, state.styles.length
-        ? `${state.experimental ? 'Experimental: ' : ''}${plural(state.styles.length, 'style')} × ${state.n} = ${plural(n, 'image')}, ${RATIOS[state.ratio].toLowerCase()} shapes${state.experimental ? ', new palettes, bolder subjects' : state.wildcards && state.n > 1 ? ', one wildcard each' : ''}.`
-        : 'Pick at least one style.', state.styles.length ? modelsLine() : '')
-      : h('p', { class: 'small' }, state.one.palOnly
-        ? `${plural(n, 'image')}, palette only${state.one.palFrom && all[state.one.palFrom] ? ` (${all[state.one.palFrom].name})` : ''}, ${state.one.ratio}.`
-        : `${plural(n, 'image')} in ${all[state.one.style]?.name || '…'}, ${state.one.ratio}.`, modelsLine()),
+    h('p', { class: 'small' }, state.styles.length
+      ? `${state.experimental ? 'Experimental: ' : ''}${plural(state.styles.length, 'style')} × ${state.n} = ${plural(n, 'image')}, ${RATIOS[state.ratio].toLowerCase()} shapes${state.experimental ? ', new palettes, bolder subjects' : state.wildcards && state.n > 1 ? ', one wildcard each' : ''}.`
+      : 'Pick at least one style.', state.styles.length ? modelsLine() : ''),
     costBlock(alw, n, { onRoute: drawSummary, style: runStyle(), multi: true,
       extra: codexStyles ? (isLocalOnly() ? `The local model writes the missing subjects first: about 20 s for each of ${plural(codexStyles, 'style')}, no tokens.`
         : `Codex writes the missing subjects first: about 15 s for each of ${plural(codexStyles, 'style')}.`) : '' }),
     h('p', { class: 'muted small' }, `Images land in ${many() > 1 ? 'one folder per model, ' : ''}generated/codex/<date>-<name>${many() > 1 ? '-<model>' : FOLDER_END[model()] || ''}/ (kept off GitHub). You get a message here, and on your desktop if you allow it, when they are ready.`),
-    h('div', { class: 'nr-actions' }, startBtn, nowBtn, state.mode === 'batch' && previewBtn),
+    h('div', { class: 'nr-actions' }, startBtn, nowBtn, previewBtn),
     h('p', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter'), ' starts'));
   drawStart();
 }
@@ -404,18 +287,14 @@ function drawSummary() {
 // Folder endings per model (scripts/app.py model_end), so a batch's model shows in Explorer too.
 const FOLDER_END = { cloudflare: '-flux', klein: '-flux-local', zimage: '-zimage', playground: '-playground',
   dreamshaper: '-dreamshaper', juggernaut: '-juggernaut', zavychroma: '-zavychroma', animagine: '-animagine' };
-// The style whose default model "Made with" picks: the one style of this run (none for several or palette only).
+// The style whose default model "Made with" picks: the one style of this run (none for several).
 function runStyle() {
-  if (state.mode === 'one') return state.one.palOnly ? '' : state.one.style;
   return state.styles.length === 1 ? state.styles[0] : '';
 }
 
 function blocker() {
   if (routeBlocker(alw, true)) return routeBlocker(alw, true);
-  if (state.mode === 'batch') return !state.styles.length ? 'Pick at least one style.' : '';
-  const o = state.one;
-  if (o.palOnly) return composing ? 'Writing the prompt…' : !o.palette.length ? 'Pick a palette.' : !o.text.trim() && !o.prompt.trim() ? 'Write what you want.' : '';
-  return !o.subject.trim() ? 'Write a subject.' : '';
+  return !state.styles.length ? 'Pick at least one style.' : '';
 }
 
 function drawStart() {
@@ -429,15 +308,10 @@ function drawStart() {
   startBtn.title = why;
   startBtn.textContent = why ? why
     : alw?.dry_run ? `Dry run: ${plural(n, 'image')}, nothing spent`
-    : busy ? `Add to queue · ${plural(n, 'image')}` : `Start${state.mode === 'batch' && state.experimental ? ' experimental' : ''} · make ${plural(n, 'image')}`;
+    : busy ? `Add to queue · ${plural(n, 'image')}` : `Start${state.experimental ? ' experimental' : ''} · make ${plural(n, 'image')}`;
 }
 
 function body() {
-  if (state.mode === 'one') {
-    const o = state.one;
-    if (o.palOnly) return { kind: 'single', model: model(), models: models(), style: '', palette: o.palette, text: o.text, prompt: o.prompt, ratio: o.ratio, n: o.n };
-    return { kind: 'single', model: model(), models: models(), style: o.style, subject: o.subject, ratio: o.ratio, n: o.n, use_kept: state.useKept && !!kept[o.style] };
-  }
   return { kind: 'batch', model: model(), models: models(), styles: state.styles, n: state.n, ratio: state.ratio, wildcards: state.wildcards, experimental: state.experimental, name: state.name, use_kept: state.useKept,
     subjects: Object.fromEntries(state.styles.map((k) => [k, lines(k)])), hints: state.hints };
 }
@@ -447,17 +321,12 @@ async function start(now = false) {
   startBtn.setAttribute('aria-busy', 'true');
   startBtn.disabled = true;
   try {
-    if (state.mode === 'one' && state.one.palOnly && !state.one.prompt.trim()) {   // Start without a prompt yet: Codex writes it first
-      await compose();
-      startBtn.setAttribute('aria-busy', 'true');
-      startBtn.disabled = true;
-    }
     const res = await enqueueRun(body(), { go: '#/', now });
     const title = res.queue?.find((q) => q.id === res.queued_id)?.title || res.title || 'the run';
     toast(now ? `Runs next: ${title}. The run going finishes the image it is on, then goes on after it.` : res.runs > 1 ? `Queued ${res.runs} batches, one per model: ${title.replace(/ · .*$/, '')}`
       : res.position <= 1 ? `Started: ${title}` : `Queued, number ${res.position} in line: ${title}`);
     // The subjects and name were for this run: clear them, keep the styles and settings for the next one.
-    if (state.mode === 'batch') { state.subjects = {}; state.name = ''; } else { state.one.subject = ''; state.one.text = ''; state.one.prompt = ''; state.one.summary = ''; }
+    state.subjects = {}; state.name = '';
     save();
   } catch (err) {
     startBtn.removeAttribute('aria-busy');

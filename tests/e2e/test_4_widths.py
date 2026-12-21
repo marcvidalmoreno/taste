@@ -4,7 +4,7 @@ import pytest
 from conftest import go
 from test_1_pages import PAGES
 
-ADDRESSES = [lst[0] for lst in PAGES.values()] + [PAGES['b'][2], PAGES['gallery'][1], '/new?mode=one']
+ADDRESSES = [lst[0] for lst in PAGES.values()] + [PAGES['b'][2], PAGES['gallery'][1]]
 
 
 @pytest.mark.parametrize('width,height', [(1920, 1080), (768, 1024)])

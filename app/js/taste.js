@@ -71,7 +71,6 @@ function styleCard(key, s, imgs) {
       h('div', { class: 'style-title' },
         h('h2', {}, s.name),
         h('a', { href: '#/new?mode=batch&style=' + encodeURIComponent(key), role: 'button', class: 'secondary outline small-btn' }, 'New run'),
-        h('a', { href: '#/new?mode=one&style=' + encodeURIComponent(key), class: 'small' }, 'One image'),
         h('button', { class: 'secondary outline small-btn', onClick: () => openStyleEdit({ style: key, onApplied: () => renderTaste(document.getElementById('view'), key) }) }, 'Change this style…'),
         h('button', { class: 'secondary outline small-btn', title: 'Make a new style from this one', onClick: () => openFork({ style: key,
           onCreated: (k) => renderTaste(document.getElementById('view'), k || undefined) }) }, 'Fork…'),

@@ -19,7 +19,7 @@ PAGES = {
     'models': ['/models', '/models/quiet-meadow'],
     'guide': ['/guide', '/guide/models'],
     'about': ['/about'],
-    'new': ['/new?mode=batch', '/new?mode=one'],
+    'new': ['/new?mode=batch', '/new'],
 }
 ADDRESSES = [a for lst in PAGES.values() for a in lst]
 

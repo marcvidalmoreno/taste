@@ -400,21 +400,18 @@ def test_new_run_experimental_switch_is_above_the_styles(page, watch):
     watch.assert_clean('experimental switch')
 
 
-def test_new_run_one_image_queues_a_dry_run(page, watch):
+def test_new_run_has_no_one_image_left(page, watch):
+    # One image was removed (21 Dec 2026): a form saved with mode "one" still opens the batch form, and no link offers it.
+    page.add_init_script("sessionStorage.setItem('taste-newrun', JSON.stringify({mode: 'one', one: {style: 'quiet-meadow', subject: 'x'}}));")
     go(page, '/new?mode=one')
-    page.fill('textarea[aria-label="Subject"]', 'a small boat in fog')
-    page.click('button.start:not([disabled])')
-    wait_until(lambda: any(queued_titles(page)), 'the run to be queued')
-    watch.assert_clean('new run (one)')
-    quiet(page)
-
-
-def test_new_run_without_a_style_uses_a_palette(page, watch):
-    go(page, '/new?mode=one')
-    page.select_option('select[aria-label="Style"]', label='No style · palette only')
-    page.wait_for_selector('text=No style rules')
-    assert_no_bad_text(page, 'palette only')
-    watch.assert_clean('palette only')
+    page.wait_for_selector('button.style-chip')
+    assert page.locator('text=One image').count() == 0
+    assert page.locator('select[aria-label="Style"]').count() == 0
+    assert_no_bad_text(page, 'new run after one image')
+    go(page, '/taste')
+    page.wait_for_selector('.style-card')
+    assert page.locator('a[href*="mode=one"]').count() == 0
+    watch.assert_clean('no one image')
 
 
 def test_new_run_with_two_models_queues_one_batch_each(page, watch):
