@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup – family view in the large view (21 Dec 2026)</title>
+<style>
+/* Same neutral dark tokens as app/app.css: no hue near the images. */
+:root {
+  --bg: #161616; --text: #e4e4e4; --muted: #9a9a9a; --line: #2c2c2c;
+  --surface: #1d1d1d; --surface-2: #242424; --frame: #101010; --border: #3a3a3a;
+  --keep: #2f9e7a; --no: #d9567f; --radius: .5rem;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0c0c0c; color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+kbd { font: .72rem/1 ui-monospace, Consolas, monospace; padding: .15rem .3rem; border-radius: .25rem;
+      background: #2a2a2a; border: 1px solid #3a3a3a; color: #c8c8c8; }
+.muted { color: var(--muted); }
+.small { font-size: .82rem; }
+:focus-visible { outline: 2px solid #cfcfcf; outline-offset: 2px; }
+
+/* ---------- the mockup's own header (outside the app frame) ---------- */
+.doc { width: 1280px; margin: 0 auto; padding: 1.2rem 0 1rem; display: grid; gap: .6rem; }
+.doc h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.doc .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; padding: .35rem 1rem; border-radius: 999px; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--text); color: #111; font-weight: 600; }
+.why-line { margin: 0; max-width: 1100px; }
+.why-line b { font-weight: 600; }
+.opt { display: inline-flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .88rem; }
+
+/* ---------- the app frame, 1280 wide ---------- */
+.app { width: 1280px; height: 780px; margin: 0 auto 2rem; background: var(--bg); border: 1px solid #262626;
+       border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr);
+       grid-template-columns: minmax(0, 1fr) 380px; }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; padding: .55rem 1rem;
+          border-bottom: 1px solid var(--line); font-size: .9rem; }
+.topbar .spacer { flex: 1; }
+.topbar .seg button { padding: .2rem .8rem; font-size: .85rem; }
+.ghost { background: none; border: 0; color: var(--muted); padding: .3rem .5rem; border-radius: .35rem; }
+.ghost:hover { background: var(--surface-2); color: var(--text); }
+
+.stage { position: relative; background: var(--frame); display: grid; min-height: 0; }
+.canvas { position: relative; display: grid; place-items: center; padding: 1.25rem 4rem; min-height: 0; }
+.pic { height: 100%; max-height: 640px; aspect-ratio: 4 / 5; border-radius: 2px; position: relative; overflow: hidden; }
+.nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: .4rem;
+       background: rgba(255,255,255,.04); color: #bbb; font-size: 1.6rem; }
+.nav:hover { background: rgba(255,255,255,.1); color: #fff; }
+.nav.prev { left: .6rem; } .nav.next { right: .6rem; }
+.badge { position: absolute; top: .6rem; left: .6rem; font-size: .75rem; padding: .15rem .5rem; border-radius: .25rem;
+         background: rgba(0,0,0,.6); color: #ddd; }
+.back { position: absolute; top: .9rem; right: 1rem; }
+
+/* ---------- panel ---------- */
+.panel { border-left: 1px solid var(--line); overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.panel-head { display: flex; align-items: baseline; gap: .6rem; }
+.panel-head h2 { margin: 0; font-size: 1.05rem; }
+.panel-head .kind { margin-left: auto; font-size: .78rem; color: var(--muted); }
+section h3 { margin: 0 0 .6rem; font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.marks { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.mark-btn { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            display: flex; align-items: center; justify-content: center; gap: .5rem; height: 40px; }
+.btn { background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: .4rem .8rem; font-size: .9rem;
+       color: #c8c8c8; display: inline-flex; align-items: center; gap: .4rem; }
+.btn:hover { border-color: #666; color: var(--text); background: var(--surface); }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* Now: the list as it is today */
+.hist { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; font-size: .88rem; }
+.hist li { display: flex; gap: .6rem; align-items: center; }
+.hist i { width: 30px; aspect-ratio: 4 / 5; border-radius: 2px; flex: none; }
+
+/* A: family column in the panel */
+.fam { list-style: none; margin: 0; padding: 0; position: relative; }
+.fam li { display: grid; grid-template-columns: 64px 1fr; gap: .75rem; align-items: center; position: relative; }
+.fam li + li { margin-top: 1.6rem; }
+.fam li + li::before { /* connector from the step above */
+  content: ""; position: absolute; left: 31px; top: -1.6rem; height: 1.6rem; width: 2px; background: #3a3a3a; }
+.fam .thumb { width: 64px; aspect-ratio: 4 / 5; border-radius: 3px; border: 0; padding: 0; display: block;
+              outline: 1px solid rgba(255,255,255,.06); }
+.fam .thumb:hover { outline-color: #777; }
+.fam .lost { background: repeating-linear-gradient(135deg, #1d1d1d 0 6px, #232323 6px 12px); outline: 1px dashed #555;
+             display: grid; place-items: center; color: var(--muted); font-size: 1.2rem; }
+.fam .txt { font-size: .86rem; line-height: 1.35; min-width: 0; }
+.fam .txt b { font-weight: 600; display: block; }
+.fam .asked { color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+.fam li.here .thumb { width: 64px; outline: 2px solid var(--text); outline-offset: 2px; }
+.fam li.viewing:not(.here) .thumb { outline: 2px dashed #bbb; outline-offset: 2px; }
+.fam .tag { font-size: .72rem; color: #111; background: var(--text); border-radius: 999px; padding: 0 .45rem; margin-left: .3rem; font-weight: 600; }
+.kids { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.kids button { border: 0; background: none; padding: 0; text-align: left; font-size: .78rem; color: var(--muted); line-height: 1.3; }
+.kids i { display: block; aspect-ratio: 4 / 5; border-radius: 3px; margin-bottom: .3rem; outline: 1px solid rgba(255,255,255,.06); }
+.kids button:hover i { outline-color: #777; }
+.kids b { color: var(--text); font-weight: 600; display: block; }
+
+/* B: the family as a tree in the stage */
+.tree > * { flex-shrink: 0; }
+.tree { overflow-y: auto; padding: 1.5rem 2rem 2.5rem; display: flex; flex-direction: column; align-items: center; }
+.gen { display: flex; justify-content: center; gap: 2.5rem; position: relative; }
+.node { border: 0; padding: 0; background: none; display: grid; justify-items: center; gap: .35rem; font-size: .78rem; color: var(--muted); }
+.node i { display: block; width: 92px; aspect-ratio: 4 / 5; border-radius: 3px; outline: 1px solid rgba(255,255,255,.06); }
+.node:hover i { outline-color: #777; }
+.node.side i { width: 64px; opacity: .55; }
+.node.side { position: absolute; left: calc(100% + 2.5rem); top: 50%; transform: translateY(-50%); width: max-content; }
+.link { width: 2px; height: 2.6rem; background: #3a3a3a; position: relative; margin: .4rem 0; }
+.link span { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: .8rem; color: var(--muted); }
+.link span b { color: #c8c8c8; font-weight: 600; font-style: normal; }
+.hero { position: relative; }
+.hero i { display: block; width: 300px; aspect-ratio: 4 / 5; border-radius: 3px; outline: 2px solid var(--text); outline-offset: 3px; }
+.hero .meta { position: absolute; left: calc(100% + 1.5rem); top: 0; width: 240px; font-size: .86rem; display: grid; gap: .5rem; }
+.hero .meta h4 { margin: 0; font-size: 1rem; }
+.kidrow { display: flex; gap: 1.25rem; justify-content: center; }
+.kidrow .node i { width: 110px; }
+.fork { width: 460px; height: 1.6rem; border: 2px solid #3a3a3a; border-bottom: 0; border-radius: 6px 6px 0 0; margin-top: -.1rem; }
+.label-up { font-size: .8rem; color: var(--muted); margin: 1.2rem 0 .5rem; }
+
+.note { width: 1280px; margin: -1rem auto 2.5rem; color: var(--muted); font-size: .85rem; }
+.note ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <h1>Large view – how an image grew: which family view?</h1>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Variant">
+      <button data-v="now">Now</button>
+      <button data-v="a" aria-pressed="true">A · Family in the panel</button>
+      <button data-v="b">B · Family as a tree</button>
+    </div>
+    <label class="opt"><input type="checkbox" id="lost"> Edge case: an earlier version is gone</label>
+  </div>
+  <p class="why-line muted" id="why"></p>
+</div>
+
+<div class="app" id="app"></div>
+
+<div class="note">
+  Mockup only: colours stand in for images, nothing is saved. Click any small image to view it large; ← → step through the line, oldest to newest, then the
+  images made from it. Inspired by Artbreeder's lineage page (vertical chain, "you are here" large, children below), kept in taste's neutral look.
+  <ul>
+    <li>Data exists already: <code>get_history</code> gives the line up, <code>lineage()</code> gives the children (today only per batch).</li>
+    <li>Not shown: other images in the same batch as each step (siblings). They would add a third axis; left out on purpose.</li>
+  </ul>
+</div>
+
+<script>
+const WHY = {
+  now: '<b>Now:</b> "How it got here" is a list of 30 px thumbs under the panel. You see the steps, but not the change: the images are too small to compare, and judging a step means clicking it and remembering the one before (working memory, change blindness). Children are only on the batch page.',
+  a: '<b>A:</b> the same panel, the line drawn as a column. 64 px thumbs joined by a line read as one path (Gestalt: connectedness, common region), what you asked sits on each step, the current image has a solid ring and what you are viewing a dashed one. Images made from it sit below, so the image is a point in a line, not an end. Cost: the panel gets longer; rating stays on top so it is not pushed away.',
+  b: '<b>B:</b> a Family switch (<kbd>F</kbd>) turns the stage into the tree, like Artbreeder: ancestors above, this image large in the middle, children below, side branches faded. The whole story in one look, and the eye reads top to bottom as time. Cost: you leave the large image to see it, and a second mode to learn.',
+};
+
+// Placeholder "images": gradients that drift step to step, like a real line of remixes.
+const G = {
+  ref:  'radial-gradient(circle at 50% 38%,#c9b8a6 0 16%,transparent 17%),linear-gradient(170deg,#4d5866,#8b8f98 60%,#2c2f36)',
+  b1:   'radial-gradient(circle at 50% 38%,#b9a6c9 0 16%,transparent 17%),linear-gradient(170deg,#1d1f3a,#5a4a8a 55%,#16142a)',
+  r1:   'radial-gradient(circle at 50% 40%,#8fa0c0 0 15%,transparent 16%),repeating-linear-gradient(100deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px),linear-gradient(170deg,#0e1630,#2b3d6a 60%,#0a0f1e)',
+  v1:   'radial-gradient(circle at 50% 40%,#e2b98a 0 16%,transparent 17%),repeating-linear-gradient(100deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px),linear-gradient(170deg,#2a1c22,#8a5a3a 60%,#1e140f)',
+  now:  'radial-gradient(circle at 50% 48%,#ecc59a 0 30%,transparent 31%),linear-gradient(170deg,#2e1d18,#9a643c 60%,#1e130d)',
+  side: 'radial-gradient(circle at 50% 40%,#8fc0b8 0 15%,transparent 16%),linear-gradient(170deg,#0e2a2a,#2b6a62 60%,#0a1e1c)',
+  k1:   'radial-gradient(circle at 50% 48%,#ecd2b4 0 30%,transparent 31%),linear-gradient(170deg,#3a2a24,#a88466 60%,#2a1e18)',
+  k2:   'radial-gradient(circle at 50% 48%,#f0c08a 0 22%,transparent 23%),linear-gradient(180deg,#d9a35a 0 18%,#1a120c 18% 82%,#d9a35a 82%)',
+  k3:   'radial-gradient(circle at 50% 48%,#e0a070 0 30%,transparent 31%),linear-gradient(170deg,#2a1410,#7a3a24 60%,#1a0c08)',
+};
+const LINE = [
+  { id: 'ref', kind: 'Your reference image', asked: '', when: '2 Dec', mark: '' },
+  { id: 'b1',  kind: 'Batch · Dark cosmic glow', asked: '', when: '2 Dec', mark: '👍' },
+  { id: 'r1',  kind: 'Remix', asked: 'at night, rain on the glass', when: '9 Dec', mark: '👍' },
+  { id: 'v1',  kind: 'Variations', asked: 'warmer light', when: '14 Dec', mark: '' },
+  { id: 'now', kind: 'Remix', asked: 'closer, face only', when: '20 Dec', mark: '👍', here: true },
+];
+const KIDS = [
+  { id: 'k1', kind: 'Variations', asked: 'softer grain', count: '4 images', when: 'yesterday' },
+  { id: 'k2', kind: 'Remix', asked: 'as a film poster', count: '1 image', when: 'today' },
+  { id: 'k3', kind: 'Remix', asked: 'red dusk', count: '1 image', when: 'today' },
+];
+
+let v = 'a', viewing = 'now', mode = 'image';
+const app = document.getElementById('app');
+const line = () => document.getElementById('lost').checked
+  ? [{ id: 'lost', kind: 'Earlier version not found', asked: 'its folder was removed', when: '', mark: '' }, ...LINE.slice(1)]
+  : LINE;
+const order = () => [...line().map(s => s.id), ...KIDS.map(k => k.id)];
+const find = (id) => line().find(s => s.id === id) || KIDS.find(k => k.id === id) || {};
+
+function stage() {
+  const s = find(viewing);
+  const away = viewing !== 'now';
+  return `<div class="stage"><div class="canvas">
+    <div class="pic" style="background:${G[viewing] || '#222'}">
+      ${away ? `<span class="badge">${s.kind}${s.asked ? ' · “' + s.asked + '”' : ''}</span>` : ''}
+    </div>
+    <button class="nav prev" data-step="-1" aria-label="Earlier">‹</button>
+    <button class="nav next" data-step="1" aria-label="Later">›</button>
+    ${away ? '<button class="btn back" data-go="now">← Back to this image</button>' : ''}
+  </div></div>`;
+}
+
+function panelTop() {
+  return `<div class="panel-head"><h2>Closer, face only</h2><span class="kind">Remix · 20 Dec</span></div>
+    <section><div class="marks"><button class="mark-btn">👍 Up <kbd>U</kbd></button><button class="mark-btn">👎 Down <kbd>D</kbd></button></div></section>
+    <section class="actions"><button class="btn">Remix…</button><button class="btn">More like this</button><button class="btn">⋯</button></section>`;
+}
+
+function famColumn() {
+  const steps = line().map(s => {
+    const cls = [s.here ? 'here' : '', viewing === s.id ? 'viewing' : ''].join(' ');
+    const thumb = s.id === 'lost'
+      ? '<span class="thumb lost" aria-hidden="true">?</span>'
+      : `<button class="thumb" style="background:${G[s.id]}" data-go="${s.id}" aria-label="View ${s.kind}"></button>`;
+    return `<li class="${cls}">${thumb}<div class="txt"><b>${s.kind}${s.here ? '<span class="tag">This image</span>' : ''}</b>
+      ${s.asked ? `<span class="asked">“${s.asked}”</span><br>` : ''}<span class="muted small">${[s.when, s.mark].filter(Boolean).join(' · ')}</span></div></li>`;
+  }).join('');
+  const kids = KIDS.map(k => `<button data-go="${k.id}"><i style="background:${G[k.id]}"></i><b>${k.kind}</b>“${k.asked}”<br>${k.count} · ${k.when}</button>`).join('');
+  return `<section><h3>HOW IT GOT HERE</h3><ol class="fam">${steps}</ol></section>
+    <section><h3>MADE FROM THIS · ${KIDS.length}</h3><div class="kids">${kids}</div></section>`;
+}
+
+function nowList() {
+  const items = line().map(s => `<li><i style="background:${G[s.id] || '#2a2a2a'}"></i><span>${s.kind}${s.asked ? ' · “' + s.asked + '”' : ''}</span></li>`).join('');
+  return `<section><h3>HOW IT GOT HERE</h3><ol class="hist">${items}</ol></section>`;
+}
+
+function tree() {
+  const ln = line();
+  const up = ln.slice(0, -1).map((s, i) => {
+    const next = ln[i + 1];
+    const node = s.id === 'lost'
+      ? `<div class="node"><i style="background:repeating-linear-gradient(135deg,#1d1d1d 0 6px,#232323 6px 12px);outline:1px dashed #555"></i>Earlier version not found</div>`
+      : `<button class="node" data-go="${s.id}"><i style="background:${G[s.id]}"></i>${s.kind}</button>`;
+    // a side branch at the remix step: another line made from the same image
+    const gen = s.id === 'r1'
+      ? `<div class="gen">${node}<button class="node side" data-go="r1"><i style="background:${G.side}"></i>+1 other line<br>“teal haze”</button></div>`
+      : `<div class="gen">${node}</div>`;
+    return gen + `<div class="link"><span><b>${next.kind.split(' ·')[0]}</b>${next.asked ? ' “' + next.asked + '”' : ''} · ${next.when}</span></div>`;
+  }).join('');
+  const kids = KIDS.map(k => `<button class="node" data-go="${k.id}"><i style="background:${G[k.id]}"></i><span><b style="color:#c8c8c8">${k.kind}</b> “${k.asked}”<br>${k.count} · ${k.when}</span></button>`).join('');
+  return `<div class="stage"><div class="tree">${up}
+    <div class="hero"><i style="background:${G.now}"></i>
+      <div class="meta"><h4>Closer, face only</h4><span class="muted">Remix · 20 Dec · 👍</span>
+        <span>4 steps from your reference image, over 18 days.</span>
+        <div class="actions"><button class="btn" data-mode="image">View large</button><button class="btn">Remix…</button></div></div></div>
+    <p class="label-up">Made from this · ${KIDS.length}</p><div class="fork"></div>
+    <div class="kidrow">${kids}</div></div></div>`;
+}
+
+function render() {
+  document.querySelectorAll('.seg [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  document.getElementById('why').innerHTML = WHY[v];
+  const modeSeg = v === 'b' ? `<div class="seg" role="group" aria-label="View">
+      <button data-mode="image" aria-pressed="${mode === 'image'}">Image</button>
+      <button data-mode="family" aria-pressed="${mode === 'family'}">Family <kbd>F</kbd></button></div>` : '';
+  const top = `<div class="topbar"><button class="ghost">← Gallery</button><span class="muted">2026-12-20 remix · 1 of 1</span>
+    <span class="spacer"></span>${modeSeg}<button class="ghost">Full screen</button></div>`;
+  const main = v === 'b' && mode === 'family' ? tree() : stage();
+  const panel = `<aside class="panel">${panelTop()}${v === 'now' ? nowList() : v === 'a' ? famColumn() : nowList()}</aside>`;
+  app.innerHTML = top + main + panel;
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.v) { v = t.dataset.v; mode = 'image'; viewing = 'now'; }
+  else if (t.dataset.mode) { mode = t.dataset.mode; }
+  else if (t.dataset.go) { viewing = t.dataset.go; mode = 'image'; }
+  else if (t.dataset.step) { step(+t.dataset.step); return; }
+  else return;
+  render();
+});
+function step(d) {
+  const o = order().filter(id => id !== 'lost');
+  const i = Math.max(0, Math.min(o.length - 1, o.indexOf(viewing) + d));
+  viewing = o[i]; mode = 'image'; render();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+  if ((e.key === 'f' || e.key === 'F') && v === 'b') { mode = mode === 'family' ? 'image' : 'family'; render(); }
+  if (e.key === 'Escape' && viewing !== 'now') { viewing = 'now'; render(); }
+});
+document.getElementById('lost').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>
