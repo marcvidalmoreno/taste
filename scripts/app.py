@@ -507,6 +507,33 @@ def finish_removal(rid):
         sys.stderr.write(f'remove: {e}\n')
         return
     shutil_rmtree(held['folder'])
+    drop_emptied_batch(held['batch'])
+
+
+def drop_emptied_batch(batch):
+    """Remove took a batch's last image (21 Dec 2026): what is left (seed, run.json, .jobs.json) goes to the Bin too
+    and the batch leaves Batches, as a run that fails before its first image does (no blank batch on Batches).
+    Not while the batch is running or queued, nor while another of its removals can still be undone."""
+    if not is_batch(batch):
+        return
+    chat = chat_run() or {}
+    waiting = QUEUE + [q for q in read_json(QUEUE_FILE, []) if isinstance(q, dict)]   # at start QUEUE is not read yet
+    busy = {s.get('batch') for s in waiting} | ({CUR.get('batch')} if CUR.get('running') else set()) \
+        | ({chat.get('batch')} if chat.get('running') else set())
+    with _HELD_LOCK:
+        busy |= {h['batch'] for h in _HELD.values()}
+    folder = BASE / batch
+    with LOCK:
+        if batch in busy or scan_batch(batch)[0] or any(p.is_dir() for p in folder.iterdir()):
+            return
+        try:
+            send_away([p for p in folder.iterdir() if p.is_file()], batch)
+            folder.rmdir()
+        except OSError as e:
+            sys.stderr.write(f'remove: {e}\n')
+            return
+        import shutil
+        shutil.rmtree(THUMBS / batch, ignore_errors=True)
 
 
 def shutil_rmtree(folder):
@@ -537,6 +564,7 @@ def sweep_removing():
                 sys.stderr.write(f'remove: {e}\n')
                 continue
             shutil_rmtree(folder)
+        drop_emptied_batch(bdir.name)
 
 
 def files_of_image(batch, name):
