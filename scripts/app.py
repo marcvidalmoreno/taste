@@ -28,6 +28,8 @@ Files this server reads or writes (all in generated/codex/)
   .thumbs/             small JPEG copies for the grid (written, safe to delete)
   distil-state.json    where the last distil stopped (read only: --mark stays a command-line step)
   <batch>/run.json     what a run started here was, where it came from and how it was set (written)
+  titles.json          {batch: {title, by: auto|marc}}: the short title of each batch (written; titles.dry.json in a dry run). The
+                       local model writes 'auto' ones from what the batch shows; 'marc' ones are his and never overwritten
   app-queue.json       runs waiting (written; app-queue.dry.json with --dry-run, so a test never runs for real)
   app-paused.json      the queue is paused until Resume (written by Pause, deleted by Resume; .dry.json in a dry run)
   claude-notes.json    notes for Claude Code (written here, answered with scripts/notes.py)
@@ -405,7 +407,9 @@ def summary(batch, images):
             'rated': count('rated'), 'ignored': count('ignored'),
             'newest': max((im['mtime'] for im in images), default=int((BASE / batch).stat().st_mtime)),
             'preview': [im['file'] for im in images if im['status'] != 'ignored'][:4],
-            'seed': seed_file(batch), 'kind': kind_of_batch(batch, images, rec), 'title': (rec or {}).get('title', ''),
+            'seed': seed_file(batch), 'kind': kind_of_batch(batch, images, rec),
+            'title': title_of(batch) or (rec or {}).get('title', ''),
+            'title_by': (read_titles().get(batch) or {}).get('by', ''),
             'styles': sorted({im['style'] for im in images if im['style']}),
             'models': sorted({im['model'] for im in images if im['model']})}
 
@@ -850,6 +854,155 @@ def lineage():
                 out[n] = {'batch': hit.parent.name, 'file': hit.name}
     _lineage.update(key=key, map=out)
     return out
+
+
+# -- batch titles (21 Dec 2026): titles.json, never run.json (older folders have none, and a run.json would change
+# kind_of_batch). Folder names never change: ratings, kept, publish and lineage key on them.
+
+_TITLES = {'stamp': None, 'data': {}}
+_TITLE_LOCK = threading.Lock()
+
+
+def titles_file():
+    return BASE / ('titles.dry.json' if DRY_RUN else 'titles.json')
+
+
+def read_titles():
+    """{batch: {'title', 'by'}}; read again only when the file changes (the Batches list asks once per batch)."""
+    p = titles_file()
+    try:
+        st = p.stat()
+    except OSError:
+        return {}
+    stamp = (str(p), st.st_mtime_ns, st.st_size)
+    if _TITLES['stamp'] != stamp:
+        d = read_json(p, {})
+        _TITLES.update(stamp=stamp, data={k: v for k, v in d.items() if isinstance(v, dict) and clean(v.get('title'), 60)}
+                       if isinstance(d, dict) else {})
+    return _TITLES['data']
+
+
+def title_of(batch):
+    return clean((read_titles().get(batch) or {}).get('title'), 60)
+
+
+def set_title(batch, title, by='auto'):
+    """Save a batch title. An auto title never replaces any existing entry; Marc's edit replaces anything.
+    An empty title takes the entry away (back to the automatic one). Returns what is saved now."""
+    title = clean(title, 60)
+    with _TITLE_LOCK:
+        d = read_json(titles_file(), {})
+        d = d if isinstance(d, dict) else {}
+        cur = d.get(batch) if isinstance(d.get(batch), dict) else None
+        if by != 'marc' and cur and clean(cur.get('title'), 60):
+            return cur   # already named (by Marc, or earlier): the namer never overwrites
+        if title:
+            d[batch] = {'title': title, 'by': 'marc' if by == 'marc' else 'auto'}
+        else:
+            d.pop(batch, None)
+        write_json(titles_file(), d)
+        _TITLES['stamp'] = None
+        return d.get(batch)
+
+
+def shown_title(batch):
+    """The title shown for a batch: titles.json, then run.json's, else '' (the page falls back to the folder name)."""
+    return title_of(batch) or clean((run_record(batch) or {}).get('title'), 120)
+
+
+NAMER_WAKE = threading.Event()
+_NAME_FAILED = {}             # batch -> tries that failed this session (two, then it is left alone)
+_NAME_EMPTY = set()           # batches with no picture: nothing to name yet
+NAME_RECENT = []              # batches whose run just ended, named before the backfill
+_NAME_BACKOFF = [0.0]         # no local model / Ollama down: try again after this time
+NAME_BACKFILL_IN_DRY = bool(os.environ.get('TASTE_NAME_BACKFILL_DRY'))   # lets a dry-run copy exercise the backfill
+
+
+def local_image_work():
+    """A local image run is running or next in the queue: it needs the shared memory, so the namer waits."""
+    return bool((CUR.get('running') and CUR.get('route') == 'local') or (QUEUE and QUEUE[0].get('route') == 'local'))
+
+
+def machine_idle(quiet=120):
+    """Nothing runs, nothing waits, and the last run ended at least `quiet` seconds ago."""
+    if CUR.get('running') or QUEUE or (chat_run() or {}).get('running'):
+        return False
+    return time.time() - (CUR.get('finished') or 0) >= quiet
+
+
+def auto_title(batch, depth=0):
+    """Ask the local model for the batch's title and save it (never over an existing one). True when it has a title."""
+    import subprocess
+    if title_of(batch):
+        return True
+    if not is_batch(batch) or batch in _NAME_FAILED and _NAME_FAILED[batch] >= 2:
+        return False
+    parent = (lineage().get(batch) or {}).get('batch')
+    parent_title = ''
+    if parent and parent != batch and is_batch(parent):
+        if not title_of(parent) and depth < 2 and image_names(parent):
+            auto_title(parent, depth + 1)   # a remix is named from its parent's title: name that first
+        parent_title = title_of(parent)
+    cmd = [PY, '-I', str(ROOT / 'scripts' / 'codex_text.py'), 'name', '--batch', batch, '--local']
+    if parent_title:
+        cmd += ['--parent', parent_title]
+    if DRY_RUN:
+        cmd.append('--dry-run')
+    r, out = None, {}
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=320)
+        out = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip().startswith('{') else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    got = clean(out.get('title'), 60)
+    if not got:
+        _NAME_FAILED[batch] = _NAME_FAILED.get(batch, 0) + 1
+        if r is not None and ('no local text model' in r.stderr or 'is not running' in r.stderr):
+            _NAME_BACKOFF[0] = time.time() + 900   # no model to ask: try again in 15 minutes
+        return False
+    if not is_batch(batch):   # deleted while the model thought
+        return False
+    return bool(set_title(batch, got, 'auto'))
+
+
+def next_to_name():
+    """The newest-finished batch waiting for a title, else the oldest batch with none (parents come first)."""
+    have = read_titles()
+    running = CUR.get('batch') if CUR.get('running') else None
+    names = sorted(p.name for p in BASE.iterdir() if is_batch(p.name)) if BASE.exists() else []
+    for n in names:
+        if n in have or n == running or n in _NAME_EMPTY or _NAME_FAILED.get(n, 0) >= 2:
+            continue
+        if not image_names(n):
+            _NAME_EMPTY.add(n)
+            continue
+        return n
+    return None
+
+
+def namer():
+    """Background: titles for batches that have none, one at a time, with the local model only. A batch that just
+    finished is named at once unless a local image run needs the memory; the backfill of old batches waits until
+    nothing runs and nothing is queued (and the last run ended two minutes ago). Never Codex. Failing is silent: the folder-based name stays and it retries."""
+    while True:
+        NAMER_WAKE.wait(60)
+        NAMER_WAKE.clear()
+        try:
+            while time.time() >= _NAME_BACKOFF[0] and not RESTARTING.is_set():
+                if DRY_RUN and not NAME_BACKFILL_IN_DRY:
+                    break
+                if local_image_work():
+                    break
+                n = NAME_RECENT.pop(0) if NAME_RECENT else (next_to_name() if machine_idle(120 if not DRY_RUN else 5) else None)
+                if not n:
+                    _NAME_EMPTY.clear()   # a batch that was empty may have pictures now
+                    break
+                if not title_of(n) and is_batch(n) and not auto_title(n):
+                    time.sleep(2)
+                time.sleep(3)
+        except Exception as e:  # noqa: BLE001  (a bad file must not end the thread)
+            print(f'namer: {e}', flush=True)
+
 
 
 def kind_of_batch(batch, images, rec):
@@ -1473,6 +1626,8 @@ def launch(spec):
                if spec.get(k) not in (None, '', [], {})}
         rec.update(started=time.strftime('%Y-%m-%d %H:%M'), by='web app')
         write_json(folder / 'run.json', rec)
+        if spec.get('title_by') == 'marc' and spec.get('title') and not DRY_RUN:
+            set_title(spec['batch'], spec['title'], 'marc')   # a name Marc typed in New run is his title
     if CUR.get('cancel'):
         raise RuntimeError('stopped before the first image')
     badge = MODELS.get(spec.get('model') or 'codex', {}).get('badge', '')
@@ -1499,6 +1654,9 @@ def launch(spec):
         shutil.rmtree(folder, ignore_errors=True)
     elif spec['kind'] in ('batch', 'finish'):
         subprocess.run([PY, '-I', str(ROOT / 'scripts' / 'sheet.py'), str(folder)], cwd=ROOT, capture_output=True)
+    if not DRY_RUN and spec['kind'] != 'retry' and not title_of(spec['batch']) and spec['batch'] not in NAME_RECENT:
+        NAME_RECENT.append(spec['batch'])   # its title is written in the background (the local model)
+        NAMER_WAKE.set()
 
 
 def remember_finished():
@@ -1844,6 +2002,7 @@ def spec_batch(body, preview=False):
     _, batch = free_slug(clean(body.get('name'), 60) or ('exp-' if experimental else '') + '-'.join(styles[:2]), flux_end(body))
     return {'kind': 'batch', 'title': title, 'batch': batch, 'styles': styles, 'n': n, 'ratio': ratio,
             'use_kept': bool(body.get('use_kept')), 'wildcards': wildcards, 'experimental': experimental, 'subjects': subjects, 'hints': hints, 'placeholders': placeholders,
+            'title_by': 'marc' if clean(body.get('name'), 60) else '',
             'expected': [f'{s}-{i + 1}' for s in styles for i in range(n)]}
 
 
@@ -3199,6 +3358,8 @@ class Handler(BaseHTTPRequestHandler):
     ROUTES = {
         ('GET', 'api/batches'): 'get_batches',
         ('GET', 'api/batch'): 'get_batch',
+        ('GET', 'api/titles'): 'get_titles',
+        ('POST', 'api/batch/title'): 'post_batch_title',
         ('GET', 'api/styles'): 'get_styles',
         ('GET', 'api/styles/overview'): 'get_styles_page',
         ('GET', 'api/styles/history'): 'get_style_history',
@@ -3405,6 +3566,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_batches(self):
         return {'batches': list_batches()}
+
+    def get_titles(self):
+        """Every batch title in titles.json: {batch: title}. The pages that only know a folder name use it."""
+        return {'titles': {b: e['title'] for b, e in read_titles().items()}}
+
+    def post_batch_title(self):
+        """Marc's own title for a batch: {batch, title}. His edit is never overwritten by the namer. An empty title
+        gives the batch back to the automatic one (the entry goes, and the namer names it again when idle)."""
+        body = self.read_body()
+        batch = str(body.get('batch', ''))
+        if not is_batch(batch):
+            raise ApiError(404, f'no batch "{batch}"')
+        title = clean(body.get('title'), 60)
+        saved = set_title(batch, title, 'marc')
+        if not title:
+            if not DRY_RUN and batch not in NAME_RECENT:
+                NAME_RECENT.append(batch)
+            NAMER_WAKE.set()
+        return {'batch': batch, 'title': (saved or {}).get('title') or shown_title(batch), 'by': (saved or {}).get('by', ''),
+                'reset': not title}
 
     def get_batch(self, batch=''):
         if not is_batch(batch):
@@ -4497,6 +4678,7 @@ def main():
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=subject_writer, daemon=True).start()
     threading.Thread(target=auto_resumer, daemon=True).start()
+    threading.Thread(target=namer, daemon=True).start()
     threading.Thread(target=maybe_auto_distil, daemon=True).start()
     threading.Thread(target=restart_when_idle, args=(httpd, state_file), daemon=True).start()
     url = f'http://127.0.0.1:{port}/'

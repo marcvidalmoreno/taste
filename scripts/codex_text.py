@@ -18,6 +18,8 @@ Usage (from the project root):
         # a blend of 2-4 styles (20 Dec 2026): answers {"style": {...every field any source has...}, "base": {...}, "summary": "..."}
   .venv/Scripts/python -I scripts/codex_text.py compose --text "<what Marc wants>" --palette "#112233,#aabbcc" --ratio "<sentence>"
         # palette only, no style (24 Nov 2026): Codex writes the whole prompt from Marc's text and the palette
+  .venv/Scripts/python -I scripts/codex_text.py name --batch <folder> [--parent "<title of the batch it came from>"] [--local]
+        # a 2-4 word title from what the batch shows (21 Dec 2026); always the local model, never Codex; {"title": "..."}
   add --dry-run to any of them: no Codex call, a stand-in answer at once (for trying the web app)
   add --local to subjects, rewrite (with --prompt) or compose: a local Ollama model writes it instead of Codex, no
         tokens (the web app's "Local only", 25 Nov 2026). ComfyUI's models are unloaded first and Ollama is called with
@@ -137,6 +139,27 @@ type (a list stays a list of short phrases). Describe the look itself, so the st
 Plain, concrete words. Never add text, logos, real named people or named artists, and never write "in the style of".
 The colours are handled elsewhere: do not write a palette.
 Answer exactly: {{"changes": {{"<field>": <new value>, ...}}, "summary": "<what shifted, under 25 words>"}}"""
+
+# Batch titles (21 Dec 2026): a 2-4 word title from what is in a batch, written by the local model only.
+NAME = """You give one short title to a batch of AI-made pictures so its owner finds it again by what is in it.
+Do not run commands, do not read or write files. Answer with JSON only.
+
+What the pictures show (one line each, some repeat):
+{subjects}
+{derived}
+Write the title: 2 to 4 words that name what is in the pictures (a place, an object, a creature, a material). If the
+lines differ, name what they share (the common thread), not just the first one. Plain, calm words. Capital letter on
+the first word only. No quotes, no full stop, no colon. Never use words such as "ethereal", "symphony", "tapestry",
+"whispers", "journey" or "dreamscape". No style names, no brands, no real people.
+{change_rule}Answer exactly: {{"title": "<the title>"}}"""
+NAME_DERIVED = """
+This batch was made from an earlier batch titled "{parent}".{change}
+"""
+NAME_CHANGE_RULE = ('Because it was made from an earlier batch, the title is the earlier title (cut to 1-3 words) + a comma + '
+                    'what changed in 1-3 plain words, 3 to 5 words in all. Examples: "Glasshouse, warmer light"; '
+                    '"Fern observatory, new composition"; "Red sails, fewer objects"; "Harbour town, redone body". '
+                    'Say the change in your own plain words (no field names such as "palette" alone: "new colours").\n')
+BAD_WORDS = ('ethereal', 'symphony', 'tapestry', 'whisper', 'journey', 'dreamscape', 'undefined')
 
 EDITABLE = ('description', 'light', 'composition', 'camera_or_medium', 'mood', 'texture_detail', 'prefer', 'avoid',
             'subjects')
@@ -344,6 +367,89 @@ def rewrite(a):
     if not prompt:
         sys.exit('Codex returned an empty prompt')
     return {'prompt': prompt, 'summary': clean(d.get('summary', ''), 160), 'seconds': secs}
+
+
+def batch_content(batch):
+    """What a batch shows and what changed in it, from its folder: ({subjects}, change text, kind). run.json when the
+    folder has one, else the runs.csv rows (older folders). Reads only; nothing is written."""
+    folder = BASE / batch
+    if not batch or '/' in batch or '\\' in batch or not folder.is_dir():
+        sys.exit(f'no batch "{batch}"')
+    rec = {}
+    try:
+        rec = json.load(open(folder / 'run.json', encoding='utf-8')) or {}
+    except (OSError, ValueError):
+        pass
+    subs = []
+    for v in (rec.get('subjects') or {}).values() if isinstance(rec.get('subjects'), dict) else []:
+        subs += [str(x) for x in v if str(x).strip()]
+    rows = []
+    runs = BASE / 'runs.csv'
+    if runs.exists():
+        rows = [r for r in csv.DictReader(open(runs, encoding='utf-8')) if r.get('batch') == batch]
+    if not subs:
+        for r in rows:
+            m = re.search(r'Subject: (.+?)\.(?: |$)', r.get('prompt') or '')
+            if m:
+                subs.append(m.group(1))
+    subs = list(dict.fromkeys(clean(s.replace('\ufffd', "'"), 140) for s in subs))[:6]
+    if not subs and rec.get('subject'):
+        subs = [clean(rec['subject'], 140)]
+    if not subs:   # nothing else on record: the style names or the old title
+        subs = [clean(x, 80) for x in ((rec.get('styles') or []) + [rec.get('title') or ''])[:3] if str(x).strip()]
+    kind = rec.get('kind') or ('variations' if any(folder.glob('seed.*')) else 'batch')
+    bits = []
+    if kind == 'remix':
+        if 'Redo of' in str(rec.get('title') or ''):
+            bits.append('made again with the body fixed')
+        else:
+            bits += [str(c) for c in rec.get('changes') or []]
+            if rec.get('move'):
+                bits.append(str(rec['move']).replace('-', ' '))
+            if rec.get('extra') or rec.get('change'):
+                bits.append(str(rec.get('extra') or rec.get('change')))
+        if rec.get('model') not in (None, '', 'codex'):
+            bits.append(f'made with {rec["model"]}')
+    elif kind == 'variations':
+        bits += [str(c) for c in rec.get('changes') or []] or [clean((rows[0].get('change') if rows else '') or '', 80)]
+        if rec.get('subject'):
+            bits.append(str(rec['subject']))
+    bits = list(dict.fromkeys(b.strip() for b in bits if b and b.strip()))
+    return subs, clean('; '.join(bits).replace('\ufffd', "'"), 200), kind
+
+
+def name_title(raw, fallback=''):
+    """A model's title cleaned up: 2-4 words, one capital, no quotes or end stop. '' when nothing usable."""
+    t = ' '.join(str(raw or '').replace('"', '').replace('“', '').replace('”', '').replace(':', ',').split()).strip(' .,;')
+    words = t.split()
+    if len(words) > 6:
+        t = ' '.join(words[:6]).rstrip(' ,;')
+    if not t or any(b in t.lower() for b in BAD_WORDS):
+        return fallback
+    ws = t.split()
+    if len(ws) > 1 and all(w[0].isupper() for w in ws):   # Title Case: first word only keeps its capital
+        t = ' '.join([ws[0]] + [w[0].lower() + w[1:] for w in ws[1:]])
+    return t[0].upper() + t[1:]
+
+
+def name_job(a):
+    subs, change, kind = batch_content(a.batch)
+    parent = clean(a.parent, 80)
+    if a.dry_run:
+        base = clean(subs[0], 40) if subs else a.batch
+        t = ' '.join(re.sub(r'[^\w ]', '', base).split()[:2]) or 'Dry run'
+        return {'title': name_title(f'{parent.split(",")[0] if parent else t}{", " + change.split(";")[0][:20] if change and parent else ""} (dry)'),
+                'seconds': 0, 'dry_run': True}
+    derived = NAME_DERIVED.format(parent=parent, change=f' What changed: {change}.' if change else '') \
+        if parent or (change and kind != 'batch') else ''
+    text = NAME.format(subjects='\n'.join('- ' + s for s in subs) or '- (nothing on record)', derived=derived,
+                       change_rule=NAME_CHANGE_RULE if derived else '')
+    LOCAL[0] = True   # naming never goes to Codex
+    answer, secs = ask(f'name:{a.batch}', text)
+    t = name_title(parse_json(answer).get('title', ''))
+    if not t:
+        sys.exit('the local model gave no usable title')
+    return {'title': t, 'seconds': secs}
 
 
 def compose(a):
@@ -697,10 +803,15 @@ if __name__ == '__main__':
     m.add_argument('--name', default='')
     m.add_argument('--note', default='')
     m.add_argument('--dry-run', action='store_true')
+    nm = sub.add_parser('name')
+    nm.add_argument('--batch', required=True, help='the batch folder name; its subjects and what changed are read here')
+    nm.add_argument('--parent', default='', help='the title of the batch it was made from (remix, redo, variations)')
+    nm.add_argument('--dry-run', action='store_true')
+    nm.add_argument('--local', action='store_true', help='accepted; naming is always local')
     for sp in (s, r, c):
         sp.add_argument('--local', action='store_true', help='a local Ollama model writes it (no tokens)')
     a = ap.parse_args()
     LOCAL[0] = bool(getattr(a, 'local', False))
     a.n = max(1, min(24, getattr(a, 'n', 4)))
-    run = {'subjects': subjects, 'rewrite': rewrite, 'compose': compose, 'style': style_edit, 'distil': distil, 'new': new_style, 'fork': fork_style, 'merge': merge_style}[a.cmd]
+    run = {'subjects': subjects, 'rewrite': rewrite, 'compose': compose, 'style': style_edit, 'distil': distil, 'new': new_style, 'fork': fork_style, 'merge': merge_style, 'name': name_job}[a.cmd]
     print(json.dumps(run(a), ensure_ascii=False))

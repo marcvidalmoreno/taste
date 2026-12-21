@@ -24,6 +24,8 @@ import { renderNewRun } from './newrun.js';
 import { renderDistil } from './distil.js';
 import { renderModels } from './models.js';
 import { modelInfo, isLocalOnly } from './cost.js';
+import { api } from './api.js';
+import { setTitles } from './ui.js';
 import { closeViewer } from './viewer.js';
 import './job.js';   // picks up a run that may already be going
 import './e2e.js';   // the chip that says the regression check found a break
@@ -37,6 +39,7 @@ function parseHash() {
 }
 
 async function route() {
+  await api('titles').then((d) => setTitles(d.titles || {})).catch(() => {});   // batch titles first: every page names batches by them
   const { parts, query } = parseHash();
   const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', styles: 'styles', taste: 'taste', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
   const page = pages[parts[0]] || 'batches';

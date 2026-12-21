@@ -13,6 +13,7 @@
  "POST api/guess": "skip: not tested yet (27 Nov 2026)",
  "POST api/variations": "skip: not tested yet (27 Nov 2026)",
  "POST api/remix": "test_remix_queues_a_dry_run",
+ "POST api/batch/title": "test_edit_a_title_on_batches_and_on_the_batch_page",
  "POST api/remix/plan": "test_remix_a_picture_of_yours",
  "POST api/run": "test_new_run_batch_queues_a_dry_run",
  "POST api/resume-all": "skip: not tested yet (27 Nov 2026)",
