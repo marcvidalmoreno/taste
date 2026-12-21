@@ -126,3 +126,41 @@ def test_the_palette_only_changes_for_edits_from_pictures(page):
     assert status == 400 and '8 images at most' in str(text)
     status, text = post(page, 'style/propose', {'style': TIN})
     assert status == 400 and 'say what should change' in str(text)
+
+
+DROP_JS = """([kind, n, sel]) => {
+  const dt = new DataTransfer();
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'); g.fillStyle = `hsl(${i * 40},60%,50%)`; g.fillRect(0, 0, 32, 32);
+    const b = atob(c.toDataURL('image/png').split(',')[1]); const a = new Uint8Array(b.length);
+    for (let j = 0; j < b.length; j++) a[j] = b.charCodeAt(j);
+    dt.items.add(new File([a], `${kind}-${i}.png`, { type: 'image/png' }));
+  }
+  const el = document.querySelector(sel);
+  const ev = kind === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
+    : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+  el.dispatchEvent(ev);
+}"""
+
+
+def test_drop_and_paste_add_pictures_and_a_ninth_is_refused_kindly_at_768(page):
+    page.set_viewport_size({'width': 768, 'height': 1024})
+    go(page, '/taste')
+    page.locator(f'#style-{TIN}').locator('button', has_text='Change this style…').click()
+    page.wait_for_selector('dialog[open] .se-pics')
+    tiles = "() => document.querySelectorAll('dialog[open] .se-pics .ref-tile').length"
+    page.evaluate(DROP_JS, ['drop', 3, 'dialog[open] .drop-zone'])
+    page.wait_for_function(f'({tiles})() === 3')
+    page.evaluate(DROP_JS, ['paste', 3, 'dialog[open] textarea'])   # paste bubbles up to the dialog
+    page.wait_for_function(f'({tiles})() === 6')
+    page.evaluate(DROP_JS, ['drop', 5, 'dialog[open] .drop-zone'])  # only 2 fit
+    page.wait_for_function(f'({tiles})() === 8')
+    assert 'the first 2 added' in page.inner_text('#toasts')
+    assert page.locator('dialog[open] .drop-add').count() == 0      # full: no "Add another"
+    page.evaluate(DROP_JS, ['drop', 1, 'dialog[open] .drop-zone'])  # a 9th
+    page.wait_for_selector('#toasts :text("none added")')
+    assert page.evaluate(f'({tiles})()') == 8
+    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("""() => { const a = document.querySelector('dialog[open] article').getBoundingClientRect();
+        return a.left >= 0 && a.right <= innerWidth; }""")
