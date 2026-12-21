@@ -49,8 +49,15 @@ const NOTE = { codex: 'best, uses tokens', cloudflare: 'free, daily limit', klei
 const KEEPABLE = ['subject', 'palette', 'composition', 'light'];
 const USE_KEY = 'taste-remix-ideas';   // {idea: times picked}: the groups you use most come first
 
+// Moves (21 Dec 2026): a second dial next to the style, from the AI art atlas (impossible physics, ordered view…).
+// One at a time; its sentence goes into every image. The list (and Marc's example image of each) comes from the server.
+const MOVE_KEY = 'taste-remix-moves';   // {move: times picked}: the ones you use most come first
+let MOVES = null;
+const loadMoves = () => (MOVES ||= api('moves').then((r) => r.moves || []).catch(() => []));
+
 const usage = () => { try { return JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch { return {}; } };
 const bump = (idea) => { const u = usage(); u[idea] = (u[idea] || 0) + 1; localStorage.setItem(USE_KEY, JSON.stringify(u)); };
+const moveUse = () => { try { return JSON.parse(localStorage.getItem(MOVE_KEY)) || {}; } catch { return {}; } };
 const sw = (c) => h('span', { class: 'sw', 'aria-hidden': 'true' }, c.map((x) => h('i', { style: { background: x || '' } })));
 
 // src: {batch, file, label, style, prompt}
@@ -85,7 +92,7 @@ export function remixPictureButton() {
 }
 
 export async function openRemix(src) {
-  const all = await allStyles();
+  const [all, moves] = await Promise.all([allStyles(), loadMoves()]);
   // A picture with no style (one of yours, or an older image): a Style picker at the top, "No style" first
   // (20 Dec 2026). The pick goes into every image, so Keep works and the palette and subjects come from it.
   src = { ...src, style: src.style || '' };
@@ -94,7 +101,7 @@ export async function openRemix(src) {
   const sub = () => (styleName() ? `${styleName()} · more images from this one, in its style` : 'more images from this one');
   const subP = h('p', {}, sub());
   resetPreselect();
-  const st = { axes: [], pal: 'random', combo: 'separate', extra: '', close: 'close', n: 3, models: [model()], touched: false, review: false, own: false,
+  const st = { move: '', closeAuto: false, axes: [], pal: 'random', combo: 'separate', extra: '', close: 'close', n: 3, models: [model()], touched: false, review: false, own: false,
     more: false, alw: null, pals: null, step: 1, kinds: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
   const dlg = h('dialog', { class: 'variations remix' });
   const body = h('div');
@@ -115,6 +122,7 @@ export async function openRemix(src) {
   const liked = (p) => p.name.startsWith('Liked');   // liked-image palettes show swatches only, no label (Marc, 26 Nov 2026)
   const palLabel = () => (chosenPal() ? (liked(chosenPal()) ? 'palette from a liked image' : `palette: ${chosenPal().name}`) : 'new palette, picked for you');
   const axisTitle = (a) => (a === 'palette' ? palLabel() : AXES[a][1]);
+  const moveOf = () => moves.find((m) => m.key === st.move) || null;
   const needsBase = () => !src.prompt && !st.base;
   const blockedLocal = () => !src.prompt && isLocalOnly() && !st.own;
 
@@ -123,11 +131,13 @@ export async function openRemix(src) {
     const extra = st.extra.trim();
     const short = extra.length > 26 ? extra.slice(0, 24) + '…' : extra;
     const axes = AXES_ORDER().filter((a) => st.axes.includes(a));
+    const mv = moveOf()?.name || '';
+    const plus = [extra && `+ “${short}”`, mv && `+ ${mv}`].filter(Boolean).join(' ') || 'rest kept';
     let kinds;
-    if (!axes.length && !extra) kinds = SPREAD.map((a) => ({ title: axisTitle(a), keep: 'rest kept', pal: a === 'palette' }));
-    else if (!axes.length) kinds = [{ title: `“${short}”`, keep: 'rest kept' }];
-    else if (st.combo === 'together' && axes.length > 1) kinds = [{ title: axes.map(axisTitle).join(' + '), keep: extra ? `+ “${short}”` : 'rest kept', pal: axes.includes('palette') }];
-    else kinds = axes.map((a) => ({ title: axisTitle(a), keep: extra ? `+ “${short}”` : 'rest kept', pal: a === 'palette' }));
+    if (!axes.length && !extra && !mv) kinds = SPREAD.map((a) => ({ title: axisTitle(a), keep: 'rest kept', pal: a === 'palette' }));
+    else if (!axes.length) kinds = [{ title: extra ? `“${short}”` : mv, keep: extra && mv ? `+ ${mv}` : 'rest kept' }];
+    else if (st.combo === 'together' && axes.length > 1) kinds = [{ title: axes.map(axisTitle).join(' + '), keep: plus, pal: axes.includes('palette') }];
+    else kinds = axes.map((a) => ({ title: axisTitle(a), keep: plus, pal: a === 'palette' }));
     return { images: Array.from({ length: st.n }, (_, i) => kinds[i % kinds.length]), kinds };
   }
   const AXES_ORDER = () => Object.keys(AXES);
@@ -153,6 +163,7 @@ export async function openRemix(src) {
           onClick: () => { st.axes = st.axes.includes(a) ? st.axes.filter((x) => x !== a) : [...st.axes, a]; if (a === 'palette') loadPalettes(); draw(`[data-focus="axis-${a}"]`); } }, label))),
         st.axes.includes('palette') && palettePanel(),
         st.axes.length > 1 && combinePanel()),
+      moves.length && movePanel(),
       // 2. words + ideas
       h('div', { class: 'rx-row' },
         h('label', { class: 'rx-label', for: 'rx-extra' }, 'Anything else? ', h('span', { class: 'muted small' }, '· goes into every image')),
@@ -163,7 +174,7 @@ export async function openRemix(src) {
       h('div', { class: 'rx-row rx-two' },
         h('div', {}, h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
           h('div', { class: 'rx-seg', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label]]) => h('button', {
-            type: 'button', 'aria-pressed': String(st.close === c), 'data-focus': `close-${c}`, onClick: () => { st.close = c; draw(`[data-focus="close-${c}"]`); } }, label))),
+            type: 'button', 'aria-pressed': String(st.close === c), 'data-focus': `close-${c}`, onClick: () => { st.close = c; st.closeAuto = false; draw(`[data-focus="close-${c}"]`); } }, label))),
           h('p', { class: 'muted small rx-hint' }, CLOSE[st.close][1] + (noRef && !['loose', 'wild'].includes(st.close) ? " Z-Image can't take an image, so its set works from the prompt only." : ''))),
         h('div', {}, h('span', { class: 'rx-label', id: 'rx-lbl-n' }, 'How many images'),
           h('div', { class: 'rx-seg', role: 'group', 'aria-labelledby': 'rx-lbl-n' }, COUNTS.map((n) => h('button', {
@@ -214,6 +225,13 @@ export async function openRemix(src) {
   }
 
   function willWhat(p, extra) {
+    const mv = moveOf()?.name;
+    if (mv) {
+      const head = (p.kinds.length === 1 && st.n > 1 ? `${st.n} takes on ` : '') + [...new Set(p.images.map((i) => i.title))].join(' · ');
+      if (!st.axes.length && !extra) return head;
+      const withs = [st.axes.length && extra ? `“${extra}”` : '', `the move ${mv}`].filter(Boolean).join(' and ');
+      return `${head}, ${st.n > 1 ? 'each ' : ''}with ${withs}`;
+    }
     if (!st.axes.length && !extra) return `one new palette, one new subject, one new framing${st.n > 3 ? ', and round again' : ''}`;
     if (!st.axes.length) return `${st.n > 1 ? `${st.n} takes on ` : ''}“${extra}”`;
     return (p.kinds.length === 1 && st.n > 1 ? `${st.n} takes on ` : '') + [...new Set(p.images.map((i) => i.title))].join(' · ')
@@ -236,6 +254,31 @@ export async function openRemix(src) {
     if (blockedLocal()) return LOCAL_NOTE;
     if (st.models.includes('cloudflare') && a && !a.error && !a.cloudflare?.connected) return 'Connect Cloudflare first (New run, Made with: FLUX).';
     return '';
+  }
+
+  // ------------------------------------------------------------ move: picture cards, one at a time
+  // Recognition over recall: each card shows Marc's own example of the move, so he picks by what it looks like.
+  // A move needs room to change the image, so picking one moves "How close" from Close to Balanced, unless he chose it.
+  function movePanel() {
+    const u = moveUse();
+    const list = [...moves].sort((a, b) => (u[b.key] || 0) - (u[a.key] || 0));   // stable: the server's order breaks ties
+    const m = moveOf();
+    return h('div', { class: 'rx-row' },
+      h('span', { class: 'rx-label', id: 'rx-lbl-move' }, 'Move ', h('span', { class: 'muted small' }, '· one twist on top of the style, optional')),
+      h('div', { class: 'rx-moves', role: 'group', 'aria-labelledby': 'rx-lbl-move' }, list.map((x) => h('button', {
+        type: 'button', class: 'rx-move', 'aria-pressed': String(st.move === x.key), 'data-focus': `move-${x.key}`, title: x.sentence,
+        onClick: () => {
+          const on = st.move === x.key;
+          st.move = on ? '' : x.key;
+          if (!on) { const v = moveUse(); v[x.key] = (v[x.key] || 0) + 1; localStorage.setItem(MOVE_KEY, JSON.stringify(v)); }
+          if (st.move && st.close === 'close') { st.close = 'balanced'; st.closeAuto = true; }
+          else if (!st.move && st.closeAuto) { st.close = 'close'; st.closeAuto = false; }
+          draw(`[data-focus="move-${x.key}"]`);
+        } },
+        x.thumb ? h('img', { src: thumbUrl(x.thumb.batch, x.thumb.file), alt: '', loading: 'lazy' }) : h('span', { class: 'rx-move-blank', 'aria-hidden': 'true' }),
+        h('span', {}, x.name)))),
+      h('p', { class: 'muted small rx-hint' }, m ? `${m.sentence}.${st.closeAuto ? ' How close is now Balanced, so the move has room to change the image.' : ''}`
+        : 'Moves come from the AI art atlas: the same twist works in any style. Pick one to try it on this image.'));
   }
 
   // ------------------------------------------------------------ style (only when the image has none)
@@ -362,7 +405,7 @@ export async function openRemix(src) {
 
   // ------------------------------------------------------------ making it
   const request = (extra = {}) => ({ batch: src.batch, file: src.file, style: src.style || '', changes: st.axes, palette: st.axes.includes('palette') && chosenPal() ? chosenPal().c : [],
-    combine: st.combo, extra: st.extra.trim(), close: st.close, n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
+    combine: st.combo, extra: st.extra.trim(), move: st.move, close: st.close, n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
 
   const timed = async (label, work) => {   // a slow step (Codex reads the image, writes a prompt): the button counts the seconds
     const t0 = Date.now();
