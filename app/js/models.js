@@ -5,7 +5,7 @@
 // it applies (ChatGPT: the Codex week; FLUX: free images left today; local: laptop minutes, no tokens).
 // One style: each model's latest images of it (the 24 Nov test batches first: same prompt and seed on every local
 // model, so the columns line up), its thumbs-up rate for the style, and one click to make it the default.
-// The default lives in generated/codex/style-models.json; New run, One image, Remix and Variations preselect it.
+// The default lives in generated/codex/style-models.json; New run, Remix and Variations preselect it.
 import { api, styles } from './api.js';
 import { allowance, modelInfo, MODELS, LOCAL, ABOUT, isLocalOnly, setLocalOnly, localSeconds } from './cost.js';
 import { galleryHref } from './gallery.js';

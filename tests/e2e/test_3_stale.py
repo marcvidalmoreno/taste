@@ -19,12 +19,11 @@ sessionStorage.setItem('taste-batches', '{"kind":"gone","q":"zzz","todo":true}')
 
 def test_new_run_draws_when_it_names_a_style_that_no_longer_exists(page, watch):   # commit f8394c4
     page.add_init_script(GHOSTS)
-    for mode in ('batch', 'one'):
-        go(page, f'/new?mode={mode}', wait='#view h1')
-        page.wait_for_selector('#view h1:has-text("New run")')
-        assert page.locator('button.style-chip, select[aria-label="Style"]').count() >= 1, mode
-        assert 'ghost-style' not in page.inner_text('#view'), mode
-        assert_no_bad_text(page, f'new run {mode}')
+    go(page, '/new', wait='#view h1')
+    page.wait_for_selector('#view h1:has-text("New run")')
+    assert page.locator('button.style-chip').count() >= 1
+    assert 'ghost-style' not in page.inner_text('#view')
+    assert_no_bad_text(page, 'new run')
     watch.assert_clean('stale style')
 
 

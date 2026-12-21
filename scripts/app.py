@@ -791,13 +791,13 @@ def style_file(key):
     return read_json(p, {})
 
 
-LOCAL_TEXT = ('subjects', 'rewrite', 'compose')   # the text jobs a local model can write (Local only, 25 Nov 2026)
+LOCAL_TEXT = ('subjects', 'rewrite')   # the text jobs a local model can write (Local only, 25 Nov 2026)
 CHATGPT_ONLY = 'uses ChatGPT tokens – turn off Local only'
 
 
 def text_job(*args):
     """scripts/codex_text.py (Codex writes subjects or a prompt; ~15 s). Raises ApiError with Codex's reason.
-    Local only: subjects, rewrites and compose go to the local Ollama model (--local); the rest is refused."""
+    Local only: subjects and rewrites go to the local Ollama model (--local); the rest is refused."""
     import subprocess
     extra = ['--dry-run'] if DRY_RUN else []
     if local_only():
@@ -2038,62 +2038,6 @@ def spec_batch(body, preview=False):
             'use_kept': bool(body.get('use_kept')), 'wildcards': wildcards, 'experimental': experimental, 'subjects': subjects, 'hints': hints, 'placeholders': placeholders,
             'title_by': 'marc' if clean(body.get('name'), 60) else '',
             'expected': [f'{s}-{i + 1}' for s in styles for i in range(n)]}
-
-
-def spec_single(body):
-    """One image (or a few) from a style and a subject I write: {style, subject, ratio, n: 1-10}.
-    Palette only (24 Nov 2026): {style: '', palette: [hex...], text, prompt, ratio, n}; the prompt is the one Codex
-    wrote from the text (api/text/compose), maybe edited in the page."""
-    if not body.get('style'):
-        return spec_palette(body)
-    style = str(body.get('style', ''))
-    st = style_file(style)
-    subject = clean(body.get('subject'))
-    if not subject:
-        raise ApiError(400, 'write a subject')
-    ratio = body.get('ratio') or 'wide'
-    if ratio not in RATIO_CHOICES[1:]:
-        raise ApiError(400, 'ratio: wide, portrait or square')
-    n = max(1, min(10, int(body.get('n') or 1)))
-    _, batch = free_slug(subject[:24], flux_end(body))
-    stem = '-'.join(slugify(subject, 'image').split('-')[:3])   # first words, never cut mid-word
-    jobs = [{'name': f'{stem}-{i}', 'style': style, 'subject': subject, 'ratio': ratio, 'mode': 'text'}
-            for i in range(1, n + 1)]
-    return {'kind': 'single', 'title': f'{st.get("name", style)}: {subject[:50]}', 'batch': batch, 'jobs': jobs,
-            'styles': [style], 'n': n, 'subject': subject, 'ratio': ratio, 'use_kept': bool(body.get('use_kept')),
-            'expected': [j['name'] for j in jobs]}
-
-
-def palette_of(body):
-    pal = [str(c).lower() for c in body.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX]
-    if len(pal) < 2:
-        raise ApiError(400, 'pick a palette')
-    return pal
-
-
-def spec_palette(body):
-    """Palette only, no style: every image gets the same prompt; its ratio sentence follows the shape picked."""
-    pal = palette_of(body)
-    text = clean(body.get('text'), 600)
-    prompt = clean(body.get('prompt'), 4000)
-    if not prompt:
-        raise ApiError(400, 'write the prompt first')
-    ratio = body.get('ratio') or 'wide'
-    if ratio not in RATIO_CHOICES[1:]:
-        raise ApiError(400, 'ratio: wide, portrait or square')
-    from codex_run import RATIOS as SENTENCE
-    for v in SENTENCE.values():   # the shape changed after Codex wrote it: swap the first sentence, keep the rest
-        if prompt.startswith(v):
-            prompt = SENTENCE[ratio] + prompt[len(v):]
-            break
-    n = max(1, min(10, int(body.get('n') or 1)))
-    label = text or prompt
-    _, batch = free_slug(label[:24], flux_end(body))
-    stem = '-'.join(slugify(label, 'image').split('-')[:3])
-    jobs = [{'name': f'{stem}-{i}', 'prompt': prompt, 'style': '', 'mode': 'text', 'change': 'palette only'}
-            for i in range(1, n + 1)]
-    return {'kind': 'single', 'title': f'Palette only: {label[:50]}', 'batch': batch, 'jobs': jobs, 'styles': [],
-            'n': n, 'subject': text, 'palette': pal, 'ratio': ratio, 'expected': [j['name'] for j in jobs]}
 
 
 # -- Remix (merged with Variations, 25 Nov 2026): one dialog, one server path. The page sends what changes, how close
@@ -3432,7 +3376,6 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/batch/start-again'): 'post_start_again',
         ('POST', 'api/text/subjects'): 'post_text_subjects',
         ('POST', 'api/text/rewrite'): 'post_text_rewrite',
-        ('POST', 'api/text/compose'): 'post_text_compose',
         ('POST', 'api/reveal'): 'post_reveal',
         ('GET', 'api/notes'): 'get_notes',
         ('POST', 'api/notes/delete'): 'post_notes_delete',
@@ -3856,12 +3799,12 @@ class Handler(BaseHTTPRequestHandler):
         return remix_palettes(batch, file, style)
 
     def post_run(self, body=None):
-        """Queue one run. kind: batch | single | remix | redo | retry | finish | resume | variations (see the spec_* helpers)."""
+        """Queue one run. kind: batch | remix | redo | retry | finish | resume | variations (see the spec_* helpers)."""
         body = body or self.read_body()
         models = [m for m in dict.fromkeys(body.get('models') or []) if m in MODELS]
-        if body.get('kind') in ('batch', 'single') and len(models) > 1:
+        if body.get('kind') == 'batch' and len(models) > 1:
             return self.post_runs(body, models)
-        make = {'batch': spec_batch, 'single': spec_single, 'remix': spec_remix, 'retry': spec_retry,
+        make = {'batch': spec_batch, 'remix': spec_remix, 'retry': spec_retry,
                 'finish': spec_finish, 'resume': spec_resume, 'variations': spec_variations, 'redo': spec_redo}.get(body.get('kind'))
         if not make:
             raise ApiError(400, f'unknown kind "{body.get("kind")}"')
@@ -3879,7 +3822,7 @@ class Handler(BaseHTTPRequestHandler):
         res, ids, now = None, [], bool(body.get('now'))
         for m in (models[::-1] if now else models):   # Run now puts each on top: backwards keeps their order
             with _QLOCK:
-                spec = (spec_batch if body['kind'] == 'batch' else spec_single)({**body, 'model': m})
+                spec = spec_batch({**body, 'model': m})
             spec.pop('placeholders', None)
             res = enqueue(with_model({**spec, 'share': share}, {**body, 'model': m}), now=now)
             ids.append(res['queued_id'])
@@ -4072,16 +4015,6 @@ class Handler(BaseHTTPRequestHandler):
         style = style if re.fullmatch(r'[\w-]+', style) and (ROOT / 'taste' / 'styles' / f'{style}.json').is_file() else ''
         return text_job('rewrite', '--image', str(img), '--change', change, '--keep', keep,
                         *(['--style', style] if style else []))
-
-    def post_text_compose(self):
-        """Palette only (24 Nov 2026): Codex writes the prompt from Marc's text and a palette: {text, palette, ratio}."""
-        body = self.read_body()
-        text = clean(body.get('text'), 600)
-        if not text:
-            raise ApiError(400, 'write what the image should show')
-        from codex_run import RATIOS as SENTENCE
-        ratio = SENTENCE.get(body.get('ratio') or 'wide', SENTENCE['wide'])
-        return text_job('compose', '--text', text, '--palette', ','.join(palette_of(body)), '--ratio', ratio)
 
     def post_reveal(self):
         """Open a batch folder in Windows Explorer (this machine only)."""

@@ -123,7 +123,7 @@ async function drawBlocked() {
       tryPicker(() => drawBlocked()),
       d.connected || MODELS[tryModel()].local
         ? h('button', { class: 'small-btn', onClick: (e) => tryFlux(e.currentTarget) }, `Try with ${MODELS[tryModel()].badge} (${plural(n, 'image')})`)
-        : h('a', { href: '#/new?mode=one', role: 'button', class: 'secondary outline small-btn',
+        : h('a', { href: '#/new', role: 'button', class: 'secondary outline small-btn',
           onClick: () => setModel('cloudflare') }, 'Connect Cloudflare first'))));
 }
 

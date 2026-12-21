@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 21 Dec 2026 (<strong>batch titles</strong>: every batch gets a short, unique title naming what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 21 Dec 2026 (<strong>One image removed</strong>: New run is one form, a batch; for one image pick one style and 1 per style; <strong>batch titles</strong>: every batch gets a short, unique title naming what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -292,10 +292,9 @@
 
 <section id="guide-newrun">
   <h2>New run</h2>
-  <p>Click <strong>New run</strong> in the header, or "New run" / "One image" on a style card or a batch. The
+  <p>Click <strong>New run</strong> in the header, or "New run" on a style card or a batch. The
     form is remembered if you leave the page. On the right, <strong>This run</strong> stays in view: what will be
     made, what it costs and the Start button.</p>
-  <h3>Batch</h3>
   <ol>
     <li><strong>Experimental</strong> (off by default, at the top so you see it before picking styles): try things the styles have not done yet. Codex writes bolder
       subjects (odd places, scales and pairings, a touch of the surreal), each image gets a new palette in place of the
@@ -319,20 +318,11 @@
       </ul></li>
     <li><strong>Name</strong> (optional): becomes the folder name after the date.</li>
   </ol>
-  <h3>One image</h3>
-  <ol>
-    <li>Pick a <strong>style</strong> (its palette and description show).</li>
-    <li>Write the <strong>subject</strong>, or pick one of the style's example subjects.</li>
-    <li>How many (1–10; same prompt, Codex varies the result) and the shape.</li>
-  </ol>
-  <p><strong>No style · palette only</strong> (first choice in the Style list): no style rules at all. Pick a
-    <strong>palette</strong> (the palettes of your styles), write <strong>what you want</strong> in your own words, and
-    Codex writes the whole prompt from them (about 15 s; <strong>Write the prompt now</strong> to read and edit it
-    first, or just press Start). Picking another palette clears the prompt, since it names the old colours; changing
-    the shape keeps it and only swaps its first sentence.</p>
+  <p>For one specific image, pick one style, set 1 per style and write its subject. (One image and Palette only were
+    removed on 21 Dec 2026: a batch of one style does the same.)</p>
   <h3>Before you start</h3>
   <ul>
-    <li><strong>Preview the prompts (free)</strong> (batch only): the exact prompts, without running Codex. Rows marked
+    <li><strong>Preview the prompts (free)</strong>: the exact prompts, without running Codex. Rows marked
       "example subject" get a fresh subject when the run starts.</li>
     <li>When a picked style has images you kept as examples, a tick offers to <strong>send them along as
       references</strong> (on by default; up to 2 with each image, no extra images spent). The result then stays closer
@@ -538,7 +528,7 @@
     the index at the top jumps to one. <strong>New style from images…</strong>, top right, starts a new one.</p>
   <h3>Each style card</h3>
   <ul>
-    <li><strong>New run</strong>, <strong>One image</strong>, <strong>Change this style…</strong>, <strong>Fork…</strong>, <strong>Merge…</strong> and
+    <li><strong>New run</strong>, <strong>Change this style…</strong>, <strong>Fork…</strong>, <strong>Merge…</strong> and
       <strong>Note for Claude…</strong>. A forked style says <strong>Forked from</strong> its parent, a merged one <strong>Made from</strong> its sources.</li>
     <li><strong>Changed from the app</strong> (folded): every edit made from the page, newest first, with your words,
       whether Codex or you wrote it, what changed field by field, and <strong>Undo</strong>.</li>
@@ -573,7 +563,7 @@
       one line says the same in short for the model picked; hover a model for it too.</li>
     <li><strong>One style, every model</strong>: pick a style to see each model's latest images of it, side by side
       (the 24 Nov test images first: the same prompt on every local model), with the 👍 rate. <strong>Make
-      default</strong> sets the model that style starts with in New run, One image and Remix; press
+      default</strong> sets the model that style starts with in New run and Remix; press
       <strong>✓ Default</strong> again to clear it. The address keeps the style, for example
       <code>#/models/erotic</code>.</li>
   </ul>
@@ -809,7 +799,7 @@
 
   <h3>Make images for a LinkedIn post</h3>
   <ol>
-    <li><strong>New run</strong> → Batch, pick one or two styles.</li>
+    <li><strong>New run</strong>, pick one or two styles.</li>
     <li>Shape <strong>Portrait</strong> or <strong>Square</strong>, 3 or 4 per style.</li>
     <li>Write your subjects, or a direction for Codex and <strong>Write N now</strong> to read them first.</li>
     <li><strong>Preview the prompts (free)</strong> if you like, then <strong>Start</strong>. You'll get a message
@@ -818,8 +808,8 @@
 
   <h3>One specific image in a style</h3>
   <ol>
-    <li>On the style's Taste card click <strong>One image</strong>.</li>
-    <li>Write the subject, pick the shape, make 1–4.</li>
+    <li>On the style's Taste card click <strong>New run</strong>.</li>
+    <li>Set 1 per style, write the subject, pick the shape.</li>
   </ol>
 
   <h3>An image is almost right</h3>

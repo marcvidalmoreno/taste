@@ -10,7 +10,7 @@
 //   #/models[/<style>]          the models side by side, Local only, each style's default model
 //   #/guide[/<section>]         how to use the app, page by page, and use cases
 //   #/about[/<section>]         why the project exists
-//   #/new?mode=batch|one&style=a,b   start a run (batch with fresh subjects, or one image)
+//   #/new?style=a,b             start a run (a batch with fresh subjects)
 //   #/suggestions (#/distil)    Codex's style suggestions from the latest ratings; apply or skip
 import './ux.js';   // usage log for UX research: first, so it sees every popup and click
 import { renderBatches } from './batches.js';
