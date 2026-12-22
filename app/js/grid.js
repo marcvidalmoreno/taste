@@ -12,7 +12,7 @@ import { editableTitle } from './titles.js';
 
 let view;
 
-export async function renderBatch(el, batch, show, open) {
+export async function renderBatch(el, batch, show, open, at) {
   view = el;
   show = FILTERS[show] ? show : 'all';
   const fresh = store.data?.batch !== batch || !view.querySelector('.grid-page');
@@ -32,6 +32,14 @@ export async function renderBatch(el, batch, show, open) {
   }
   if (open) openViewer(open);
   else closeViewer();
+  if (at && !open) goToTile(at);
+}
+
+// Opened from "blocked" on Batches: bring that image's tile to the middle and put the focus on it (22 Dec 2026).
+function goToTile(name) {
+  const el = view.querySelector(`.failed-tile[data-name="${CSS.escape(name)}"], .tile[data-name="${CSS.escape(name)}"]`);
+  el?.scrollIntoView({ block: 'center' });
+  el?.focus({ preventScroll: true });
 }
 
 // Read the batch again (after saving, or when new images arrive) and keep the focus where it was.
@@ -276,7 +284,7 @@ function failedTiles() {
   if (!growing()) return [];
   const waiting = new Set(job.running && job.batch === store.data.batch ? job.expected : []);
   const queued = new Set((job.queue || []).filter((q) => q.batch === store.data.batch).flatMap((q) => q.expected));
-  return (store.data.failed || []).filter((f) => !waiting.has(f.name)).map((f) => { const [what, why] = failReason(f.reason, f.route); return h('li', { class: 'failed-tile' },
+  return (store.data.failed || []).filter((f) => !waiting.has(f.name)).map((f) => { const [what, why] = failReason(f.reason, f.route); return h('li', { class: 'failed-tile', 'data-name': f.name, tabindex: '-1' },
     h('div', { class: 'frame' },
       h('strong', {}, what),
       h('small', {}, why, ' Log: ', h('code', {}, `${f.name}.codex.log`)),

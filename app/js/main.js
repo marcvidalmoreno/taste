@@ -55,7 +55,7 @@ async function route() {
   navMore.toggleAttribute('data-here', !!document.querySelector('#nav-more-list [aria-current]'));   // the page on screen is under More
   if (page !== 'batch' && closeViewer({ refocus: false })) window.scrollTo(0, 0);   // left the large view for another page
   if (page !== 'gallery') closeGalleryLarge();
-  if (page === 'batch' && parts[1]) return renderBatch(view, parts[1], query.get('show'), parts[2]);
+  if (page === 'batch' && parts[1]) return renderBatch(view, parts[1], query.get('show'), parts[2], query.get('at'));
   if (parts[0] === 'distil' || parts[0] === 'suggestions') return renderDistil(view);   // under Overview in the header
   if (page === 'overview') return renderOverview(view);
   if (page === 'gallery') return renderGallery(view, query, parts[1] && parts[2] ? `${parts[1]}/${parts[2]}` : '');

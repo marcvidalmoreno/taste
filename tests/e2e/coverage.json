@@ -8,7 +8,7 @@
  "POST api/save": "skip: not tested yet (27 Nov 2026)",
  "POST api/cloudflare/connect": "skip: signs in to Cloudflare (outside this laptop)",
  "POST api/cloudflare/disconnect": "skip: changes the Cloudflare sign-in",
- "POST api/blocked/flux": "skip: not tested yet (27 Nov 2026)",
+ "POST api/blocked/flux": "test_blocked_line_links_to_the_tile_and_retries_with_chatgpt",
  "POST api/guess": "skip: not tested yet (27 Nov 2026)",
  "POST api/variations": "skip: not tested yet (27 Nov 2026)",
  "POST api/remix": "test_remix_queues_a_dry_run",

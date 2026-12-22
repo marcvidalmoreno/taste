@@ -3,8 +3,8 @@
 import { api } from './api.js';
 import { remixPictureButton } from './remix.js';
 import { job, onJob, KIND, nowAndNext, keepFocus, resumeAll } from './job.js';
-import { COST, MODELS, setModel, tryModel, tryPicker } from './cost.js';
-import { h, thumbUrl, batchHref, batchTitle, shortDate, plural, showError, toast } from './ui.js';
+import { COST, MODELS, setModel, tryModel, tryPicker, isLocalOnly } from './cost.js';
+import { h, thumbUrl, batchHref, blockedHref, batchTitle, shortDate, plural, showError, toast } from './ui.js';
 import { editableTitle } from './titles.js';
 
 // Filters live for the session: coming back from a batch finds the list as it was left.
@@ -107,8 +107,29 @@ async function resume(btn) {
   }
 }
 
-// Images ChatGPT's safety filter blocked: one calm line and one button that makes the same prompts with FLUX on
-// Cloudflare's free allowance (its own rules apply). Only images FLUX hasn't tried yet (23 Nov 2026).
+// Images ChatGPT's safety filter blocked that no other model has tried yet (23 Nov 2026): where they are (each batch
+// links to its blocked tile), a retry with ChatGPT, and the same prompts with another model (22 Dec 2026).
+const LINKS = 3;   // more batches than this wait behind "and N more"
+let allLinks = false;
+
+function blockedLinks(runs) {
+  const shown = allLinks ? runs : runs.slice(0, LINKS);
+  const rest = runs.length - shown.length;
+  return h('span', { class: 'blocked-in' }, ' In ',
+    shown.map((r, i) => [i > 0 && ', ',
+      h('a', { href: blockedHref(r.batch, r.names[0]), title: 'Open the batch at the blocked image' }, batchTitle(r.batch)),
+      r.names.length > 1 && ` (${r.names.length})`]),
+    rest > 0 && [' ', h('button', { type: 'button', class: 'ghost small', onClick: () => { allLinks = true; drawBlocked(); } }, `and ${rest} more`)],
+    '.');
+}
+
+// What a retry with ChatGPT is worth, from the stage its filter refused at.
+function retryHint(n, atPrompt) {
+  if (atPrompt >= n) return `ChatGPT refused the ${n === 1 ? 'prompt' : 'prompts'}, so a retry will probably be refused again.`;
+  if (atPrompt) return `A retry with ChatGPT sometimes passes, but it refused ${atPrompt} at the prompt: probably not those.`;
+  return `ChatGPT refused the finished ${n === 1 ? 'image' : 'images'}: a retry sometimes passes.`;
+}
+
 async function drawBlocked() {
   let d;
   try { d = await api('blocked'); } catch { return; }
@@ -117,23 +138,25 @@ async function drawBlocked() {
   const n = d.images;
   blockedEl.replaceChildren(h('section', { class: 'finish-bar' },
     h('p', {},
-      h('strong', {}, `${plural(n, 'image')} blocked by ChatGPT's safety filter.`), ` In ${d.runs.length} ${d.runs.length === 1 ? 'batch' : 'batches'}.`, h('br'),
-      h('span', { class: 'muted small' }, 'Same prompts made with another model instead: FLUX on Cloudflare or one on this laptop, free, its own rules. Each lands in its own batch, where it failed.')),
+      h('strong', {}, `${plural(n, 'image')} blocked by ChatGPT's safety filter.`), blockedLinks(d.runs), h('br'),
+      h('span', { class: 'muted small' }, retryHint(n, d.runs.reduce((s, r) => s + (r.at_prompt || 0), 0)),
+        ' Other models are free and have their own rules.')),
     h('span', { class: 'try-row' },
+      !isLocalOnly() && h('button', { class: 'secondary outline small-btn', title: `Same prompts, same batch · ≈ ${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`,
+        onClick: (e) => queueBlocked(e.currentTarget, 'codex') }, `Retry with ChatGPT (${plural(n, 'image')})`),
       tryPicker(() => drawBlocked()),
       d.connected || MODELS[tryModel()].local
-        ? h('button', { class: 'small-btn', onClick: (e) => tryFlux(e.currentTarget) }, `Try with ${MODELS[tryModel()].badge} (${plural(n, 'image')})`)
+        ? h('button', { class: 'small-btn', onClick: (e) => queueBlocked(e.currentTarget, tryModel()) }, `Try with ${MODELS[tryModel()].badge} (${plural(n, 'image')})`)
         : h('a', { href: '#/new', role: 'button', class: 'secondary outline small-btn',
           onClick: () => setModel('cloudflare') }, 'Connect Cloudflare first'))));
 }
 
-async function tryFlux(btn) {
+async function queueBlocked(btn, m) {
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
   try {
-    const m = tryModel();
     const res = await api('blocked/flux', { method: 'POST', body: { model: m } });
-    toast(`${plural(res.images, 'image')} queued for ${MODELS[m].badge}, in ${plural(res.runs, 'run')}`);
+    toast(`${plural(res.images, 'image')} queued for ${m === 'codex' ? 'ChatGPT' : MODELS[m].badge}, in ${plural(res.runs, 'run')}`);
     drawBlocked();
   } catch (err) {
     btn.disabled = false;

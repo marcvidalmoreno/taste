@@ -622,6 +622,8 @@ dialog.log-dialog article { max-width: 52rem; }   /* room for the queue rows nex
 .child-list img, .child-list .no-img { width: 56px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 3px; background: var(--frame); }
 .failed-tile .frame { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; text-align: center;
                       border: 1px dashed #4a4a4a; color: var(--pico-muted-color); padding: 1rem; font-size: .9rem; }
+.failed-tile:focus { outline: none; }
+.failed-tile:focus .frame { border: 1px solid var(--text); }   /* opened from the blocked line on Batches */
 .failed-tile .frame strong { color: var(--text); }
 .failed-tile .frame small { max-width: 90%; line-height: 1.4; }
 .failed-tile code { font-size: .75rem; background: none; padding: 0; }
