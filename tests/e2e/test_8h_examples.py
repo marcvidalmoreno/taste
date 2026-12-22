@@ -1,4 +1,4 @@
-"""22 Dec 2026: the examples of a style take fair turns, and new runs lean by the share of Ups (scripts/examples.py,
+"""22 Dec 2026: the examples of a style take shuffled turns, and new runs lean by the share of Ups (scripts/examples.py,
 scripts/leaning.py). No pictures are made: the functions run in the copy, the one run is a dry run."""
 import importlib.util
 import json
@@ -45,18 +45,60 @@ def ex():
 names = lambda paths: [Path(p).stem for p in paths]   # noqa: E731
 
 
-def test_runs_go_on_where_the_last_one_stopped(ex):
+def test_shuffled_turns_repeat_none_until_all_have_gone(ex):
+    everyone = {f't{i}' for i in range(1, 8)}
+
     def run(n):
         order = ex.ordered(STYLE)
+        assert order == ex.ordered(STYLE), 'asking twice gives the same order'
         ex.mark_used(STYLE, order[:n * 2])
-        return [names(ex.pick(order, i)) for i in range(n)]
-    assert run(2) == [['t7', 't6'], ['t5', 't4']], 'newest first'
-    assert run(1) == [['t3', 't2']], 'goes on where the last run stopped'
+        return names(order[:n * 2])
+    first = run(2)
+    second = run(1)
+    assert len(set(first + second)) == 6, 'nobody twice while one still waits'
+    waiting = (everyone - set(first + second)).pop()
     ex.set_example(B, 't8', STYLE, True)
-    assert run(1) == [['t8', 't1']], 'a new Up goes along in the next run, then the one still waiting'
-    assert run(1) == [['t7', 't6']], 'all had a turn: the longest ago first'
+    assert set(run(1)) == {waiting, 't8'}, 'a new Up joins the round that is going'
+    rounds = [run(4) for _ in range(6)]   # 8 examples now: each run is a whole round
+    assert all(set(r) == everyone | {'t8'} for r in rounds)
+    assert len({tuple(r) for r in rounds}) > 1, 'each round is mixed again'
     ex.set_example(B, 't5', STYLE, False)
-    assert names(ex.ordered(STYLE))[:2] == ['t4', 't3'], 'one taken out is skipped'
+    assert 't5' not in names(ex.ordered(STYLE)), 'one taken out is skipped'
+
+
+def test_a_new_round_puts_the_last_runs_ones_last_and_a_new_up_does_not_catch_up(ex):
+    for _ in range(3):
+        ex.mark_used(STYLE, ex.ordered(STYLE)[:4])
+        ex.mark_used(STYLE, ex.ordered(STYLE)[:3])   # 7 examples: a whole round
+    last = {Path(p).stem for p in ex.ordered(STYLE)[-3:]}
+    assert last == {k.split('/')[1] for k in json.loads(ex.used_file().read_text(encoding='utf-8'))[STYLE]['last']}
+    ex.set_example(B, 't8', STYLE, True)
+    turns = 0
+    for _ in range(4):   # 16 places for 8 examples: two each, also for the new one
+        order = ex.ordered(STYLE)[:4]
+        turns += 't8' in names(order)
+        ex.mark_used(STYLE, order)
+    assert turns == 2
+
+
+def test_two_from_one_batch_are_kept_apart(ex):
+    other = BASE / '2026-01-11-turns-b'
+    other.mkdir(exist_ok=True)
+    try:
+        for i in range(1, 8):
+            (other / f'o{i}.png').write_bytes(b'png')
+            ex.set_example(other.name, f'o{i}', STYLE, True)
+        order = ex.ordered(STYLE)
+        assert len(order) == 14
+        batches = [Path(p).parent.name for p in order[:8]]
+        assert all(a != b for a, b in zip(batches, batches[1:])), batches
+    finally:
+        shutil.rmtree(other, ignore_errors=True)
+
+
+def test_the_first_way_turns_were_noted_still_reads(ex):   # a plain list, the morning of 22 Dec 2026
+    ex.used_file().write_text(json.dumps({STYLE: [f'{B}/t7', f'{B}/t6', f'{B}/t5', f'{B}/t4']}), encoding='utf-8')
+    assert set(names(ex.ordered(STYLE))[:3]) == {'t1', 't2', 't3'}, 'the ones that had no turn go first'
 
 
 def test_every_example_gets_the_same_number_of_turns(ex):
@@ -78,7 +120,8 @@ def test_models_of_one_new_run_get_the_same_examples_and_a_laptop_model_uses_no_
     assert not ex.used_file(True).exists(), 'words only: no turn used'
     assert names(m.take_examples({**spec, 'route': 'codex'})[STYLE]) == first
     assert names(m.take_examples({**spec, 'route': 'cloudflare'})[STYLE]) == first
-    assert names(m.take_examples({'styles': [STYLE], 'n': 2, 'route': 'codex'})[STYLE])[:2] == ['t3', 't2'], 'the next run goes on'
+    after = names(m.take_examples({'styles': [STYLE], 'n': 2, 'route': 'codex'})[STYLE])
+    assert not set(after[:3]) & set(first[:4]), 'the next run goes on'
 
 
 def test_flux_keeps_one_set_per_run_and_goes_on_in_the_next(ex):
@@ -86,9 +129,10 @@ def test_flux_keeps_one_set_per_run_and_goes_on_in_the_next(ex):
     a, b = BASE / '2026-01-10-flux-a', BASE / '2026-01-10-flux-b'
     try:
         one = [names(m.flux_examples(STYLE, f'x-{i}', a)) for i in (1, 2)]
-        assert one == [['t7', 't6', 't5'], ['t4', 't3', 't2']], one
+        assert len(set(one[0] + one[1])) == 6, one
         assert names(m.flux_examples(STYLE, 'x-1', a)) == one[0], 'a retry sends the same ones'
-        assert names(m.flux_examples(STYLE, 'x-1', b))[0] == 't1', 'the next run goes on'
+        rest = ({f't{i}' for i in range(1, 8)} - set(one[0] + one[1])).pop()
+        assert names(m.flux_examples(STYLE, 'x-1', b))[0] == rest, 'the next run goes on'
         ex.set_example(B, 't1', STYLE, False)
         assert f'{B}/t1' in ex.taken_out()
     finally:
@@ -104,7 +148,8 @@ def test_a_run_notes_whose_turn_it_was(page, watch, ex):
                                       'name': 'turns-run', 'use_kept': True, 'subjects': subjects})
     assert status == 200, body
     wait_until(f.exists, 'the run to note which examples it took')
-    assert [k.split('/')[1] for k in json.loads(f.read_text(encoding='utf-8'))[STYLE]] == ['t7', 't6', 't5', 't4']
+    noted = json.loads(f.read_text(encoding='utf-8'))[STYLE]
+    assert len(noted['last']) == 4 and set(noted['turns'].values()) == {1}, noted
     assert not ex.used_file().exists(), 'a dry run leaves the real turns alone'
     quiet(page)
     watch.assert_clean('examples in a run')

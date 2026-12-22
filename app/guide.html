@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 22 Dec 2026 (<strong>One Up button</strong>: an Up also makes the image an example of its style, so Keep as example and its <kbd>X</kbd> key are gone; examples take fair turns, newest first; new runs lean by the share of Ups; <strong>One image removed</strong>: New run is one form, a batch; for one image pick one style and 1 per style; <strong>batch titles</strong>: every batch gets a short, unique title naming what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 22 Dec 2026 (<strong>One Up button</strong>: an Up also makes the image an example of its style, so Keep as example and its <kbd>X</kbd> key are gone; examples take shuffled turns; <strong>simpler screens</strong>: rare pages and actions sit under <strong>More</strong>, New run has number buttons, and Ignore is gone (Remove does its job); new runs lean by the share of Ups; <strong>One image removed</strong>: New run is one form, a batch; for one image pick one style and 1 per style; <strong>batch titles</strong>: every batch gets a short, unique title naming what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -64,18 +64,18 @@
 <section id="guide-header">
   <h2>Header</h2>
   <p>Always at the top, on every page, the large view included (it hides only in Full screen). A link there
-    closes the large view and opens that page. On a batch, <strong>Batches</strong> is underlined, since batches live there.</p>
+    closes the large view and opens that page. On a batch, <strong>Batches</strong> is underlined, since batches live there; on a page under More, <strong>More</strong> is.</p>
   <table>
     <thead><tr><th>Link</th><th>Goes to</th></tr></thead>
     <tbody>
       <tr><td><strong>taste</strong> / <strong>Batches</strong></td><td>The home page: what is being made, and every batch.</td></tr>
-      <tr><td><strong>Overview</strong></td><td>Ratings per style, the next suggestion round, your notes for Claude.</td></tr>
       <tr><td><strong>Gallery</strong></td><td>Every image ever made, to browse.</td></tr>
       <tr><td><strong>Styles</strong></td><td>Every style with an on / off switch, its history, runs and how often you liked it.</td></tr>
       <tr><td><strong>Taste</strong></td><td>The styles themselves, with your images as examples.</td></tr>
-      <tr><td><strong>Models</strong></td><td>The nine models that make images, side by side; each style's default model; Local only.</td></tr>
-      <tr><td><strong>Guide</strong></td><td>This page.</td></tr>
-      <tr><td><strong>About</strong></td><td>Why the project exists.</td></tr>
+      <tr><td><strong>More</strong> → Overview</td><td>Ratings per style, the next suggestion round, your notes for Claude.</td></tr>
+      <tr><td><strong>More</strong> → Models</td><td>The nine models that make images, side by side; each style's default model; Local only.</td></tr>
+      <tr><td><strong>More</strong> → Guide</td><td>This page.</td></tr>
+      <tr><td><strong>More</strong> → About</td><td>Why the project exists.</td></tr>
       <tr><td><strong>New run</strong></td><td>Start making images.</td></tr>
     </tbody>
   </table>
@@ -151,7 +151,7 @@
   <p>The filters are remembered while the tab is open, so coming back from a batch finds the list as you left it.</p>
   <h3>Each row</h3>
   <p>A strip of thumbnails, the name, the kind, date, number of images and styles, and on the right what is left:
-    "4 to rate", "rated", "making now", or "2 ignored". The whole row is one click.</p>
+    "4 to rate", "rated" or "making now". The whole row is one click.</p>
 </section>
 
 <section id="guide-batch">
@@ -160,13 +160,12 @@
     the batch's title; click it (or Tab to it and press Enter) to rename it, as on Batches.</p>
   <h3>Filters</h3>
   <ul>
-    <li><strong>All</strong> (where a batch opens): every image except the ignored ones. Rating changes the thumb on
+    <li><strong>All</strong> (where a batch opens): every image. Rating changes the thumb on
       the tile and nothing moves.</li>
     <li><strong>To rate</strong>: images without a thumb. Images you rate during this visit stay here, so nothing jumps
       under your cursor; they move to Rated next time you open the batch. The number next to it drops as soon as
       you rate, so it always shows what is really left.</li>
     <li><strong>Rated</strong>: images with a thumb.</li>
-    <li><strong>Ignored</strong>: images you hid. Only there when the batch has some.</li>
   </ul>
   <h3>Folder line</h3>
   <ul>
@@ -216,7 +215,7 @@
   <p>Under each tile, <strong>Publish</strong> picks the image for the public gallery site (press again to take it
     back); it stays there after you rate.</p>
   <p>Keyboard in the grid: arrow keys move between tiles, <kbd>U</kbd> / <kbd>D</kbd> rate the focused one,
-    <kbd>P</kbd> publishes it, <kbd>I</kbd> ignores it, <kbd>Enter</kbd> opens it.</p>
+    <kbd>P</kbd> publishes it, <kbd>Enter</kbd> opens it.</p>
 </section>
 
 <section id="guide-viewer">
@@ -236,8 +235,9 @@
     <li><strong>Thumbs and why</strong>, with a line saying what your thumb did (see Rating).</li>
     <li><strong>Actions</strong>: <strong>Publish</strong> (<kbd>P</kbd>, see Gallery), Remix… (<kbd>R</kbd> or <kbd>V</kbd>), <strong>Redo, fix the body</strong> (only on a thumbs-down image: makes it
       again with the same prompt and model and a new random start, plus a line asking for a natural body; your why, such as
-      "3 arms", is named as the fix. It goes into a new small batch, so the old image and its mark stay), Change the style… (<kbd>E</kbd>),
-      Note for Claude… (<kbd>C</kbd>), Ignore (<kbd>I</kbd>) or Restore when it has no thumb, and <strong>Remove</strong> (<kbd>Del</kbd>, see Rating).</li>
+      "3 arms", is named as the fix. It goes into a new small batch, so the old image and its mark stay), and
+      <strong>More</strong> with Change the style… (<kbd>E</kbd>), Note for Claude… (<kbd>C</kbd>) and <strong>Remove</strong> (<kbd>Del</kbd>, see
+      Rating). Their keys work without opening the menu.</li>
     <li><strong>More like this</strong>: the 8 existing images that look most like this one, by colour and framing
       (not by subject). Free: nothing is made. <strong>Same style only</strong> narrows it to this style. Click one to
       open it in the Gallery large view and step through the row with ← →; that view has its own row, so you can
@@ -277,14 +277,11 @@
       <tr><td><strong>Why</strong></td><td><kbd>Enter</kbd>, type, <kbd>Enter</kbd></td>
         <td>A few words on what you like or dislike, saved a second after you stop typing. The second
           <kbd>Enter</kbd> also moves to the next image. Suggestions read these words, so a why on a Down helps most.</td></tr>
-      <tr><td><strong>Ignore</strong></td><td><kbd>I</kbd></td>
-        <td>Hides a broken or irrelevant image and leaves it out of ratings. The message offers Undo; Restore it from
-          the Ignored filter. Take a thumb back before ignoring.</td></tr>
-      <tr><td><strong>Remove</strong></td><td><kbd>Del</kbd>, or Remove in the large view</td>
-        <td>A step beyond Ignore: the image goes to the Windows Recycle Bin and leaves the batch and the Gallery. The message
+      <tr><td><strong>Remove</strong></td><td><kbd>Del</kbd>, or More → Remove in the large view</td>
+        <td>For a broken or irrelevant image: it goes to the Windows Recycle Bin and leaves the batch and the Gallery. The message
           offers Undo for 60 seconds; after that you can still take it out of the Recycle Bin by hand. A thumb you gave
           stays and keeps teaching the style. An image you published says "Take it out of the public gallery first" and
-          stays put. On a batch's Ignored filter, <strong>Remove all N ignored</strong> does the whole set with one Undo. When you remove a batch's last picture, the empty batch leaves
+          stays put. When you remove a batch's last picture, the empty batch leaves
           Batches too once Undo runs out (its seed goes to the Recycle Bin with it).</td></tr>
     </tbody>
   </table>
@@ -304,7 +301,7 @@
       The batch name starts with "Experimental" and the change column shows <code>newpal</code>, so ratings tell which
       new palettes worked.</li>
     <li><strong>Styles</strong>: click one or more (filter by name; <strong>Select all</strong> picks every style, or only the ones the filter shows; Clear resets).</li>
-    <li><strong>Images</strong>: how many per style (1–8, then 10, 12, 16, 20 or 24) and the <strong>shape</strong>: Mixed (wide, portrait,
+    <li><strong>Images</strong>: how many per style (3, 4, 6, 8, 10 or 12, starting on 4; <strong>Other</strong> takes any number from 1 to 24) and the <strong>shape</strong>: Mixed (wide, portrait,
       square in turn, to see how a style holds up in each), Wide (16:9, desktop and Teams), Portrait (4:5, LinkedIn
       and phones) or Square (1:1).</li>
     <li><strong>Wildcard</strong> (on by default, from 2 per style): the last image of each style pushes one thing
@@ -320,7 +317,7 @@
       </ul></li>
     <li><strong>Name</strong> (optional): becomes the folder name after the date.</li>
   </ol>
-  <p>For one specific image, pick one style, set 1 per style and write its subject. (One image and Palette only were
+  <p>For one specific image, pick one style, press Other, type 1 and write its subject. (One image and Palette only were
     removed on 21 Dec 2026: a batch of one style does the same.)</p>
   <h3>Before you start</h3>
   <ul>
@@ -328,8 +325,9 @@
       "example subject" get a fresh subject when the run starts.</li>
     <li>When a picked style has examples (the images you rated Up), a tick offers to <strong>send them along as
       references</strong> (on by default; up to 2 with each image, no extra images spent). The result then stays closer
-      to those examples; untick it for a fresh start. They take turns: the ones no run has used yet go first, newest
-      first, then the ones used longest ago, so each run goes on where the style's last one stopped. Several models in
+      to those examples; untick it for a fresh start. They take turns like a
+      shuffled deck: mixed order, none again until every example of the style has gone along, and two from the same
+      batch kept apart where possible. A new Up joins the round that is going. Several models in
       one New run get the same examples. Models on this laptop work from words only.</li>
     <li>The cost block shows images, minutes and allowance (see Allowance).</li>
     <li><strong>Made with</strong>, at the top of the cost block (also in Remix and Try with): one of five
@@ -483,12 +481,12 @@
     <li>The filters and the words are in the address, so Back and reload keep them.</li>
   </ul>
   <p>Click an image for the large view. It is the same as the batch large view (see Large view): thumbs and a
-    why, <strong>Publish</strong>, <strong>Remix…</strong>, <strong>Change
-    the style…</strong>, <strong>Note for Claude…</strong>, <strong>More like this</strong>, <strong>How it got here</strong>, Download, 1 : 1, Full screen, the details
+    why, <strong>Publish</strong>, <strong>Remix…</strong>, <strong>More</strong>
+    (Change the style…, Note for Claude…, Remove), <strong>More like this</strong>, <strong>How it got here</strong>, Download, 1 : 1, Full screen, the details
     with links to its <strong>style</strong> (on Taste) and its <strong>batch</strong>, and the prompt with Copy.
     ← → step through the Gallery as filtered, and <strong>Remove</strong> (<kbd>Del</kbd>) works here too, and so does
-    <strong>Redo, fix the body</strong> on a thumbs-down image. Two things stay in the batch view only: Ignore (the Gallery leaves
-    ignored images out) and holding <kbd>S</kbd> for the seed. The grid keeps its order while you mark, so nothing
+    <strong>Redo, fix the body</strong> on a thumbs-down image. One thing stays in the batch view only: holding
+    <kbd>S</kbd> for the seed. The grid keeps its order while you mark, so nothing
     jumps away; the filters apply again on the next visit.</p>
   <p>The address follows the image you are on, for example <code>#/gallery/2026-11-23-clone-lab/4-mood</code>, so you can
     copy it, bookmark it or reload without losing your place; the filters stay in it too. The browser's Back button
@@ -690,7 +688,7 @@
 <section id="guide-suggestions">
   <h2>Suggestions</h2>
   <p>Every 20 ratings Codex reads your latest thumbs and whys and suggests edits per style. It runs by itself; the
-    header chip appears when a suggestion waits. Open it from the chip or Overview → Suggestions.</p>
+    header chip appears when a suggestion waits. Open it from the chip or More → Overview → Suggestions.</p>
   <ul>
     <li>Each <strong>card</strong> shows the style, its ups and downs, up to 12 of the images you rated (with your
       whys, linked to the large view), what Codex read in them, and the proposed edit field by field.</li>
@@ -749,7 +747,6 @@
       <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Batch grid</td><td>Move between tiles</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>Home</kbd> <kbd>End</kbd></td><td>Large view</td><td>Previous / next, first / last</td></tr>
       <tr><td><kbd>U</kbd> / <kbd>D</kbd></td><td>Grid, large view</td><td>Thumb up (also makes it an example) / down; again takes it back</td></tr>
-      <tr><td><kbd>I</kbd></td><td>Batch grid and large view</td><td>Ignore or restore</td></tr>
       <tr><td><kbd>Del</kbd></td><td>Batch grid, large views</td><td>Remove to the Recycle Bin (Undo for 60 s)</td></tr>
       <tr><td><kbd>P</kbd></td><td>Grid, large view</td><td>Publish to the public gallery, or take back</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>Large view</td><td>Type a why; again saves and moves on</td></tr>
@@ -813,7 +810,7 @@
   <h3>One specific image in a style</h3>
   <ol>
     <li>On the style's Taste card click <strong>New run</strong>.</li>
-    <li>Set 1 per style, write the subject, pick the shape.</li>
+    <li>Per style: press Other and type 1. Write the subject, pick the shape.</li>
   </ol>
 
   <h3>An image is almost right</h3>
@@ -900,7 +897,6 @@
       <tr><td>Why</td><td>Saved with the thumb; read by the next suggestion round</td><td>Clear the field</td></tr>
       <tr><td>More like this</td><td>Reads thumbnails and keeps colour and framing numbers in a cache file; nothing is made or spent</td><td>Nothing to undo (the cache can be deleted)</td></tr>
       <tr><td>Star on Taste</td><td>The image leaves its style's examples, or joins them; its rating stays</td><td>Press the star again</td></tr>
-      <tr><td>Ignore</td><td>Hidden and left out of ratings</td><td>Undo in the message, or Restore</td></tr>
       <tr><td>Remove</td><td>The files wait 60 s in a hold folder, then go to the Windows Recycle Bin. Ratings and the run log keep their rows</td><td>Undo in the message (60 s), then the Recycle Bin</td></tr>
       <tr><td>Start a run</td><td>Joins the queue; one image at a time into a dated folder</td><td>Remove, or Stop</td></tr>
       <tr><td>Apply a style change or suggestion</td><td>Style file rewritten, prompts rebuilt, before and after logged</td><td>Undo in the message, or on the Taste card</td></tr>

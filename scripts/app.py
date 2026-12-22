@@ -19,7 +19,6 @@ Files this server reads or writes (all in generated/codex/)
   runs.csv             one row per generated image (read): style, change, seed, prompt
   ratings.csv          saved ratings (read; appended through rate.append_ratings)
   app-drafts.json      marks not saved yet, so they survive closing the tab (written)
-  app-ignored.json     images hidden from the grid and left out of ratings (written)
   .removing/<batch>/<id>/  images Remove took, held 60 s for Undo, then sent to the Windows Recycle Bin (written,
                        emptied at start; .removing-dry/ then .removed-dry/<batch>/ in a dry run, never the real Bin)
   .look-index.json     colour and framing numbers per image for "More like this" (written, safe to delete)
@@ -70,7 +69,6 @@ APP_DIR = ROOT / 'app'
 THUMBS = BASE / '.thumbs'
 THUMB_SIZE = (640, 640)
 DRAFTS = BASE / 'app-drafts.json'      # {batch: {name: {"rating": "keep", "why": "..."}}}
-IGNORED = BASE / 'app-ignored.json'    # {batch: [name, ...]}
 # Windows can map .js to text/plain in its registry; browsers then refuse ES modules. Be explicit.
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
@@ -370,19 +368,18 @@ def _runs_by_batch(rows):
 
 def batch_images(batch, shared=None):
     """Every image of a batch with what the app shows about it.
-    status: 'rated' (saved, read-only) > 'ignored' > 'draft' (marked, not saved) > 'new'.
-    shared: (runs by batch, saved ratings, ignored) read once by list_batches, so the home page does not
+    status: 'rated' or 'new' (Ignore went away on 22 Dec 2026: Remove covers it).
+    shared: (runs by batch, saved ratings, ...) read once by list_batches, so the home page does not
     parse runs.csv and ratings.csv once per batch (that took ~1.4 s with 120 batches; 21 Nov 2026)."""
     if shared:
-        runs_by_batch, saved, ignored_all, kept, pub, (by_source, revealed) = shared
+        runs_by_batch, saved, kept, pub, (by_source, revealed) = shared
         runs = runs_by_batch.get(batch, {})
     else:
         runs = batch_runs(batch)
         if heal_unlogged(batch, runs, scan_batch(batch)[0]):
             runs = batch_runs(batch)
-        saved, ignored_all, kept, pub = saved_ratings(), read_json(IGNORED, {}), kept_set(), publish_set()
+        saved, kept, pub = saved_ratings(), kept_set(), publish_set()
         by_source, revealed = blind_copies(saved)
-    ignored = set(ignored_all.get(batch, []))
     out = []
     mtimes = scan_batch(batch)[0]
     names = [n for n in mtimes if (batch, n) not in by_source]   # shown in the blind batch instead
@@ -391,7 +388,7 @@ def batch_images(batch, shared=None):
         s = saved.get((batch, name))
         # One mark per image, saved at once (21 Nov 2026): "draft" is the mark the page shows and changes,
         # "saved" stays empty (nothing is read-only any more). Old drafts are saved on start (migrate_drafts).
-        status = 'rated' if s else 'ignored' if name in ignored else 'new'
+        status = 'rated' if s else 'new'
         out.append({
             'name': name, 'file': f'{name}.png', 'number': i, 'status': status,
             'mtime': mtimes[name],
@@ -411,9 +408,9 @@ def summary(batch, images):
     count = lambda st: sum(1 for im in images if im['status'] == st)  # noqa: E731
     return {'batch': batch, 'date': batch[:10], 'images': len(images),
             'to_rate': count('new') + count('draft'), 'drafts': count('draft'),
-            'rated': count('rated'), 'ignored': count('ignored'),
+            'rated': count('rated'),
             'newest': max((im['mtime'] for im in images), default=int((BASE / batch).stat().st_mtime)),
-            'preview': [im['file'] for im in images if im['status'] != 'ignored'][:4],
+            'preview': [im['file'] for im in images][:4],
             'seed': seed_file(batch), 'kind': kind_of_batch(batch, images, rec),
             'title': title_of(batch) or (rec or {}).get('title', ''),
             'title_by': (read_titles().get(batch) or {}).get('by', ''),
@@ -425,7 +422,7 @@ def list_batches():
     """All batches, newest image first."""
     names = [p.name for p in BASE.iterdir() if is_batch(p.name)] if BASE.exists() else []
     saved = saved_ratings()
-    shared = (all_runs(), saved, read_json(IGNORED, {}), kept_set(), publish_set(), blind_copies(saved))
+    shared = (all_runs(), saved, kept_set(), publish_set(), blind_copies(saved))
     out = [summary(b, batch_images(b, shared)) for b in names]
     return sorted(out, key=lambda s: s['newest'], reverse=True)
 
@@ -445,8 +442,8 @@ def thumbnail(batch, file):
 
 
 # ---------------------------------------------------------------- Remove (16 Dec 2026)
-# Remove sends an image (and its other files, e.g. <name>.codex.log) to the Windows Recycle Bin, one step beyond
-# Ignore. First the files move to .removing/<batch>/<id>/ and stay there REMOVE_HOLD seconds, so Undo is a move back;
+# Remove sends an image (and its other files, e.g. <name>.codex.log) to the Windows Recycle Bin.
+# First the files move to .removing/<batch>/<id>/ and stay there REMOVE_HOLD seconds, so Undo is a move back;
 # then they go to the Bin. A rating row in ratings.csv and the runs.csv row stay: the taste keeps the signal.
 # In a dry run nothing reaches the real Bin: files wait in .removing-dry/ and end in .removed-dry/.
 
@@ -610,17 +607,9 @@ def remove_images(batch, names):
             os.replace(dst, src)
         shutil_rmtree(folder)
         raise ApiError(409, f'Windows is still using a file of this image ({e.strerror or e}); try again in a moment')
-    ignored, drafts, kept = read_json(IGNORED, {}), read_json(DRAFTS, {}), kept_list()
-    memo = {'ignored': [n for n in names if n in ignored.get(batch, [])],
-            'drafts': {n: drafts.get(batch, {}).get(n) for n in names if n in drafts.get(batch, {})},
+    drafts, kept = read_json(DRAFTS, {}), kept_list()
+    memo = {'drafts': {n: drafts.get(batch, {}).get(n) for n in names if n in drafts.get(batch, {})},
             'kept': [k for k in kept if k['batch'] == batch and k['name'] in names]}
-    if memo['ignored']:
-        left = [n for n in ignored[batch] if n not in names]
-        if left:
-            ignored[batch] = left
-        else:
-            ignored.pop(batch)
-        write_json(IGNORED, ignored)
     if memo['drafts']:
         for n in memo['drafts']:
             drafts[batch].pop(n)
@@ -642,7 +631,7 @@ def remove_images(batch, names):
 
 
 def undo_removal(rid):
-    """Put a held removal back: files, and the ignored / draft / kept entries it had. Caller holds LOCK."""
+    """Put a held removal back: files, and the draft / kept entries it had. Caller holds LOCK."""
     with _HELD_LOCK:
         held = _HELD.get(rid)
     if not held:
@@ -657,10 +646,6 @@ def undo_removal(rid):
     for src, dst in held['moved']:
         os.replace(dst, src)
     shutil_rmtree(held['folder'])
-    if memo['ignored']:
-        ignored = read_json(IGNORED, {})
-        ignored[batch] = sorted(set(ignored.get(batch, [])) | set(memo['ignored']))
-        write_json(IGNORED, ignored)
     if memo['drafts']:
         drafts = read_json(DRAFTS, {})
         for n, d in memo['drafts'].items():
@@ -2925,18 +2910,17 @@ def create_merge(keys, st, note, summary):
 
 def migrate_drafts():
     """Marks made before 21 Nov 2026 waited as drafts until "Save ratings". Marks are saved at once now: save the old
-    ones on start (not ignored, not rated already), keep a copy of the drafts file, then empty it."""
+    ones on start (not rated already), keep a copy of the drafts file, then empty it."""
     drafts = read_json(DRAFTS, {})
     if not drafts:
         return
-    saved, ignored, n = saved_ratings(), read_json(IGNORED, {}), 0
+    saved, n = saved_ratings(), 0
     for batch, marks in drafts.items():
         if not is_batch(batch):
             continue
         names = image_names(batch)
         todo = [(name, d['rating'], d.get('why', '')) for name, d in sorted(marks.items())
-                if d.get('rating') in rate.RATINGS_ALLOWED and name in names and (batch, name) not in saved
-                and name not in ignored.get(batch, [])]
+                if d.get('rating') in rate.RATINGS_ALLOWED and name in names and (batch, name) not in saved]
         if todo:
             rate.append_ratings(batch, todo)
             n += len(todo)
@@ -3354,7 +3338,6 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/kept'): 'get_kept',
         ('POST', 'api/publish'): 'post_publish',
         ('GET', 'api/leaning'): 'get_leaning',
-        ('POST', 'api/ignore'): 'post_ignore',
         ('POST', 'api/remove'): 'post_remove',
         ('POST', 'api/remove/undo'): 'post_remove_undo',
         ('POST', 'api/save'): 'post_save',
@@ -3602,8 +3585,6 @@ class Handler(BaseHTTPRequestHandler):
         if rating not in (None, *rate.RATINGS_ALLOWED):
             raise ApiError(400, 'rating must be keep (up), no (down) or null')
         with LOCK:
-            if name in read_json(IGNORED, {}).get(batch, []):
-                raise ApiError(409, 'this image is ignored: restore it first')
             now = saved_ratings().get((batch, name))
             if rating is None:
                 if now:
@@ -3665,49 +3646,22 @@ class Handler(BaseHTTPRequestHandler):
         keys = [style] if style else sorted(taste)
         return {'leaning': {k: leaning(k, taste, marks) for k in keys if k in taste}}
 
-    def post_ignore(self):
-        """Hide or show one image: {batch, name, ignored: true|false}. The file stays on disk."""
-        body = self.read_body()
-        batch, name = self.image_from(body)
-        with LOCK:
-            ignored = read_json(IGNORED, {})
-            names = set(ignored.get(batch, []))
-            (names.add if body.get('ignored') else names.discard)(name)
-            if names:
-                ignored[batch] = sorted(names)
-            else:
-                ignored.pop(batch, None)
-            write_json(IGNORED, ignored)
-        return {'ok': True}
-
     def post_remove(self):
-        """Send one image, or all ignored ones of a batch, to the Recycle Bin: {batch, name} or {batch, ignored: true}.
-        Held 60 s for Undo (POST api/remove/undo {id}). A rating row stays. Published images are refused (the public
-        site is Marc's): in the all-ignored case they are skipped and counted."""
+        """Send one image to the Recycle Bin: {batch, name}. Held 60 s for Undo (POST api/remove/undo {id}). A rating
+        row stays. A published image is refused (the public site is Marc's)."""
         body = self.read_body()
         batch = str(body.get('batch', ''))
         if not is_batch(batch):
             raise ApiError(404, f'no batch "{batch}"')
         have = image_names(batch)
         with LOCK:
-            if body.get('ignored'):
-                names = [n for n in read_json(IGNORED, {}).get(batch, []) if n in have]
-                if not names:
-                    raise ApiError(404, 'no ignored images in this batch')
-            else:
-                name = str(body.get('name', ''))
-                if name not in have:
-                    raise ApiError(404, f'no image "{name}" in batch "{batch}"')
-                names = [name]
-            pub = publish_set()
-            blocked = [n for n in names if (batch, n) in pub]
-            if blocked and not body.get('ignored'):
+            name = str(body.get('name', ''))
+            if name not in have:
+                raise ApiError(404, f'no image "{name}" in batch "{batch}"')
+            if (batch, name) in publish_set():
                 raise ApiError(409, 'Take it out of the public gallery first')
-            names = [n for n in names if n not in blocked]
-            if not names:
-                raise ApiError(409, 'Take it out of the public gallery first')
-            rid = remove_images(batch, names)
-        return {'ok': True, 'id': rid, 'count': len(names), 'skipped': len(blocked), 'seconds': REMOVE_HOLD}
+            rid = remove_images(batch, [name])
+        return {'ok': True, 'id': rid, 'count': 1, 'seconds': REMOVE_HOLD}
 
     def post_remove_undo(self):
         """Put back what POST api/remove took, while it is still held: {id}."""
@@ -3717,17 +3671,16 @@ class Handler(BaseHTTPRequestHandler):
         return {'ok': True, 'count': len(held['names'])}
 
     def post_save(self):
-        """Append the batch's drafts to ratings.csv (ignored images left out), then clear those drafts."""
+        """Append the batch's drafts to ratings.csv then clear those drafts."""
         batch = str(self.read_body().get('batch', ''))
         if not is_batch(batch):
             raise ApiError(404, f'no batch "{batch}"')
         with LOCK:
             drafts = read_json(DRAFTS, {})
             mine = drafts.get(batch, {})
-            ignored = set(read_json(IGNORED, {}).get(batch, []))
             saved, names = saved_ratings(), image_names(batch)
             marks = [(n, d['rating'], d.get('why', '')) for n, d in sorted(mine.items())
-                     if d.get('rating') and n in names and n not in ignored and (batch, n) not in saved]
+                     if d.get('rating') and n in names and (batch, n) not in saved]
             if not marks:
                 raise ApiError(400, 'nothing to save: mark an image first')
             rows = rate.append_ratings(batch, marks)   # the one writer, shared with rate.py
@@ -4292,8 +4245,7 @@ class Handler(BaseHTTPRequestHandler):
         done_n = sum(1 for i, _ in marks if i < done)
         return {'styles': per, 'total': len(rows), 'since_last': len(rows) - done_n, 'due': rate.DUE,
                 'marked': state.get('marked'),
-                'unsaved': {b: n for b, n in unsaved.items() if n},
-                'ignored': sum(len(v) for v in read_json(IGNORED, {}).values())}
+                'unsaved': {b: n for b, n in unsaved.items() if n}}
 
     def get_distil(self):
         """What distil.py prints now (the summary); the Distil page has the proposals and the mark."""
@@ -4347,7 +4299,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'items': [{**imgs[k], 'distance': round(d, 2)} for k, d in nearest(vectors, me, 8, allowed)]}
 
     def get_gallery(self):
-        """Every image of every batch, newest first, ignored ones left out. The Gallery and Taste pages show
+        """Every image of every batch, newest first. The Gallery and Taste pages show
         these; the Gallery's large view can mark them too (PUT /api/mark, 21 Nov 2026). Seeds are left out
         (rate.batch_images skips them), so wallpapers by other people never show here."""
         return {'images': self.gallery_images()}
@@ -4356,11 +4308,10 @@ class Handler(BaseHTTPRequestHandler):
         out = []
         names = [p.name for p in BASE.iterdir() if is_batch(p.name)] if BASE.exists() else []
         saved = saved_ratings()
-        shared = (all_runs(), saved, read_json(IGNORED, {}), kept_set(), publish_set(), blind_copies(saved))
+        shared = (all_runs(), saved, kept_set(), publish_set(), blind_copies(saved))
         for b in names:
             for im in batch_images(b, shared):
-                if im['status'] != 'ignored':
-                    out.append(gallery_item(b, im))
+                out.append(gallery_item(b, im))
         out.sort(key=lambda x: x['mtime'], reverse=True)
         return out
 
@@ -4500,7 +4451,7 @@ def history_step(batch, file):
     kind = kind_of_batch(batch, [], rec)
     asked = rec.get('change', '') if kind == 'remix' else im['change'] if kind == 'variations' else \
         rec.get('subject', '') if kind == 'single' else ''
-    return {**gallery_item(batch, im), 'kind': kind, 'asked': asked or '', 'ignored': im['status'] == 'ignored'}
+    return {**gallery_item(batch, im), 'kind': kind, 'asked': asked or ''}
 
 
 def supervise():

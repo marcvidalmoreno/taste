@@ -1,7 +1,7 @@
 // One batch: thumbnails with filters. The large view (viewer.js) opens on top of it.
 import { api, allStyles } from './api.js';
 import { store, item, styleName, kindOf, FILTERS, visible, onChange, changed } from './store.js';
-import { toggleMark, ignoreWithUndo, removeImage, removeIgnored, markButtons, setPublished } from './marks.js';
+import { toggleMark, removeImage, markButtons, setPublished } from './marks.js';
 import { openViewer, closeViewer, viewerHref } from './viewer.js';
 import { job, enqueueRun, KIND, startAgain, runNowButton } from './job.js';
 import { api as call } from './api.js';
@@ -60,15 +60,12 @@ function draw() {
           .filter(Boolean).join(' · '))),
       filters()),
     batchMeta(d),
-    removeAllBar(),
     finishBar(d),
     // A new variations batch has no images yet, only placeholders: still a grid, not "nothing to rate".
     list.length || pendingTiles().length || failedTiles().length
       ? h('ul', { class: 'grid', onKeydown: onGridKey },
           growing() && d.seed && seedTile(d), list.map(tile), pendingTiles(), failedTiles())
       : h('p', { class: 'empty-filter' }, FILTERS[store.show].empty),
-    store.show === 'ignored' && list.length > 0 &&
-      h('p', { class: 'muted small hint' }, 'To bring one back, open it and choose Restore, or press I on it here. Del removes one to the Recycle Bin.'),
   ));
   if (focused) view.querySelector(`.tile[data-name="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
@@ -76,7 +73,7 @@ function draw() {
 // The numbers count by status, not by what the grid shows: an image rated during this visit stays in the
 // "To rate" grid (no tile jumps away) but leaves its count at once, so the number tells what is really left.
 function counts() {
-  const c = { all: 0, 'to-rate': 0, rated: 0, ignored: 0 };
+  const c = { all: 0, 'to-rate': 0, rated: 0 };
   for (const im of store.data.items) c[im.status === 'new' ? 'to-rate' : im.status]++;
   c.all = c['to-rate'] + c.rated;
   return c;
@@ -85,22 +82,11 @@ function counts() {
 // The filters that show the whole batch as it grows: the seed, placeholders, "No image" tiles, Finish this batch.
 const growing = () => store.show === 'all' || store.show === 'to-rate';
 
-// "Remove all N ignored" (16 Dec 2026): only on the Ignored filter and only when something is ignored. One Undo for the set.
-function removeAllBar() {
-  const n = counts().ignored;
-  if (store.show !== 'ignored' || !n) return '';
-  return h('div', { class: 'remove-all' },
-    h('button', { type: 'button', class: 'secondary outline', onClick: removeIgnored,
-      title: 'Send the ignored images to the Recycle Bin. Ratings stay. Undo works for 60 s.' }, `Remove all ${n} ignored`),
-    h('span', { class: 'muted small' }, 'To the Recycle Bin. Undo works for 60 s.'));
-}
-
 // Filters as links: each one has an address, so Back returns to the filter you were on.
-// Ignored only shows when something is ignored (or you are on it): an empty filter is one more thing to read.
 function filters() {
   const c = counts();
   return h('nav', { class: 'filters', 'aria-label': 'Show' },
-    Object.entries(FILTERS).filter(([key]) => key !== 'ignored' || c.ignored > 0 || store.show === 'ignored').map(([key, f]) => h('a', {
+    Object.entries(FILTERS).map(([key, f]) => h('a', {
       href: batchHref(store.data.batch, key), 'aria-current': store.show === key ? 'page' : null,
     }, f.label, ' ', h('span', { class: 'n' }, c[key]))));
 }
@@ -357,9 +343,9 @@ function tile(im) {
         modelTag(im.model),
         h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
       why && h('div', { class: 'why' }, why)),
-    // Mark without opening the image. Saved ratings are read-only, ignored images can't be marked.
+    // Mark without opening the image. Saved ratings are read-only.
     // Publish (23 Nov 2026) sits in the free third column, also for rated images.
-    im.status !== 'ignored' && h('div', { class: 'tile-actions' },
+    h('div', { class: 'tile-actions' },
       !im.saved && markButtons(im, { inGrid: true }),
       h('button', { type: 'button', class: 'mark-btn tile-publish', 'aria-pressed': String(!!im.published), tabindex: '-1',
         title: 'Show this image on the public gallery site: only the image, its style name, date and subject, never the style text',
@@ -408,8 +394,6 @@ onChange((name, kind) => {
     return draw();
   }
   view.querySelector('.filters')?.replaceWith(filters());
-  const bar = view.querySelector('.remove-all');
-  if (bar) { const next = removeAllBar(); next ? bar.replaceWith(next) : bar.remove(); }
 });
 
 // ------------------------------------------------------------------ keyboard in the grid
@@ -433,13 +417,10 @@ function onGridKey(e) {
   if (rating) {
     e.preventDefault();
     toggleMark(name, rating);
-  } else if (key === 'i') {
-    e.preventDefault();
-    ignoreWithUndo(name);
   } else if (key === 'delete') {
     e.preventDefault();
     removeImage(name);
-  } else if (key === 'p' && item(name) && item(name).status !== 'ignored') {
+  } else if (key === 'p' && item(name)) {
     e.preventDefault();
     togglePublish(item(name));
   }

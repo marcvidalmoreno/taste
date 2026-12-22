@@ -1,4 +1,4 @@
-"""The main things Marc does in the app: mark, ignore, keep, note, history, start runs, pause, close popups.
+"""The main things Marc does in the app: mark, remove, note, history, start runs, pause, close popups.
 Every run is a dry run (the app in the copy is started with --dry-run)."""
 import json, time
 
@@ -50,7 +50,7 @@ def item(page, batch, name):
     return next(i for i in api(page, f'batch/{batch}')['items'] if i['name'] == name)
 
 
-# ---------------------------------------------------------------- marks, ignore, keep, note, history
+# ---------------------------------------------------------------- marks, remove, note, history
 
 def test_mark_up_down_and_take_back(page, watch):
     go(page, f'/b/{B1}/quiet-meadow-3')
@@ -79,16 +79,6 @@ def test_mark_with_the_thumb_button(page, watch):
     watch.assert_clean('thumb button')
 
 
-def test_ignore_and_undo(page, watch):
-    go(page, f'/b/{B4}/old-test-style-2')
-    page.wait_for_selector('dialog[open]')
-    page.click('dialog.viewer button:has-text("Ignore")')
-    wait_until(lambda: item(page, B4, 'old-test-style-2')['status'] == 'ignored', 'the image to be ignored')
-    page.click('#toasts button:has-text("Undo")')
-    wait_until(lambda: item(page, B4, 'old-test-style-2')['status'] != 'ignored', 'Undo to restore it')
-    watch.assert_clean('ignore')
-
-
 def _held(batch, name):
     """Where a removed image waits in the copy (a dry run: .removing-dry/<batch>/<id>/, never the real Recycle Bin)."""
     return list((BASE / '.removing-dry' / batch).glob(f'*/{name}.png'))
@@ -109,7 +99,8 @@ def test_remove_and_undo(page, watch):   # 16 Dec 2026: Remove sends an image to
         page.keyboard.press('u')
         wait_until(lambda: any(r['name'] == name and r['rating'] == 'keep' for r in ratings_rows()), 'a rating for the copy')
         rows = len([r for r in ratings_rows() if r['name'] == name])
-        page.click('dialog.viewer button:has-text("Remove")')
+        page.click('dialog.viewer .actions .more-btn')
+        page.click('dialog.viewer .more-list button:has-text("Remove")')
         wait_until(lambda: _held(B1, name) and not mine.exists(), 'the file to move into the hold folder')
         assert all(i['name'] != name for i in api(page, f'batch/{B1}')['items'])
         assert all(not (x['batch'] == B1 and x['name'] == name) for x in api(page, 'gallery')['images'])
@@ -137,33 +128,6 @@ def test_remove_and_undo(page, watch):   # 16 Dec 2026: Remove sends an image to
     watch.assert_clean('remove')
 
 
-def test_remove_all_ignored_with_one_undo(page, watch):
-    batch = '2026-01-05-remove-test'
-    folder = BASE / batch
-    folder.mkdir(exist_ok=True)
-    names = ['quiet-meadow-1', 'quiet-meadow-2']
-    for n in names:
-        _made_copy(batch, n, source='quiet-meadow-4')
-    try:
-        go(page, f'/b/{batch}')
-        assert page.locator('.remove-all').count() == 0   # nothing ignored: no button
-        for n in names:
-            assert post(page, 'ignore', {'batch': batch, 'name': n, 'ignored': True})[0] == 200
-        go(page, '/')   # the batch page read earlier is stale now: leave it, then open it again
-        go(page, f'/b/{batch}?show=ignored')
-        page.click('.remove-all button:has-text("Remove all 2 ignored")')
-        wait_until(lambda: all(_held(batch, n) for n in names) and not list(folder.glob('*.png')), 'both files to move')
-        page.click('#toasts button:has-text("Undo")')   # one Undo for the set
-        wait_until(lambda: all((folder / f'{n}.png').exists() for n in names) and not any(_held(batch, n) for n in names), 'Undo to restore both')
-        assert [i['status'] for i in api(page, f'batch/{batch}')['items']] == ['ignored', 'ignored']   # still ignored, as before
-    finally:
-        for n in names:
-            post(page, 'ignore', {'batch': batch, 'name': n, 'ignored': False})
-        import shutil
-        shutil.rmtree(folder, ignore_errors=True)
-    watch.assert_clean('remove all ignored')
-
-
 def test_remove_refuses_a_published_image(page, watch):
     import json
     name = 'quiet-meadow-96'
@@ -176,7 +140,8 @@ def test_remove_refuses_a_published_image(page, watch):
         assert status == 409 and 'public gallery' in res, (status, res)
         go(page, f'/b/{B1}/{name}')
         page.wait_for_selector('dialog[open]')
-        page.click('dialog.viewer button:has-text("Remove")')
+        page.click('dialog.viewer .actions .more-btn')
+        page.click('dialog.viewer .more-list button:has-text("Remove")')
         page.wait_for_selector('#toasts:has-text("Take it out of the public gallery first")')
         assert mine.exists() and not _held(B1, name)
     finally:
@@ -310,7 +275,8 @@ def test_star_on_taste_takes_an_example_out_and_leaves_the_up(page, watch):   # 
 def test_leave_a_note(page, watch):
     go(page, f'/b/{B1}/quiet-meadow-4')
     page.wait_for_selector('dialog[open]')
-    page.click('dialog.viewer button:has-text("Note for Claude")')
+    page.click('dialog.viewer .actions .more-btn')
+    page.click('dialog.viewer .more-list button:has-text("Note for Claude")')
     page.fill('dialog.note-dialog textarea', 'e2e check: a note about this image')
     page.click('dialog.note-dialog button:has-text("Leave the note")')
     wait_until(lambda: any('e2e check' in n['text'] for n in soft_api(page, 'notes').get('notes', [])), 'the note to be saved')
@@ -381,7 +347,8 @@ def test_how_it_got_here(page, watch):
 def open_note(page):
     go(page, f'/b/{B1}/quiet-meadow-4')
     page.wait_for_selector('dialog[open]')
-    page.click('dialog.viewer button:has-text("Note for Claude")')
+    page.click('dialog.viewer .actions .more-btn')
+    page.click('dialog.viewer .more-list button:has-text("Note for Claude")')
     page.wait_for_selector('dialog.note-dialog[open]')
 
 

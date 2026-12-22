@@ -142,8 +142,8 @@ input.title-input { font: inherit; font-weight: inherit; width: min(32rem, 100%)
 .filters .n { font-variant-numeric: tabular-nums; opacity: .75; }
 .empty-filter { color: var(--pico-muted-color); padding: 3rem 0; text-align: center; }
 .hint { margin-top: 1rem; }
-.remove-all { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: 0 0 1rem; }
-.remove-all button { margin: 0; width: auto; }
+
+
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem 1rem;
         list-style: none; padding: 0; margin: 0; }
@@ -523,10 +523,9 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .style-chip:hover { color: var(--text); border-color: #555; background: var(--surface); }
 .style-chip[aria-pressed=true] { color: #111; background: #e4e4e4; border-color: #e4e4e4; font-weight: 600; }
 .swatches.big i { width: 1.1rem; height: 1.1rem; }
-.stepper { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.stepper button { margin: 0; border: 0; border-radius: 0; width: 2.4rem; padding: .4rem 0; background: transparent; color: var(--text); }
-.stepper button:hover:not(:disabled) { background: var(--surface-2); }
-.stepper output { min-width: 2.2rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.count-seg { display: flex; align-items: center; gap: .5rem; }
+.count-seg .rseg-btn { min-width: 2.4rem; font-variant-numeric: tabular-nums; }
+.count-seg input { width: 5rem; margin: 0; height: 2.15rem; padding: .25rem .5rem; }
 .subject-card { background: var(--surface); border-radius: var(--radius); padding: .75rem .9rem; margin-bottom: .75rem; }
 .subject-card header { display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem; }
 .subject-card header .swatches { margin: 0; }
@@ -1052,3 +1051,16 @@ dialog.remix .rx-move img, dialog.remix .rx-move .rx-move-blank { display: block
 body[data-page="batches"] .topbar .job-strip { display: none; }
 .topbar .job-strip .job-chip { max-width: 100%; }
 @media (max-width: 1000px) { .topbar .job-strip .job-chip .label .muted { display: inline; } }
+
+/* "More" menus (22 Dec 2026, js/menu.js): the header and both large views. */
+.more-menu { display: inline-block; }
+.more-caret { display: inline-block; width: .4em; height: .4em; margin: 0 .1em .2em .5em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.more-list { position: fixed; inset: auto; margin: 0; padding: .3rem; min-width: 11rem; border: 1px solid var(--pico-secondary); border-radius: var(--radius); background: var(--surface-2); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / .45); }
+.more-list:popover-open { display: grid; }
+.more-list a, .more-list button, .topbar .more-list a[data-nav] { display: flex; justify-content: space-between; align-items: center; gap: 1.25rem; width: 100%; margin: 0; padding: .5rem .7rem; border: 0; border-radius: calc(var(--radius) - .15rem); background: transparent; color: var(--text); font-size: .92rem; text-align: left; text-decoration: none; }
+.more-list a:hover, .more-list button:hover { background: #333; color: var(--text); }
+.more-list a[aria-current] { font-weight: 600; background: #333; }
+.topbar .more-btn { width: auto; margin: 0; padding: .25rem .5rem; border: 0; background: transparent; color: var(--pico-muted-color); font-size: inherit; line-height: inherit; }
+.topbar .more-btn:hover, .topbar .more-btn[aria-expanded=true], .topbar .more-btn[data-here] { color: var(--text); }
+.topbar .more-btn[data-here] { text-decoration: underline; text-underline-offset: .4em; }
+@media (max-width: 1100px) { .topbar .more-btn { font-size: .88rem; padding-inline: .3rem; } }

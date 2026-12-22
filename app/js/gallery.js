@@ -15,6 +15,7 @@
 // (style=a,b in the address), none on = every style. Size sits at the end of the same filter row.
 // Model tags (25 Nov 2026): the same pattern for the model that made each image (model=a,b): ChatGPT, FLUX,
 // FLUX local, Z-Image, Playground, and the SDXL fine-tunes (26 Nov 2026).
+import { moreMenu } from './menu.js';
 import { api, styles, archivedStyles, allStyles } from './api.js';
 import { openStyleEdit } from './styleedit.js';
 import { setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
@@ -325,7 +326,7 @@ function redraw(im) {
 // Same layout, actions and keys as the batch large view (viewer.js, 23 Nov 2026): image on a stage with 1 : 1, full screen,
 // the panel with thumbs, Publish, Remix, Variations, Change the style, Note for Claude, More like this and the details.
 // It steps through the gallery's own list (or the Taste / "More like this" list it was opened from).
-// Not here: Ignore (the gallery leaves ignored images out) and Hold S (images come from many batches).
+// Not here: Hold S (images come from many batches).
 
 // What each variation type keeps and changes (scripts/variations.py).
 const CHANGES = {
@@ -481,10 +482,11 @@ function draw() {
       h('section', { class: 'actions' },
         pubBox = h('span', { class: 'keep-box' }),
         h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
-        redoBox = h('span', { class: 'keep-box' }),
-        im.style && h('button', { class: 'secondary outline', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
-        h('button', { class: 'secondary outline', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
-        h('button', { class: 'secondary outline', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
+        moreMenu(
+          im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
+          h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
+          h('button', { type: 'button', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
+        redoBox = h('span', { class: 'keep-box' })),   // after More, so nothing moves when Down brings it up
       similarRow(im, im.batch, !!im.style),
       historySection(im, im.batch),
       details(im, st),
