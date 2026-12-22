@@ -210,6 +210,21 @@ def test_large_views_show_the_model_badge_on_the_picture(page, watch):   # 27 No
     watch.assert_clean('model badge in the large views')
 
 
+def test_large_views_show_a_long_change_under_the_style_name(page, watch):   # 22 Dec 2026
+    """Beside a long style name the pill with the change shrank to two letters; it has its own line now, one line high."""
+    fill = """() => { const h = document.querySelector('dialog[open] .panel-head'), n = h.querySelector('h2'), k = h.querySelector('.kind');
+      n.textContent = 'A long style name, joined + Another long name';
+      k.textContent = 'remix: the colour palette to these colours, dark to light: #19171c, #504b56, #788db0, #bc947b, #ded5c7';
+      const a = n.getBoundingClientRect(), b = k.getBoundingClientRect(), p = h.getBoundingClientRect();
+      return {below: b.top >= a.bottom - 1, wide: b.width > p.width * .8, inside: b.right <= p.right + 1, line: b.height < 30}; }"""
+    name = api(page, f'batch/{B2}')['items'][0]['name']
+    for address in (f'/gallery/{B2}/{name}', f'/b/{B2}/{name}'):
+        go(page, address, wait='dialog.viewer[open] .panel-head .kind')
+        got = page.evaluate(fill)
+        assert all(got.values()), (address, got)
+    watch.assert_clean('a long change in the large views')
+
+
 def test_large_views_keep_the_header(page, watch):   # 17 Dec 2026
     """The header sits on top of both large views and survives a step; a header link leaves the view."""
     name = api(page, f'batch/{B2}')['items'][0]['name']
