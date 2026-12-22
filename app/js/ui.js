@@ -29,6 +29,8 @@ export const downloadLink = (batch, file, text = 'Download', cls = 'ghost') =>
 export const zipUrl = (batch, files) => `/zip/${enc(batch)}${files ? '?files=' + files.map(enc).join(',') : ''}`;
 export const thumbUrl = (batch, file, v = 0) => `/thumb/${enc(batch)}/${enc(file)}?v=${v}`;
 export const batchHref = (batch, show) => `#/b/${enc(batch)}${show ? '?show=' + show : ''}`;
+// A batch opened at one image, or at the tile that says why it was not made (22 Dec 2026).
+export const blockedHref = (batch, name) => `${batchHref(batch, 'all')}&at=${enc(name)}`;
 
 // Batch titles (21 Dec 2026): the short names in generated/codex/titles.json (written by the local model, or typed by
 // Marc). Pages that only know a folder name look here first; main.js fills it before the first view is drawn.

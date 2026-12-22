@@ -1064,8 +1064,8 @@ def failed_images(batch, have):
 
 
 def all_blocked():
-    """Images Codex's safety filter blocked that FLUX hasn't tried yet, per batch, oldest first (23 Nov 2026):
-    the "Try them with FLUX" bar on Batches. Skips the batch being made right now and retries already queued."""
+    """Images Codex's safety filter blocked that no other model has tried yet, per batch, oldest first (23 Nov 2026):
+    the blocked line on Batches. at_prompt: how many it refused at the prompt, before drawing (22 Dec 2026). Skips the batch being made right now and retries already queued."""
     running = CUR.get('batch') if CUR.get('running') else (chat_run() or {}).get('batch') if (chat_run() or {}).get('running') else None
     queued = {(s['batch'], n) for s in QUEUE for n in s.get('expected', [])}
     out = []
@@ -1073,20 +1073,22 @@ def all_blocked():
     for p in sorted(BASE.iterdir()) if BASE.exists() else []:
         if p.name not in tried or not is_batch(p.name) or p.name == running:
             continue
-        names = [f['name'] for f in failed_images(p.name, set(image_names(p.name)))
-                 if f['reason'].get('code') == 'filter' and f['route'] == 'codex' and (p.name, f['name']) not in queued]
-        if names:
-            out.append({'batch': p.name, 'names': names})
+        hit = [f for f in failed_images(p.name, set(image_names(p.name)))
+               if f['reason'].get('code') == 'filter' and f['route'] == 'codex' and (p.name, f['name']) not in queued]
+        if hit:
+            out.append({'batch': p.name, 'names': [f['name'] for f in hit],
+                        'at_prompt': sum(f['reason'].get('stage') == 'input' for f in hit)})
     return out
 
 
 def spec_blocked_flux(batch, names, model='cloudflare'):
     """One run per batch: its filter-blocked images again, same prompts and references, made by another model
-    (FLUX by default; any of MODELS but ChatGPT since 25 Nov 2026)."""
+    (FLUX by default; any of MODELS since 25 Nov 2026) or by ChatGPT again (22 Dec 2026)."""
     specs = [spec_retry({'batch': batch, 'name': n}) for n in names]
     jobs = [j for s in specs for j in s['jobs']]
     styles = sorted({st for s in specs for st in s['styles']})
-    return {'kind': 'retry', 'title': f'Blocked → {MODELS[model]["badge"]}: {batch} ({len(jobs)})', 'batch': batch,
+    title = f'Retry blocked: {batch} ({len(jobs)})' if model == 'codex' else f'Blocked → {MODELS[model]["badge"]}: {batch} ({len(jobs)})'
+    return {'kind': 'retry', 'title': title, 'batch': batch,
             'jobs': jobs, 'styles': styles, 'n': len(jobs), 'expected': [j['name'] for j in jobs],
             'route': MODELS[model]['route'], 'model': model}
 
@@ -3799,16 +3801,16 @@ class Handler(BaseHTTPRequestHandler):
         return {'connected': True}
 
     def get_blocked(self):
-        """Images Codex's filter blocked that FLUX hasn't tried yet (the bar on Batches)."""
+        """Images Codex's filter blocked that no other model has tried yet (the bar on Batches)."""
         with _QLOCK:
             runs = all_blocked()
         return {'runs': runs, 'images': sum(len(r['names']) for r in runs), 'connected': bool(cf_run.creds())}
 
     def post_blocked_flux(self):
-        """Queue the blocked images again with another model (FLUX unless {model}), one run per batch: {} for all,
-        or {batch, name} for one tile."""
+        """Queue the blocked images again with {model} (FLUX if none is named; 'codex' is a plain retry with ChatGPT,
+        22 Dec 2026), one run per batch: {} for all, or {batch, name} for one tile."""
         body = self.read_body()
-        model = body.get('model') if body.get('model') in MODELS and body.get('model') != 'codex' else 'cloudflare'
+        model = body.get('model') if body.get('model') in MODELS else 'cloudflare'
         with_model({}, {'model': model})   # Local only and Cloudflare checks
         with _QLOCK:
             runs = all_blocked()
