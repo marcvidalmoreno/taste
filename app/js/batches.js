@@ -212,6 +212,5 @@ function batchRow(b) {
         making ? h('span', { class: 'count todo' }, 'making now')
           : done ? h('span', { class: 'count muted' }, b.images ? 'rated' : 'empty')
           : h('span', { class: 'count todo' }, `${b.to_rate} to rate`),
-        b.drafts > 0 && h('span', { class: 'count draft' }, `${b.drafts} not saved`),
-        b.ignored > 0 && h('span', { class: 'count muted' }, `${b.ignored} ignored`))));
+        b.drafts > 0 && h('span', { class: 'count draft' }, `${b.drafts} not saved`))));
 }

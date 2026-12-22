@@ -27,7 +27,7 @@ export function historySection(im, batch) {
   const show = (steps, names) => {
     if (steps.length < 2) { box.replaceChildren(freshLine(steps[0], names), styleBox); box.hidden = false; return; }
     // The versions that open in the Gallery large view, this image last, so ← → walk the whole chain.
-    const openable = steps.filter((s) => !s.given && !s.missing && !s.ignored);
+    const openable = steps.filter((s) => !s.given && !s.missing);
     box.replaceChildren(
       h('div', { class: 'lineage-head' }, h('strong', {}, 'How it got here'),
         h('span', { class: 'muted small' }, steps.length === 2 ? '1 step' : `${steps.length - 1} steps, oldest first`)),
@@ -82,7 +82,7 @@ function stepRow(s, isMe, openable, names) {
     h('span', { class: 'lineage-text' },
       h('span', { class: 'lineage-how' }, h('strong', {}, how), mark && h('span', { class: `lineage-mark ${s.rating}`, title: mark.label }, mark.glyph)),
       asked && h('span', { class: 'lineage-asked', title: asked }, s.kind === 'single' ? asked : `“${asked}”`),
-      h('span', { class: 'muted small' }, [where, s.date && shortDate(s.date), s.missing && 'file is gone', s.ignored && 'ignored']
+      h('span', { class: 'muted small' }, [where, s.date && shortDate(s.date), s.missing && 'file is gone']
         .filter(Boolean).join(' · ')))];
   const i = openable.indexOf(s);
   return h('li', { class: isMe ? 'me' : '' }, i < 0 || isMe ? h('div', { class: 'lineage-step' }, body)

@@ -1,7 +1,8 @@
 // Large view: one image at full size, its details, and the marks. A modal <dialog>, so focus stays
 // inside it, the page behind is inert, and Esc closes it.
 import { store, item, styleName, kindOf, onChange, changed, visible } from './store.js';
-import { toggleMark, setWhy, flushWhy, ignoreWithUndo, removeImage, markButtons, setPublished, publishButton } from './marks.js';
+import { toggleMark, setWhy, flushWhy, removeImage, markButtons, setPublished, publishButton } from './marks.js';
+import { moreMenu } from './menu.js';
 import { openRemix } from './remix.js';
 import { openNote } from './notes.js';
 import { openStyleEdit } from './styleedit.js';
@@ -143,7 +144,7 @@ function drawPanel(im) {
     details(im),
     h('footer', { class: 'keys muted small' },
       h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'),
-      ' up / down  ', h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'I'), ' ignore  ', h('kbd', {}, 'Del'), ' remove  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
+      ' up / down  ', h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'Del'), ' remove  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
       h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, '1'), ' real pixels  ',
       h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), ' close'));
 }
@@ -160,8 +161,7 @@ function markSection(im) {
   const parts = { light: 'light', composition: 'framing', mood: 'mood', palette: 'palette', detail: 'detail' };
   const moved = (im.moves || []).map((k) => parts[k] || k);
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(', ')} and ${moved.at(-1)}` : moved[0];
-  const status = im.status === 'ignored' ? 'Ignored: hidden from the grid and left out of ratings.'
-    : !r ? 'Not marked yet. A mark counts at once and steers the next runs of this style.'
+  const status = !r ? 'Not marked yet. A mark counts at once and steers the next runs of this style.'
     : (r === 'keep' && im.kept ? `Saved, and now an example of ${st}. ` : 'Saved. ') + (list
       ? `New ${st} runs lean ${r === 'keep' ? 'toward' : 'away from'} this image's ${list}, and its subject.`
       : `${r === 'keep' && im.kept ? '' : `Counts for ${st}. `}Press the same thumb again to take it back.`);
@@ -169,7 +169,7 @@ function markSection(im) {
     markButtons(im),
     h('input', {
       type: 'text', class: 'why', value: im.draft?.why || '', maxlength: 300, 'aria-label': 'Why',
-      placeholder: 'Why? a few words (optional)', disabled: im.status === 'ignored',
+      placeholder: 'Why? a few words (optional)',
       onInput: (e) => setWhy(im.name, e.target.value),
       onKeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); go(1); } },
     }),
@@ -180,15 +180,14 @@ function actions(im) {
   return h('section', { class: 'actions' },
     publishButton(im, () => publishOf(im)),
     h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
+    moreMenu(
+      im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
+      h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
+      h('button', { type: 'button', onClick: () => removeImage(im.name), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
+    // After More, so nothing moves when Down brings it up.
     isDown(im) && h('button', { class: 'secondary outline', onClick: (e) => redoOf(im, e.currentTarget),
       title: 'Make this image again with the same prompt and a new random start, plus a line asking for a natural body; your why says what to fix' }, 'Redo, fix the body'),
-    isDown(im) && runNowButton((e) => redoOf(im, e.currentTarget, true)),
-    im.style && h('button', { class: 'secondary outline', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
-    h('button', { class: 'secondary outline', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
-    !im.draft?.rating && h('button', { class: 'secondary outline', onClick: () => ignoreAndMove(im.name) },
-      im.status === 'ignored' ? 'Restore' : 'Ignore', ' ', h('kbd', {}, 'I')),
-    h('button', { class: 'secondary outline', onClick: () => removeImage(im.name),
-      title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del')));
+    isDown(im) && runNowButton((e) => redoOf(im, e.currentTarget, true)));
 }
 
 // changed() redraws this panel and the grid tile underneath.
@@ -248,7 +247,7 @@ async function copy(text) {
   toast('Prompt copied', { timeout: 2000 });
 }
 
-// The current item changed (mark, ignore): redraw the panel, but never under the cursor of the "why" field.
+// The current item changed (a mark): redraw the panel, but never under the cursor of the "why" field.
 onChange((name, kind) => {
   if (kind === 'remove' && dlg?.open) return stepAfterRemove(name);
   if (!dlg?.open || name !== order[index] || kind === 'why') return;
@@ -266,12 +265,6 @@ function stepAfterRemove(name) {
   index = Math.min(i < index ? index - 1 : index, order.length - 1);
   history.replaceState(history.state, '', viewerHref(order[index]));
   draw();
-}
-
-function ignoreAndMove(name) {
-  const ignoring = item(name).status !== 'ignored';
-  ignoreWithUndo(name);
-  if (ignoring && index < order.length - 1) go(1);   // hidden now: move on, the toast offers Undo
 }
 
 function toggleFit() {
@@ -308,7 +301,6 @@ function onKey(e) {
   else if (key === 'Home') go(-index);
   else if (key === 'End') go(order.length);
   else if (key === 'p') publishOf(im);
-  else if (key === 'i') { if (!im.draft?.rating) ignoreAndMove(im.name); }
   else if (key === 'Delete') removeImage(im.name);
   else if (key === '1') toggleFit();
   else if (key === 'f') toggleFullscreen();
@@ -317,7 +309,7 @@ function onKey(e) {
   else if (key === 'c') noteOn(im);
   else if (key === 'e') styleOf(im);
   else if (key === 's') { if (!e.repeat) showSeed(true); }
-  else if (key === 'Enter' && !e.target.closest('button, a')) panel.querySelector('.why:not([disabled])')?.focus();
+  else if (key === 'Enter' && !e.target.closest('button, a')) panel.querySelector('.why')?.focus();
   else return;
   e.preventDefault();
 }

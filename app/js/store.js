@@ -14,19 +14,17 @@ export const styleName = (key) => store.styles[key]?.name || key || 'no style';
 
 // What the grid shows under each filter. An image marked while the batch is open stays under "To rate" too,
 // so the grid doesn't reflow under the pointer; it moves to "Rated" the next time the batch is opened.
-// "All" (the default since 23 Nov 2026) is every image except the ignored ones: rating never moves a tile.
+// "All" (the default since 23 Nov 2026) is every image: rating never moves a tile.
 export const FILTERS = {
-  all: { label: 'All', test: (im) => im.status !== 'ignored', empty: 'No images in this batch yet.' },
+  all: { label: 'All', test: () => true, empty: 'No images in this batch yet.' },
   'to-rate': { label: 'To rate', test: (im) => im.status === 'new' || store.justRated.has(im.name),
                empty: 'Nothing left to rate in this batch.' },
   rated: { label: 'Rated', test: (im) => im.status === 'rated',
            empty: 'No ratings yet. Press Up or Down on an image: it counts at once.' },
-  ignored: { label: 'Ignored', test: (im) => im.status === 'ignored',
-             empty: 'No ignored images. Press I on an image to hide it from the grid.' },
 };
 export const visible = () => (store.data?.items || []).filter(FILTERS[store.show].test);
 
-// kind: 'mark' | 'why' | 'ignore' (one image); 'saved', 'reload' (read the batch again); 'job' (progress)
+// kind: 'mark' | 'why' (one image); 'saved', 'reload' (read the batch again); 'job' (progress)
 const listeners = new Set();
 export const onChange = (fn) => listeners.add(fn);
 export const changed = (name, kind) => listeners.forEach((fn) => fn(name, kind));

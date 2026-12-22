@@ -1,6 +1,6 @@
 // Router: the address after # says which view to show, so Back, Forward and reload all work.
 //   #/                          all batches
-//   #/b/<batch>?show=...        one batch (show = all | to-rate | rated | ignored; all by default)
+//   #/b/<batch>?show=...        one batch (show = all | to-rate | rated; all by default)
 //   #/b/<batch>/<image>?show=   the same, with the large view open on one image
 //   #/overview                  ratings per style
 //   #/gallery?style=&rating=&batch=   every image; the large view has the thumbs
@@ -12,6 +12,7 @@
 //   #/about[/<section>]         why the project exists
 //   #/new?style=a,b             start a run (a batch with fresh subjects)
 //   #/suggestions (#/distil)    Codex's style suggestions from the latest ratings; apply or skip
+import { wireMenu } from './menu.js';
 import './ux.js';   // usage log for UX research: first, so it sees every popup and click
 import { renderBatches } from './batches.js';
 import { renderBatch } from './grid.js';
@@ -38,6 +39,9 @@ function parseHash() {
   return { parts, query: new URLSearchParams(query) };
 }
 
+const navMore = document.getElementById('nav-more');
+wireMenu(navMore, document.getElementById('nav-more-list'));
+
 async function route() {
   await api('titles').then((d) => setTitles(d.titles || {})).catch(() => {});   // batch titles first: every page names batches by them
   const { parts, query } = parseHash();
@@ -48,6 +52,7 @@ async function route() {
   for (const a of document.querySelectorAll('[data-nav]')) {
     a.toggleAttribute('aria-current', a.dataset.nav === here);
   }
+  navMore.toggleAttribute('data-here', !!document.querySelector('#nav-more-list [aria-current]'));   // the page on screen is under More
   if (page !== 'batch' && closeViewer({ refocus: false })) window.scrollTo(0, 0);   // left the large view for another page
   if (page !== 'gallery') closeGalleryLarge();
   if (page === 'batch' && parts[1]) return renderBatch(view, parts[1], query.get('show'), parts[2]);

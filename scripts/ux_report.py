@@ -33,7 +33,7 @@ VIEW_POPUPS = {'viewer', 'glarge', 'log-dialog'}
 # Ending a popup this way means "left without doing what it is for".
 LEFT = ('esc', 'outside', 'close', 'cancel', '×', 'not now', 'keep going')
 # Buttons that also have a key (app/guide.html, "All keys"): label words -> key.
-SHORTCUTS = {'remix': 'R', 'note for claude': 'C', 'change the style': 'E', 'keep as example': 'X', 'ignore': 'I',
+SHORTCUTS = {'remix': 'R', 'note for claude': 'C', 'change the style': 'E', 'keep as example': 'X',
              'publish': 'P', 'thumb up': 'U', 'thumb down': 'D', 'full screen': 'F'}
 SLOW_MS, LOST_MS = 1000, 10000
 MAX_GAP_MS = 5 * 60 * 1000          # a gap longer than this between two events is a break, not use

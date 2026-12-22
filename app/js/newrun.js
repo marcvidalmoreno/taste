@@ -41,6 +41,7 @@ export async function renderNewRun(el, query) {
     state.styles = pre;
     save();
   }
+  other = false;
   document.title = 'New run · taste';
   resetPreselect();
   kept = await api('kept').then((d) => d.counts).catch(() => ({}));
@@ -137,7 +138,7 @@ function batchForm() {
     h('fieldset', { class: 'nr-block' },
       h('legend', {}, 'Images'),
       h('div', { class: 'nr-grid' },
-        h('div', {}, h('span', { class: 'nr-label' }, 'Per style'), stepper(state.n, PER_STYLE, (v) => { state.n = v; }, 'n')),
+        h('div', {}, h('span', { class: 'nr-label' }, 'Per style'), countSeg()),
         h('div', {}, h('span', { class: 'nr-label' }, 'Shape'), ratioSeg(state.ratio, RATIOS, (v) => { state.ratio = v; }, 'ratio'))),
       h('p', { class: 'muted small' }, RATIO_HINT[state.ratio]),
       h('label', { class: 'nr-check' },
@@ -240,15 +241,33 @@ function useExamples(k) {
 
 // ---------------------------------------------------------------- small controls
 
-// Steps through a list of allowed values (one at a time up to 8, then bigger jumps).
-const PER_STYLE = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 20, 24];
-function stepper(value, steps, set, id) {
-  const i = steps.indexOf(value) >= 0 ? steps.indexOf(value) : steps.findIndex((x) => x > value);
-  const change = (up) => { set(steps[Math.max(0, Math.min(steps.length - 1, up ? i + 1 : i - 1))]); save(); drawForm(`[data-focus="${id}-${up ? 'up' : 'down'}"]`); drawSummary(); };
-  return h('div', { class: 'stepper', role: 'group', 'aria-label': 'How many' },
-    h('button', { type: 'button', class: 'secondary outline', disabled: i <= 0, 'aria-label': 'Fewer', 'data-focus': `${id}-down`, onClick: () => change(false) }, '−'),
-    h('output', { 'aria-live': 'polite' }, value),
-    h('button', { type: 'button', class: 'secondary outline', disabled: i < 0 || i >= steps.length - 1, 'aria-label': 'More', 'data-focus': `${id}-up`, onClick: () => change(true) }, '+'));
+// Images per style (22 Dec 2026): one press for the usual numbers, as in Remix; Other takes any number up to 24.
+const PER_STYLE = [3, 4, 6, 8, 10, 12];
+const MOST = 24;   // the server's limit
+let other = false;   // Other was pressed: its field shows even while the number is one of the buttons
+
+function countSeg() {
+  const typed = other || !PER_STYLE.includes(state.n);
+  const set = (n, focus) => { state.n = n; save(); drawForm(focus); drawSummary(); };
+  return h('div', { class: 'count-seg' },
+    h('div', { class: 'rseg', role: 'group', 'aria-label': 'Images per style' },
+      PER_STYLE.map((n) => h('button', { type: 'button', class: 'rseg-btn', 'aria-pressed': String(!typed && state.n === n), 'data-focus': `n-${n}`,
+        onClick: () => { other = false; set(n, `[data-focus="n-${n}"]`); } }, n)),
+      h('button', { type: 'button', class: 'rseg-btn', 'aria-pressed': String(typed), 'data-focus': 'n-other',
+        onClick: () => { other = true; drawForm('[data-focus="n-typed"]'); view.querySelector('[data-focus="n-typed"]')?.select(); } }, 'Other')),
+    typed && h('input', { type: 'number', min: 1, max: MOST, value: state.n, 'aria-label': `Another number, 1 to ${MOST}`, title: `1 to ${MOST}`, 'data-focus': 'n-typed',
+      // The form is not redrawn while typing or on leaving the field, so the cursor and the next click stay put.
+      onInput: (e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= MOST) follow(n); },
+      onChange: (e) => { const n = Math.max(1, Math.min(MOST, Math.round(+e.target.value) || state.n)); e.target.value = n; follow(n); } }));
+}
+
+// The typed number, passed on to the parts of the form that count with it.
+function follow(n) {
+  state.n = n;
+  save();
+  for (const k of state.styles) updateCount(form.querySelector(`[data-focus="${CSS.escape('subjects-' + k)}"]`), k);
+  form.querySelector('[data-focus="wild"]').disabled = n < 2 || state.experimental;
+  drawSummary();
 }
 
 function ratioSeg(value, options, set, id) {
