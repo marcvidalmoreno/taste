@@ -18,7 +18,7 @@ const RATIO_HINT = {
 };
 const fresh = () => ({ styles: [], n: 4, ratio: 'mixed', wildcards: true, experimental: false, useKept: true, subjects: {}, hints: {}, name: '' });
 
-let kept = {};   // style -> how many images are kept as examples
+let kept = {};   // style -> how many examples it has
 let state, all, view, alw = null, filter = '', writing = {}, unsub = null;
 
 export async function renderNewRun(el, query) {
@@ -89,17 +89,17 @@ function selectorOf(el) {
   return null;
 }
 
-// ---------------------------------------------------------------- kept examples
+// ---------------------------------------------------------------- examples
 
-// Shown only when one of the styles has images kept as examples (the star in the large view and on Taste).
+// Shown only when one of the styles has examples (the images rated Up).
 function keptTick(keys) {
   const withKept = keys.filter((k) => kept[k]);
   if (!withKept.length) return null;
   const list = withKept.map((k) => `${all[k].name} (${kept[k]})`).join(', ');
   return h('label', { class: 'nr-block nr-check kept-tick' },
     h('input', { type: 'checkbox', checked: state.useKept, 'data-focus': 'use-kept', onChange: (e) => { state.useKept = e.target.checked; save(); } }),
-    h('span', {}, `Send my kept examples along as references: ${list}. `,
-      h('small', { class: 'muted' }, 'Up to 2 go with each image. No extra images are spent; the result stays closer to the examples.')));
+    h('span', {}, `Send my examples along as references: ${list}. `,
+      h('small', { class: 'muted' }, 'The images you rated Up: up to 2 go with each new one, taking turns. No extra images are spent; the result stays closer to the examples.')));
 }
 
 // ---------------------------------------------------------------- batch
@@ -352,7 +352,7 @@ async function preview() {
       h('ul', { class: 'plain' }, prompts.map((p) => h('li', { class: 'preview-item' },
         h('div', { class: 'preview-meta' }, h('strong', {}, p.name), h('code', {}, p.change || ''),
           p.placeholder && h('span', { class: 'count' }, 'example subject'),
-          p.refs?.length > 0 && h('span', { class: 'count' }, `★ with ${plural(p.refs.length, 'kept example')}`)),
+          p.refs?.length > 0 && h('span', { class: 'count' }, `★ with ${plural(p.refs.length, 'example')}`)),
         h('p', { class: 'prompt' }, p.prompt))))));
   } catch (err) {
     list.removeAttribute('aria-busy');

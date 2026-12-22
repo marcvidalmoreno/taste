@@ -23,8 +23,10 @@ Files this server reads or writes (all in generated/codex/)
   .removing/<batch>/<id>/  images Remove took, held 60 s for Undo, then sent to the Windows Recycle Bin (written,
                        emptied at start; .removing-dry/ then .removed-dry/<batch>/ in a dry run, never the real Bin)
   .look-index.json     colour and framing numbers per image for "More like this" (written, safe to delete)
-  kept.json            images kept as examples of their style: [{batch, name, style, at}] (written; new batch and
-                       single-image runs of that style send up to 2 of them along as references, 21 Nov 2026)
+  kept.json            the examples of each style: [{batch, name, style, at}] (an Up adds its image, scripts/examples.py;
+                       new batch runs of that style send up to 2 of them along with each image)
+  examples-used.json   whose turn is next: the examples each style's runs used, longest ago first (.dry.json in a dry
+                       run); examples-out.json: Up images the star took out
   .thumbs/             small JPEG copies for the grid (written, safe to delete)
   distil-state.json    where the last distil stopped (read only: --mark stays a command-line step)
   <batch>/run.json     what a run started here was, where it came from and how it was set (written)
@@ -59,6 +61,7 @@ from urllib.parse import urlparse, unquote, parse_qs
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 import rate  # noqa: E402  (shared paths and the one writer of ratings.csv)
+import examples  # noqa: E402  (which images go along as examples of a style, and whose turn is next)
 import cf_run  # noqa: E402  (the Cloudflare route: FLUX on the free daily allowance, docs/cloudflare-route.md)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
 
@@ -177,12 +180,10 @@ def blind_copies(saved=None):
 
 # ---------------------------------------------------------------- kept examples (21 Nov 2026)
 
-KEPT = BASE / 'kept.json'     # [{batch, name, style, at}]: images Marc keeps as examples of their style
-REFS_PER_IMAGE = 2            # how many kept examples go along with one new image
+# An Up makes the image an example of its style (22 Dec 2026, one button for both): see scripts/examples.py.
 
-
-def kept_list():
-    return [k for k in read_json(KEPT, []) if isinstance(k, dict) and k.get('batch') and k.get('name')]
+KEPT, kept_list, pick_refs = examples.KEPT, examples.kept_list, examples.pick
+SHARED_KEPT = {}              # share id -> {style: [paths]}: one New batch made with several models sends the same ones
 
 
 def kept_set():
@@ -190,13 +191,25 @@ def kept_set():
 
 
 def kept_paths(style):
-    """Files of the images kept for a style, oldest first; ones that no longer exist are left out."""
-    out = []
-    for k in kept_list():
-        p = BASE / k['batch'] / f"{k['name']}.png"
-        if k.get('style') == style and p.is_file() and ',' not in str(p):
-            out.append(str(p))
-    return out
+    """The style's examples as files, in the order the next run takes them."""
+    return examples.ordered(style, DRY_RUN)
+
+
+def take_examples(spec):
+    """The examples this run sends along, {style: [paths]}, and their turn noted. A new batch made with several models
+    sends the same ones to each, so they compare like for like. A model on this laptop gets words only: no turn used."""
+    share = spec.get('share')
+    refs = SHARED_KEPT.get(share) if share else None
+    if refs is not None:   # one may have been removed while the first model ran
+        refs = {st: p for st, p in ((st, [x for x in v if Path(x).is_file()]) for st, v in refs.items()) if p}
+    else:
+        refs = {st: p for st, p in ((st, kept_paths(st)) for st in spec['styles']) if p}
+        if share:
+            SHARED_KEPT[share] = refs
+    if spec.get('route') != 'local':
+        for st, paths in refs.items():
+            examples.mark_used(st, paths[:spec['n'] * examples.PER_IMAGE], DRY_RUN)
+    return refs
 
 
 # ---------------------------------------------------------------- published picks (23 Nov 2026)
@@ -233,12 +246,6 @@ def schedule_gallery_sync(delay=GALLERY_SYNC_DELAY):
     t.start()
 
 
-def pick_refs(paths, i):
-    """The kept examples that go with image number i of a style: REFS_PER_IMAGE of them, turning through the list."""
-    n = min(REFS_PER_IMAGE, len(paths))
-    return [paths[(i * REFS_PER_IMAGE + k) % len(paths)] for k in range(n)]
-
-
 # ---------------------------------------------------------------- models (25 Nov 2026)
 # Nine ways to make an image. key -> badge (tiles), full name ("How it was made"), route for codex_run.py, and what
 # the Models page says it is good at. Rows of runs.csv with no route read as ChatGPT; local rows say which model in
@@ -248,7 +255,7 @@ MODELS = {
     'codex': {'badge': 'GPT Image', 'name': 'GPT Image through Codex (ChatGPT plan)', 'route': 'codex',
               'good': 'Follows long prompts closely, best with people and fine detail. Uses your ChatGPT week.'},
     'cloudflare': {'badge': 'FLUX', 'name': 'FLUX.2 klein 4B on Cloudflare', 'route': 'cloudflare',
-                   'good': 'Fast and free, about 95 images a day. Stays close to a style with its kept examples.'},
+                   'good': 'Fast and free, about 95 images a day. Stays close to a style with its examples.'},
     'klein': {'badge': 'FLUX local', 'name': 'FLUX.2 klein 4B in ComfyUI, on this laptop', 'route': 'local',
               'good': 'The same FLUX on this laptop: no daily limit, no tokens. Edits a seed image.'},
     'zimage': {'badge': 'Z-Image', 'name': 'Z-Image Turbo 6B, on this laptop', 'route': 'local',
@@ -1601,10 +1608,10 @@ def launch(spec):
             SHARED_SUBJECTS[spec['share']] = subjects
         write_json(folder / 'subjects.json', subjects)
         if spec.get('use_kept'):
-            spec['kept_refs'] = {st: kept_paths(st) for st in spec['styles'] if kept_paths(st)}
+            spec['kept_refs'] = take_examples(spec)
             if spec['kept_refs']:
                 write_json(folder / '.kept-refs.json', spec['kept_refs'])
-                say('kept examples go along: ' + ', '.join(f'{st} ({len(v)})' for st, v in spec['kept_refs'].items()))
+                say('examples go along: ' + ', '.join(f'{st} ({len(v)})' for st, v in spec['kept_refs'].items()))
         cmd = [PY, '-I', str(ROOT / 'scripts' / 'batch.py'), '--out', str(folder), '--subjects', str(folder / 'subjects.json'),
                '--styles', ','.join(spec['styles']), '--n', str(spec['n']), '--wildcards', str(spec['wildcards']),
                '--ratio', spec['ratio']]
@@ -1612,7 +1619,7 @@ def launch(spec):
             cmd += ['--kept-refs', str(folder / '.kept-refs.json')]
         if spec.get('experimental'):
             cmd.append('--experimental')
-    elif spec['kind'] == 'finish':   # same subjects, seed (the folder name) and kept examples as the first run
+    elif spec['kind'] == 'finish':   # same subjects, seed (the folder name) and examples as the first run
         cmd = [PY, '-I', str(ROOT / 'scripts' / 'batch.py'), '--out', str(folder), '--subjects', str(folder / 'subjects.json'),
                '--styles', ','.join(spec['all_styles']), '--n', str(spec['n']), '--wildcards', str(spec['wildcards']),
                '--ratio', spec['ratio'], '--only', ','.join(spec['expected'])]
@@ -1630,12 +1637,12 @@ def launch(spec):
             cmd += ['--note', spec['note']]
     elif spec['kind'] in ('remix', 'single', 'retry', 'resume'):
         if spec['kind'] == 'single' and spec.get('use_kept'):
-            paths = kept_paths(spec['styles'][0])
+            spec['kept_refs'] = take_examples(spec)
+            paths = spec['kept_refs'].get(spec['styles'][0])
             if paths:
-                spec['kept_refs'] = {spec['styles'][0]: paths}
                 for i, j in enumerate(spec['jobs']):
                     j['ref'], j['kept'] = pick_refs(paths, i), True
-                say(f'kept examples go along ({len(paths)} kept)')
+                say(f'examples go along ({len(paths)} in all)')
         write_json(folder / '.jobs.json', spec['jobs'])
         cmd = [PY, '-I', str(ROOT / 'scripts' / 'run_list.py'), '--out', str(folder), '--jobs', str(folder / '.jobs.json')]
     else:  # variations
@@ -3584,8 +3591,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def put_mark(self):
         """Mark one image, saved at once: {batch, name, rating: keep (up) | no (down) | null (take back), why}.
-        Appends a row to ratings.csv (the latest row per image wins) and says which parts of the style's prompt the
-        mark moves (scripts/leaning.py), so the page can tell Marc how new runs will lean."""
+        Appends a row to ratings.csv (the latest row per image wins). An Up also makes the image an example of its style,
+        a Down or a take-back takes it out (rate.append_ratings). Says which parts of the style's prompt the mark moves
+        (scripts/leaning.py) and whether the image is an example now, so the page can tell Marc what it did."""
         body = self.read_body()
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
         if not is_batch(batch) or name not in image_names(batch):
@@ -3605,12 +3613,12 @@ class Handler(BaseHTTPRequestHandler):
         threading.Thread(target=maybe_auto_distil, daemon=True).start()
         run = batch_runs(batch).get(name, {})
         from leaning import matched_axes
-        return {'ok': True, 'style': run.get('style', ''), 'moves': matched_axes(run.get('style', ''), run.get('prompt', '')),
+        return {'ok': True, 'style': run.get('style', ''), 'kept': (batch, name) in kept_set(), 'moves': matched_axes(run.get('style', ''), run.get('prompt', '')),
                 'since_last': len(rate.since_last()), 'due': rate.DUE}
 
     def post_keep(self):
-        """Keep (or stop keeping) one image as an example of its style: {batch, name, kept: true|false}.
-        New batch and single-image runs of that style can send up to 2 kept images along as references."""
+        """The star on a Taste card: put one image in its style's examples or take it out, its rating untouched:
+        {batch, name, kept: true|false}. An Up does the first by itself (put_mark)."""
         body = self.read_body()
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
         if not is_batch(batch) or name not in image_names(batch):
@@ -3620,12 +3628,8 @@ class Handler(BaseHTTPRequestHandler):
         if want and not style:
             raise ApiError(400, 'this image has no style to be an example of')
         with LOCK:
-            rest = [k for k in kept_list() if (k['batch'], k['name']) != (batch, name)]
-            if want:
-                import time
-                rest.append({'batch': batch, 'name': name, 'style': style, 'at': time.strftime('%Y-%m-%d %H:%M')})
-            write_json(KEPT, rest)
-        return {'ok': True, 'kept': want, 'style': style, 'count': sum(1 for k in rest if k.get('style') == style)}
+            count = examples.set_example(batch, name, style, want)
+        return {'ok': True, 'kept': want, 'style': style, 'count': count}
 
     def post_publish(self):
         """Pick (or take back) one image for the public gallery site: {batch, name, published: true|false}.
@@ -3646,7 +3650,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'ok': True, 'published': want, 'count': len(rest)}
 
     def get_kept(self):
-        """How many examples are kept per style (the New run page offers to send them along)."""
+        """How many examples each style has (the New run page offers to send them along)."""
         counts = {}
         for k in kept_list():
             if k.get('style') and (BASE / k['batch'] / f"{k['name']}.png").is_file():

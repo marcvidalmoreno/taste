@@ -318,7 +318,7 @@ def log_row(row):
         wr.writerow(row)
 
 
-FLUX_REFS, FLUX_POOL = 3, 12   # examples per FLUX image; how many recent ones it turns through
+FLUX_REFS, FLUX_POOL = 3, 12   # examples per FLUX image; how many a run turns through
 FLUX_STYLE_ONLY = ('The attached images show only the style to match: palette, linework, texture and light. '
                    'Make one new, single scene from the description below. Do not copy the attached images, '
                    'do not combine them and do not place them side by side. ')   # 23 Nov 2026: 2 of 18 came out stitched
@@ -401,20 +401,42 @@ def flux_people(a, prompt, refs, style_only):
 
 def flux_examples(style, name, out):
     """FLUX's default look references (A/B test, 23 Nov 2026): with words only FLUX drifts to its own look, with
-    3 of Marc's images of the style it stays close. Kept examples of the style first (kept.json), then his newest
-    thumbs-up images made by ChatGPT; never this run's own folder. Turns through the pool by image number, so a
-    batch doesn't lean on the same three. TASTE_FLUX_REFS=0 turns it off (for A/B tests)."""
+    3 of Marc's images of the style it stays close. The style's examples whose turn is next (scripts/examples.py), then
+    his newest other thumbs-up images made by ChatGPT; never this run's own folder. Turns through the pool by image
+    number, so a batch doesn't lean on the same three. The first image saves the pool in the run's folder
+    (.flux-refs.json), so the rest, and a retry or finish later, turn through the same one. TASTE_FLUX_REFS=0 turns it
+    off (for A/B tests)."""
     if not style or os.environ.get('TASTE_FLUX_REFS') == '0':
         return []
     base = ROOT / 'generated' / 'codex'
     ok = lambda b, n: b != out.name and (base / b / f'{n}.png').is_file() and ',' not in f'{b}{n}'  # noqa: E731
-    pool = []
+    import examples
+    saved, pools = out / '.flux-refs.json', {}
     try:
-        for k in json.load(open(base / 'kept.json', encoding='utf-8')):
-            if isinstance(k, dict) and k.get('style') == style and ok(k.get('batch', ''), k.get('name', '')):
-                pool.append((k['batch'], k['name']))
+        pools = json.loads(saved.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         pass
+    pool = [k for k in pools.get(style) or [] if ok(*k.split('/', 1))]
+    if not pool:
+        pool = _flux_pool(style, base, ok)
+        if pool:
+            out.mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps({**pools, style: pool}, indent=1, ensure_ascii=False), encoding='utf-8')
+    if not pool:
+        return []
+    tail = name.rsplit('-', 1)[-1]
+    i = int(tail) - 1 if tail.isdigit() else random.randrange(len(pool))
+    picked = [(base / f'{k}.png').resolve() for k in examples.pick(pool, i, FLUX_REFS)]
+    examples.mark_used(style, picked)
+    return picked
+
+
+def _flux_pool(style, base, ok):
+    """The "batch/name" keys a FLUX run of this style turns through."""
+    import examples
+    pool = [k for k in (examples.key_of(p) for p in examples.ordered(style)) if ok(*k.split('/', 1))]
+    skip = {*pool, *examples.taken_out()}   # the star took those out: an Up of theirs still counts, but they don't go along
+    more = []
     try:
         import rate
         rows = list(csv.DictReader(open(base / 'runs.csv', encoding='utf-8')))
@@ -423,17 +445,11 @@ def flux_examples(style, name, out):
                  if r['rating'] == 'keep' and r['style'] == style]
         for r in reversed(liked):   # newest first
             m = made.get((r['batch'], r['name']), {})
-            if (m.get('route') or 'codex') == 'codex' and ok(r['batch'], r['name']) and (r['batch'], r['name']) not in pool:
-                pool.append((r['batch'], r['name']))
+            if (m.get('route') or 'codex') == 'codex' and ok(r['batch'], r['name']) and f"{r['batch']}/{r['name']}" not in skip:
+                more.append(f"{r['batch']}/{r['name']}")
     except (OSError, KeyError, ImportError):
         pass
-    pool = pool[:FLUX_POOL]
-    if not pool:
-        return []
-    tail = name.rsplit('-', 1)[-1]
-    i = int(tail) - 1 if tail.isdigit() else random.randrange(len(pool))
-    n = min(FLUX_REFS, len(pool))
-    return [(base / b / f'{nm}.png').resolve() for b, nm in (pool[(i * n + k) % len(pool)] for k in range(n))]
+    return (pool + examples.in_turn(style, more))[:FLUX_POOL]
 
 
 def gen_cloudflare(a, out, refs, ref):

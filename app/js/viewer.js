@@ -1,7 +1,7 @@
 // Large view: one image at full size, its details, and the marks. A modal <dialog>, so focus stays
 // inside it, the page behind is inert, and Esc closes it.
 import { store, item, styleName, kindOf, onChange, changed, visible } from './store.js';
-import { toggleMark, setWhy, flushWhy, ignoreWithUndo, removeImage, markButtons, setKept, keepButton, setPublished, publishButton } from './marks.js';
+import { toggleMark, setWhy, flushWhy, ignoreWithUndo, removeImage, markButtons, setPublished, publishButton } from './marks.js';
 import { openRemix } from './remix.js';
 import { openNote } from './notes.js';
 import { openStyleEdit } from './styleedit.js';
@@ -144,7 +144,7 @@ function drawPanel(im) {
     h('footer', { class: 'keys muted small' },
       h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'),
       ' up / down  ', h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'I'), ' ignore  ', h('kbd', {}, 'Del'), ' remove  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
-      h('kbd', {}, 'X'), ' keep as example  ', h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, '1'), ' real pixels  ',
+      h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, '1'), ' real pixels  ',
       h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), ' close'));
 }
 
@@ -162,9 +162,9 @@ function markSection(im) {
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(', ')} and ${moved.at(-1)}` : moved[0];
   const status = im.status === 'ignored' ? 'Ignored: hidden from the grid and left out of ratings.'
     : !r ? 'Not marked yet. A mark counts at once and steers the next runs of this style.'
-    : (r === 'keep' ? 'Saved. ' : 'Saved. ') + (list
+    : (r === 'keep' && im.kept ? `Saved, and now an example of ${st}. ` : 'Saved. ') + (list
       ? `New ${st} runs lean ${r === 'keep' ? 'toward' : 'away from'} this image's ${list}, and its subject.`
-      : `Counts for ${st}. Press the same thumb again to take it back.`);
+      : `${r === 'keep' && im.kept ? '' : `Counts for ${st}. `}Press the same thumb again to take it back.`);
   return h('section', { class: 'mark-box' },
     markButtons(im),
     h('input', {
@@ -178,7 +178,6 @@ function markSection(im) {
 
 function actions(im) {
   return h('section', { class: 'actions' },
-    keepButton(im, () => keepOf(im)),
     publishButton(im, () => publishOf(im)),
     h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
     isDown(im) && h('button', { class: 'secondary outline', onClick: (e) => redoOf(im, e.currentTarget),
@@ -192,7 +191,6 @@ function actions(im) {
       title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del')));
 }
 
-const keepOf = (im) => setKept(im, store.data.batch, !im.kept).then(() => drawPanel(im)).catch(() => {});
 // changed() redraws this panel and the grid tile underneath.
 const publishOf = (im) => setPublished(im, store.data.batch, !im.published).then(() => changed(im.name, 'publish')).catch(() => {});
 const remixOf = (im) => openRemix({ batch: store.data.batch, file: im.file, label: `#${im.number}`, style: im.style, prompt: im.prompt });
@@ -309,7 +307,6 @@ function onKey(e) {
   else if (key === 'ArrowLeft') go(-1);
   else if (key === 'Home') go(-index);
   else if (key === 'End') go(order.length);
-  else if (key === 'x') keepOf(im);
   else if (key === 'p') publishOf(im);
   else if (key === 'i') { if (!im.draft?.rating) ignoreAndMove(im.name); }
   else if (key === 'Delete') removeImage(im.name);

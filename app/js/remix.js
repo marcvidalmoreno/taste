@@ -298,7 +298,7 @@ export async function openRemix(src) {
       h('option', { value: '', selected: !src.style }, 'No style'),
       keys.map((k) => h('option', { value: k, selected: k === src.style }, pickable[k].name))),
       h('p', { class: 'muted small rx-hint' }, info ? (info.description || `Every image follows the ${info.name} style.`)
-        : 'Kept close to the picture, with no style rules. Pick a style to make the images in it (and to keep them as its examples).'));
+        : 'Kept close to the picture, with no style rules. Pick a style to make the images in it (an Up then makes them its examples).'));
   }
 
   // ------------------------------------------------------------ palette and combine

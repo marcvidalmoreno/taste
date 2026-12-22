@@ -97,7 +97,7 @@ function rowFor(r, focus, redo) {
       switchFor(r, redo),
       h('span', { class: 'cell', title: `${plural(r.batches, 'batch', 'batches')}` }, plural(r.images, 'image')),
       h('span', { class: 'cell' }, rateText(r)),
-      h('span', { class: 'cell', title: 'Kept as examples' }, r.kept ? `★ ${r.kept}` : h('span', { class: 'muted' }, '☆ 0')),
+      h('span', { class: 'cell', title: 'Examples' }, r.kept ? `★ ${r.kept}` : h('span', { class: 'muted' }, '☆ 0')),
       h('span', { class: 'cell muted small' }, r.last ? `last run ${shortDate(r.last.slice(0, 10))}` : 'never run'),
       h('span', { class: 'cell' }, spark(r.spark))),
     open && panel);
@@ -161,7 +161,7 @@ async function loadHistory(key, box, viewing = null) {
     fork: (e) => openFork({ style: key, version: { at: e.at, label: when(e.at), recipe: recipeOf(d, e.version.recipe) } }),
   };
   box.replaceChildren(
-    h('p', { class: 'small history-top' }, h('span', {}, `${plural(t.images, 'image')} · `), rateText(t), h('span', {}, t.kept ? ` · ★ ${t.kept} kept` : ''), ' · ',
+    h('p', { class: 'small history-top' }, h('span', {}, `${plural(t.images, 'image')} · `), rateText(t), h('span', {}, t.kept ? ` · ★ ${plural(t.kept, 'example')}` : ''), ' · ',
       h('a', { href: '#/taste/' + enc(key) }, 'Its card in Taste'), ' · ', h('a', { href: galleryHref({ style: key }) }, 'Its images in the Gallery')),
     doc,
     h('div', { class: 'history-cols' },

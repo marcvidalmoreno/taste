@@ -8,12 +8,15 @@ Numbers are the contact-sheet numbers (1 = first generated image). Appends to ge
 `status` says how many ratings since the last distil; at 20 or more it says a distil is due.
 
 The web app (scripts/app.py) writes through the same function, `append_ratings`, so ratings.csv has one
-writer and one format whichever way Marc rates.
+writer and one format whichever way Marc rates. An Up also makes the image an example of its style, a Down or a
+take-back takes it out (scripts/examples.py, 22 Dec 2026).
 """
 import csv, datetime, json, glob, os, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'scripts'))
+import examples  # noqa: E402
 BASE = ROOT / 'generated' / 'codex'
 RATINGS, RUNS, STATE = BASE / 'ratings.csv', BASE / 'runs.csv', BASE / 'distil-state.json'
 HEADER = ['date', 'batch', 'number', 'name', 'style', 'mode', 'change', 'rating', 'why', 'prompt']
@@ -73,11 +76,15 @@ def append_ratings(batch, marks, allow_clear=False):
                      run.get('style', ''), run.get('mode', ''), run.get('change', ''), rating, why,
                      run.get('prompt', '')])
     new = not RATINGS.exists()
+    before = {} if new else {r['name']: r['rating'] for r in csv.DictReader(open(RATINGS, encoding='utf-8')) if r['batch'] == batch}
     with open(RATINGS, 'a', encoding='utf-8', newline='') as fh:
         w = csv.writer(fh)
         if new:
             w.writerow(HEADER)
         w.writerows(rows)
+    for r in rows:   # the latest row per image wins, so what was there before this one is the mark it changes
+        examples.follow_mark(batch, r[3], r[4], before.get(r[3], 'cleared'), r[7])
+        before[r[3]] = r[7]
     return rows
 
 
