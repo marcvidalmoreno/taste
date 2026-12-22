@@ -1,6 +1,6 @@
 """The main things Marc does in the app: mark, ignore, keep, note, history, start runs, pause, close popups.
 Every run is a dry run (the app in the copy is started with --dry-run)."""
-import time
+import json, time
 
 from conftest import B1, B2, B3, B4, BASE, URL, api, assert_no_bad_text, go, post, ratings_rows
 
@@ -38,6 +38,12 @@ def queued_titles(page):
     j = api(page, 'job')
     now = [j.get('title') or ''] if j.get('running') else []
     return now + [q.get('title') or '' for q in j.get('queue') or []] + [r.get('title') or '' for r in j.get('recent') or []]
+
+
+def post_mark(page, batch, name, rating, why=''):
+    r = page.request.put(f'{URL}/api/mark', data=json.dumps({'batch': batch, 'name': name, 'rating': rating, 'why': why}),
+                         headers={'Content-Type': 'application/json', 'X-Taste-App': '1'})
+    return r.status
 
 
 def item(page, batch, name):
@@ -255,14 +261,50 @@ def test_large_views_keep_the_header(page, watch):   # 17 Dec 2026
     watch.assert_clean('header in the large views')
 
 
-def test_keep_as_example(page, watch):
-    go(page, f'/b/{B2}/paper-lanterns-1')
-    page.wait_for_selector('dialog[open]')
-    page.click('dialog.viewer button.keep-btn')
-    wait_until(lambda: item(page, B2, 'paper-lanterns-1').get('kept'), 'the image to be kept')
-    page.click('dialog.viewer button.keep-btn')
-    wait_until(lambda: not item(page, B2, 'paper-lanterns-1').get('kept'), 'the image to be unkept')
-    watch.assert_clean('keep')
+def test_up_makes_an_example_and_taking_it_back_ends_it(page, watch):   # 22 Dec 2026: Up and Keep are one button
+    """In both large views: U makes the image an example, D or the same U again takes it out; no Keep button, no X key."""
+    name = 'paper-lanterns-1'
+    is_kept = lambda: item(page, B2, name).get('kept')   # noqa: E731
+    rating = lambda: next((r['rating'] for r in reversed(ratings_rows()) if (r['batch'], r['name']) == (B2, name)), 'cleared')   # noqa: E731
+    if rating() != 'cleared':
+        assert post_mark(page, B2, name, None) == 200
+    for address in (f'/b/{B2}/{name}', f'/gallery/{B2}/{name}'):
+        go(page, address, wait='dialog.viewer[open] .mark-btn')
+        page.reload()   # the Gallery's list is kept while the page is open
+        page.wait_for_selector('dialog.viewer[open] .mark-btn')
+        assert 'keep as example' not in page.inner_text('dialog.viewer[open]').lower(), address
+        page.keyboard.press('x')
+        page.wait_for_timeout(300)
+        assert not is_kept() and rating() == 'cleared', (address, 'X still does something')
+        page.keyboard.press('u')
+        wait_until(lambda: is_kept() and rating() == 'keep', f'{address}: Up to make it an example')
+        assert 'now an example of' in page.inner_text('dialog.viewer[open] .status'), address
+        page.keyboard.press('d')
+        wait_until(lambda: not is_kept() and rating() == 'no', f'{address}: Down to take it out')
+        assert 'example' not in page.inner_text('dialog.viewer[open] .status'), address
+        page.keyboard.press('u')
+        wait_until(is_kept, f'{address}: Up again')
+        page.keyboard.press('u')
+        wait_until(lambda: not is_kept() and rating() == 'cleared', f'{address}: taking the Up back to take it out')
+    watch.assert_clean('one Up button')
+
+
+def test_star_on_taste_takes_an_example_out_and_leaves_the_up(page, watch):   # 22 Dec 2026
+    name = 'paper-lanterns-1'
+    assert post_mark(page, B2, name, 'keep') == 200
+    try:
+        assert item(page, B2, name)['kept']
+        go(page, '/taste/paper-lanterns', wait='#style-paper-lanterns .star-btn[aria-pressed=true]')
+        n = page.locator('#style-paper-lanterns .star-btn[aria-pressed=true]').count()
+        page.locator(f'#style-paper-lanterns .ex-fig:has(img[src*="{name}."]) .star-btn[aria-pressed=true]').click()
+        wait_until(lambda: not item(page, B2, name).get('kept'), 'the star to take it out')
+        wait_until(lambda: page.locator('#style-paper-lanterns .star-btn[aria-pressed=true]').count() == n - 1, 'one star less')
+        assert [r for r in ratings_rows() if r['name'] == name][-1]['rating'] == 'keep', 'the Up must stay'
+        assert post_mark(page, B2, name, 'keep', 'a why typed later') == 200
+        assert not item(page, B2, name).get('kept'), 'a why must not bring it back'
+        watch.assert_clean('star on Taste')
+    finally:
+        post_mark(page, B2, name, None)
 
 
 def test_leave_a_note(page, watch):

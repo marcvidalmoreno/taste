@@ -11,6 +11,7 @@ const statusOf = (im) => (im.status === 'ignored' ? 'ignored' : im.draft?.rating
 async function sendMark(im) {
   const res = await api('mark', { method: 'PUT', body: {
     batch: store.data.batch, name: im.name, rating: im.draft?.rating ?? null, why: im.draft?.why ?? '' } });
+  im.kept = res.kept;     // an Up made it an example of its style (scripts/examples.py)
   im.moves = res.moves;   // which parts of the style's prompt this mark moves: shown under the buttons
   changed(im.name, 'why');
   return res;
@@ -20,9 +21,10 @@ async function sendMark(im) {
 export async function toggleMark(name, rating) {
   const im = item(name);
   if (!im || im.status === 'ignored') return;
-  const before = { draft: im.draft, status: im.status };
+  const before = { draft: im.draft, status: im.status, kept: im.kept };
   const next = im.draft?.rating === rating ? null : rating;
   im.draft = next || im.draft?.why ? { rating: next, why: im.draft?.why || '' } : null;
+  im.kept = next === 'keep' && !!im.style;
   im.status = statusOf(im);
   store.justRated.add(name);   // stays in the "To rate" grid until the page is read again: no tile jumps away
   changed(name, 'mark');
@@ -132,14 +134,15 @@ export function removeIgnored() {
   });
 }
 
-// Keep (or stop keeping) an image as an example of its style (21 Nov 2026). Quiet and reversible: the same
-// button again takes it back. New runs of the style send up to 2 kept examples along as references.
+// The star on a Taste card: take an image out of its style's examples, or put it back, its rating untouched. An Up
+// makes the image an example by itself (22 Dec 2026: Up and Keep are one button). New runs send up to 2 with each image.
 export async function setKept(im, batch, kept) {
   const before = im.kept;
   im.kept = kept;
   try {
     const res = await api('keep', { method: 'POST', body: { batch, name: im.name, kept } });
-    toast(kept ? `Kept as an example. ${res.count} kept for this style: new runs send up to 2 along. Press the star again to undo.` : 'No longer an example.',
+    toast(kept ? `An example of its style (${res.count} now): new runs send up to 2 along with each image. Press the star again to undo.`
+      : 'No longer an example; its rating stays. Press the star again to undo.',
       { timeout: 3500 });
     return res;
   } catch (err) {
@@ -149,14 +152,7 @@ export async function setKept(im, batch, kept) {
   }
 }
 
-export function keepButton(im, onClick) {
-  return h('button', { type: 'button', class: 'secondary outline keep-btn', 'aria-pressed': String(!!im.kept), onClick,
-    disabled: !im.style, title: im.style ? 'Keep this image as an example of its style: shown first on Taste and sent along as a reference in new runs'
-      : 'This image has no style' },
-  h('span', { 'aria-hidden': 'true' }, im.kept ? '★' : '☆'), im.kept ? ' Kept as example ' : ' Keep as example ', h('kbd', {}, 'X'));
-}
-
-// Pick (or take back) an image for the public gallery site (23 Nov 2026). Quiet and reversible, like Keep.
+// Pick (or take back) an image for the public gallery site (23 Nov 2026). Quiet and reversible, like a thumb.
 export async function setPublished(im, batch, published) {
   const before = im.published;
   im.published = published;

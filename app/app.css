@@ -756,10 +756,9 @@ dialog.style-edit article { max-width: 46rem; }
 .ns-done p { margin: 0 0 .25rem; }
 dialog.variations footer a[role=button] { margin: 0; width: auto; }
 
-/* Keep as example (21 Nov 2026): a star, calm and quiet */
+/* The examples of a style (21 Nov 2026): a star, calm and quiet */
+.ex-all { margin: -.5rem 0 1rem; }
 .keep-box { margin: .25rem 0 .75rem; }
-.keep-btn { margin: 0; width: auto; padding: .4rem .8rem; font-size: .9rem; }
-.keep-btn[aria-pressed="true"] span { color: #f2c94c; }
 /* FLUX badge: which model made the image (23 Nov 2026); quiet, text not colour alone */
 .route-badge { font-size: .7rem; font-weight: 600; letter-spacing: .04em; padding: .05rem .35rem; border: 1px solid var(--line);
                border-radius: 3px; color: var(--pico-muted-color); flex-shrink: 0; }

@@ -7,7 +7,7 @@
   <p>Everything you can do in the app, page by page, and how to do the common things.</p>
 </hgroup>
 
-<p class="muted small">Last updated 21 Dec 2026 (<strong>One image removed</strong>: New run is one form, a batch; for one image pick one style and 1 per style; <strong>batch titles</strong>: every batch gets a short, unique title naming what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
+<p class="muted small">Last updated 22 Dec 2026 (<strong>One Up button</strong>: an Up also makes the image an example of its style, so Keep as example and its <kbd>X</kbd> key are gone; examples take fair turns, newest first; new runs lean by the share of Ups; <strong>One image removed</strong>: New run is one form, a batch; for one image pick one style and 1 per style; <strong>batch titles</strong>: every batch gets a short, unique title naming what is in it, written by the model on this laptop, and you can click any title to type your own; <strong>Moves in Remix</strong>: a Move row of picture cards, one twist on top of the style; removing a batch's <strong>last picture</strong> takes the empty batch off Batches too; <strong>a used-up Codex limit says so</strong>, with the reset time, instead of an exit code; <strong>Redo, fix the body</strong> in the Gallery large view too; Remix of a picture with no style has a Style picker; the run status has its own row under the menu, so the menu and New run always fit; Remix a picture of yours: <strong>Remix a picture…</strong> on Batches, or <strong>Remix…</strong> under a style's "Started from" picture; a seeded remix keeps the seed's shape; one queue manager on Batches: the same row for every run, the run going marked green, one big Pause / Resume / Run button, Run now wherever a run starts, Start again on a paused or unfinished batch; Change the style takes 1 to 8 pictures that shift a style's words and palette, and keeps them as its references; a new style can be merged from 2 to 4 styles: Taste card → Merge…; a new style can have up to 12 colours when you ask for more; runs Codex's usage limit cut short start again by themselves after the reset; flicking through the large view no longer waits for More like this; plainer messages when the app or Codex can't answer). This guide changes with the app.</p>
 
 <nav class="about-toc" aria-label="On this page">
   <a href="#/guide/start">Start here</a>
@@ -189,7 +189,7 @@
   <h3>A batch that stopped early</h3>
   <p>If a run stopped before the end (Codex hit its usage limit, 3 failures in a row, or you pressed Stop), a line
     above the grid says how many images were never made and why. <strong>Start again</strong> makes only those,
-    in the same folder, with the same subjects, looks and kept examples as the first run, and shows the cost next
+    in the same folder, with the same subjects, looks and examples as the first run, and shows the cost next
     to the button (<strong>Run now</strong> beside it while another run goes). It hides while a run for this batch
     is running or queued. Remixes, variations and single images that the usage limit cut short get the same line.
     A batch you paused says "Paused: 5 of 12 made" there, with <strong>Start again</strong>: it goes on with the
@@ -234,7 +234,7 @@
   <ol>
     <li><strong>Number, style and kind.</strong></li>
     <li><strong>Thumbs and why</strong>, with a line saying what your thumb did (see Rating).</li>
-    <li><strong>Actions</strong>: <strong>Keep as example</strong> (<kbd>X</kbd>, see Taste), Remix… (<kbd>R</kbd> or <kbd>V</kbd>), <strong>Redo, fix the body</strong> (only on a thumbs-down image: makes it
+    <li><strong>Actions</strong>: <strong>Publish</strong> (<kbd>P</kbd>, see Gallery), Remix… (<kbd>R</kbd> or <kbd>V</kbd>), <strong>Redo, fix the body</strong> (only on a thumbs-down image: makes it
       again with the same prompt and model and a new random start, plus a line asking for a natural body; your why, such as
       "3 arms", is named as the fix. It goes into a new small batch, so the old image and its mark stay), Change the style… (<kbd>E</kbd>),
       Note for Claude… (<kbd>C</kbd>), Ignore (<kbd>I</kbd>) or Restore when it has no thumb, and <strong>Remove</strong> (<kbd>Del</kbd>, see Rating).</li>
@@ -268,10 +268,12 @@
     <tbody>
       <tr><td><strong>Thumb up</strong></td><td><kbd>U</kbd> or the Up button</td>
         <td>Saved at once. New runs of this style lean toward this image's light, framing, mood, palette and detail,
-          and Codex writes new subjects in the direction of its subject.</td></tr>
+          and Codex writes new subjects in the direction of its subject. The image also becomes an
+          <strong>example</strong> of its style (★): new runs send examples along, two with each image, taking turns. To
+          take one out but leave its Up, click its star on Taste.</td></tr>
       <tr><td><strong>Thumb down</strong></td><td><kbd>D</kbd> or the Down button</td>
-        <td>Saved at once. New runs lean away from the same parts.</td></tr>
-      <tr><td><strong>Take it back</strong></td><td>Press the same thumb again</td><td>The mark is gone.</td></tr>
+        <td>Saved at once. New runs lean away from the same parts. If the image was an example, it leaves the examples.</td></tr>
+      <tr><td><strong>Take it back</strong></td><td>Press the same thumb again</td><td>The mark is gone, and the image is no longer an example.</td></tr>
       <tr><td><strong>Why</strong></td><td><kbd>Enter</kbd>, type, <kbd>Enter</kbd></td>
         <td>A few words on what you like or dislike, saved a second after you stop typing. The second
           <kbd>Enter</kbd> also moves to the next image. Suggestions read these words, so a why on a Down helps most.</td></tr>
@@ -324,9 +326,11 @@
   <ul>
     <li><strong>Preview the prompts (free)</strong>: the exact prompts, without running Codex. Rows marked
       "example subject" get a fresh subject when the run starts.</li>
-    <li>When a picked style has images you kept as examples, a tick offers to <strong>send them along as
+    <li>When a picked style has examples (the images you rated Up), a tick offers to <strong>send them along as
       references</strong> (on by default; up to 2 with each image, no extra images spent). The result then stays closer
-      to those examples; untick it for a fresh start. The preview shows which images go with which prompt.</li>
+      to those examples; untick it for a fresh start. They take turns: the ones no run has used yet go first, newest
+      first, then the ones used longest ago, so each run goes on where the style's last one stopped. Several models in
+      one New run get the same examples. Models on this laptop work from words only.</li>
     <li>The cost block shows images, minutes and allowance (see Allowance).</li>
     <li><strong>Made with</strong>, at the top of the cost block (also in Remix and Try with): one of five
       models. <strong>GPT Image</strong> through Codex (best quality, closest to the style, uses the Codex allowance),
@@ -354,9 +358,9 @@
           <code>2026-11-23-winter-flux</code>), and every FLUX image has a small <strong>FLUX</strong> badge on its
           tile, in batches and in the Gallery. Blocked images tried with FLUX stay in their own batch, next to the
           ChatGPT ones.</li>
-        <li>So FLUX stays close to the style, each FLUX image takes along 3 of your images of that style: kept
-          examples first, then your newest thumbs-up images made by ChatGPT, a different three for each image.
-          When a run already has an image to start from (Variations, kept examples ticked), FLUX uses that
+        <li>So FLUX stays close to the style, each FLUX image takes along 3 of your images of that style: its
+          examples first, in the same turns, then your other thumbs-up images made by ChatGPT, a different three for each image.
+          When a run already has an image to start from (Variations, examples ticked), FLUX uses that
           instead.</li>
       </ul></li>
     <li><strong>Start · make N images</strong>, or <strong>Add to queue</strong> when a run is busy.
@@ -479,7 +483,7 @@
     <li>The filters and the words are in the address, so Back and reload keep them.</li>
   </ul>
   <p>Click an image for the large view. It is the same as the batch large view (see Large view): thumbs and a
-    why, <strong>Keep as example</strong>, <strong>Remix…</strong>, <strong>Change
+    why, <strong>Publish</strong>, <strong>Remix…</strong>, <strong>Change
     the style…</strong>, <strong>Note for Claude…</strong>, <strong>More like this</strong>, <strong>How it got here</strong>, Download, 1 : 1, Full screen, the details
     with links to its <strong>style</strong> (on Taste) and its <strong>batch</strong>, and the prompt with Copy.
     ← → step through the Gallery as filtered, and <strong>Remove</strong> (<kbd>Del</kbd>) works here too, and so does
@@ -495,7 +499,7 @@
   <h2>Styles</h2>
   <p>Every style on one page, newest run first. Each row: its colours, name, the <strong>On / Off switch</strong>, how many
     images it made, <strong>👍 rate</strong> with <strong>n</strong> (👍 out of 👍 + 👎, latest mark per image; greyed under 5
-    rated images, when it is only a hint), ★ kept as examples, the date of its last run and a small trend over its
+    rated images, when it is only a hint), ★ its examples, the date of its last run and a small trend over its
     last rated batches. <strong>Find a style</strong> narrows the list; <strong>New style from images…</strong> beside it
     starts a new one from 1 to 8 pictures (<a href="#/guide/newstyle">New style from images</a>).</p>
   <ul>
@@ -532,16 +536,18 @@
       <strong>Note for Claude…</strong>. A forked style says <strong>Forked from</strong> its parent, a merged one <strong>Made from</strong> its sources.</li>
     <li><strong>Changed from the app</strong> (folded): every edit made from the page, newest first, with your words,
       whether Codex or you wrote it, what changed field by field, and <strong>Undo</strong>.</li>
-    <li><strong>How new runs lean</strong> (folded): which options your thumbs made more or less likely ("1.8× as
-      likely"), with the ups and downs behind each, and the subjects you liked. Every option keeps a chance.</li>
+    <li><strong>How new runs lean</strong> (folded): which options your thumbs made more or less likely ("1.3× as
+      likely"), with the ups and downs behind each, and the subjects you liked. What counts is an option's share of Ups
+      next to the others of its kind, not how often it was rated; with few ratings it stays near even. Every option keeps a chance.</li>
     <li>The <strong>description</strong>, <strong>Started from</strong> (the reference images, for a style made with
       New style from images; click one to see it large, <strong>Remix…</strong> under it for more images from that
       picture) and the <strong>palette</strong> with colour codes.</li>
     <li>Light, Composition, Medium, Mood, Detail, Lean towards, <strong>Avoid</strong>, and Good for (desktop, Teams,
       phone, post).</li>
-    <li><strong>Evidence</strong>: first the images you <strong>kept as examples</strong> (★), then up to 8 rated Up,
-      4 rated Down with their whys, how many are not rated, and a link to all of them in the Gallery. Every example
-      has a small ☆ / ★: click it to keep it as an example of this style, or to stop. Kept examples are sent along
+    <li><strong>Evidence</strong>: first the style's <strong>examples</strong> (★, <strong>Show all</strong> opens
+      the rest), then up to 8 other images rated Up, 4 rated Down with their whys, how many are not rated, and a link to
+      all of them in the Gallery. An Up makes an image an example by itself; click its ★ to take it out (the Up stays),
+      or a ☆ to put one in. Ups from before 22 Dec 2026 are examples only if you had kept them. Examples are sent along
       as references when you start a new run of the style (see New run).</li>
   </ul>
 </section>
@@ -742,11 +748,10 @@
     <tbody>
       <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Batch grid</td><td>Move between tiles</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>Home</kbd> <kbd>End</kbd></td><td>Large view</td><td>Previous / next, first / last</td></tr>
-      <tr><td><kbd>U</kbd> / <kbd>D</kbd></td><td>Grid, large view</td><td>Thumb up / down; again takes it back</td></tr>
+      <tr><td><kbd>U</kbd> / <kbd>D</kbd></td><td>Grid, large view</td><td>Thumb up (also makes it an example) / down; again takes it back</td></tr>
       <tr><td><kbd>I</kbd></td><td>Batch grid and large view</td><td>Ignore or restore</td></tr>
       <tr><td><kbd>Del</kbd></td><td>Batch grid, large views</td><td>Remove to the Recycle Bin (Undo for 60 s)</td></tr>
       <tr><td><kbd>P</kbd></td><td>Grid, large view</td><td>Publish to the public gallery, or take back</td></tr>
-      <tr><td><kbd>X</kbd></td><td>Large view</td><td>Keep as example of its style, or stop</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>Large view</td><td>Type a why; again saves and moves on</td></tr>
       <tr><td><kbd>R</kbd></td><td>Large view</td><td>Remix</td></tr>
       <tr><td><kbd>V</kbd></td><td>Large view</td><td>Remix (the same dialog as <kbd>R</kbd>)</td></tr>
@@ -769,15 +774,14 @@
     <li><strong>Gallery</strong> → pick a style, or <strong>Not rated</strong> to see what you never judged.</li>
     <li>Click an image and step with ← →.</li>
     <li>Found one you love? Press <kbd>U</kbd> right there. Add a why: "calm horizon, one subject".</li>
-    <li>It counts at once: new runs of this style now lean toward this image.</li>
+    <li>It counts at once: new runs of this style now lean toward this image, and it goes along as an example.</li>
     <li>To write it into the style for good, click <strong>Change the style…</strong> and describe what you like in it: "one subject on a
       low horizon, wide empty sky". Check the proposal and apply.</li>
-    <li>On <strong>Taste</strong>, the image shows among the style's Up examples, and your edit under "Changed from
+    <li>On <strong>Taste</strong>, the image shows among the style's ★ examples, and your edit under "Changed from
       the app".</li>
   </ol>
-  <p class="muted small">To keep one exact image as a reference example for its style, press <kbd>X</kbd> (or
-    <strong>Keep as example</strong>) in the large view: it shows first on Taste and goes along as a reference in new
-    runs of that style.</p>
+  <p class="muted small">Like it, but don't want new images to look like it? Leave the Up and click its ★ on Taste: it
+    stays rated and no longer goes along as an example.</p>
 
   <h3>Start a style from a look you found</h3>
   <ol>
@@ -892,10 +896,10 @@
   <table>
     <thead><tr><th>You do</th><th>What happens</th><th>Undo</th></tr></thead>
     <tbody>
-      <tr><td>Thumb</td><td>A row in the ratings log; the style's next runs re-weight their options</td><td>Same thumb again</td></tr>
+      <tr><td>Thumb</td><td>A row in the ratings log; the style's next runs re-weight their options. An Up also lists the image as an example of its style: new runs send up to 2 along with each image</td><td>Same thumb again</td></tr>
       <tr><td>Why</td><td>Saved with the thumb; read by the next suggestion round</td><td>Clear the field</td></tr>
       <tr><td>More like this</td><td>Reads thumbnails and keeps colour and framing numbers in a cache file; nothing is made or spent</td><td>Nothing to undo (the cache can be deleted)</td></tr>
-      <tr><td>Keep as example</td><td>Image listed in a small file; new runs of its style send up to 2 kept images along as references</td><td>Press the star again</td></tr>
+      <tr><td>Star on Taste</td><td>The image leaves its style's examples, or joins them; its rating stays</td><td>Press the star again</td></tr>
       <tr><td>Ignore</td><td>Hidden and left out of ratings</td><td>Undo in the message, or Restore</td></tr>
       <tr><td>Remove</td><td>The files wait 60 s in a hold folder, then go to the Windows Recycle Bin. Ratings and the run log keep their rows</td><td>Undo in the message (60 s), then the Recycle Bin</td></tr>
       <tr><td>Start a run</td><td>Joins the queue; one image at a time into a dated folder</td><td>Remove, or Stop</td></tr>

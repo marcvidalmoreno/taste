@@ -17,7 +17,7 @@
 // FLUX local, Z-Image, Playground, and the SDXL fine-tunes (26 Nov 2026).
 import { api, styles, archivedStyles, allStyles } from './api.js';
 import { openStyleEdit } from './styleedit.js';
-import { setKept, keepButton, setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
+import { setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
 import { openRemix } from './remix.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { openNote } from './notes.js';
@@ -203,20 +203,20 @@ function tile(im, i) {
   const r = ratio(im);
   return h('button', {
     class: 'jtile', dataset: { key: keyOf(im), i: String(i) }, style: { flex: `${r} 1 calc(${r.toFixed(4)} * var(--row-h, 220px))`, aspectRatio: String(r) },
-    'aria-label': `${styleMap[im.style]?.name || 'No style'}, ${ratingLabel(im.rating)}${im.kept ? ', kept as example' : ''}${im.published ? ', in the public gallery' : ''}${im.model ? ', made with ' + modelBadge(im.model) : ''}${im.why ? ': ' + im.why : ''}`,
+    'aria-label': `${styleMap[im.style]?.name || 'No style'}, ${ratingLabel(im.rating)}${im.kept ? ', an example of its style' : ''}${im.published ? ', in the public gallery' : ''}${im.model ? ', made with ' + modelBadge(im.model) : ''}${im.why ? ': ' + im.why : ''}`,
     onClick: () => openLarge(i),
   },
   h('img', { src: thumbUrl(im.batch, im.file, im.mtime), alt: '', loading: 'lazy', decoding: 'async' }),
   im.rating && h('span', { class: `mark ${im.rating} saved`, 'aria-hidden': 'true' }, RATING_LABELS[im.rating].glyph),
   im.published && h('span', { class: 'pub-dot', title: 'In the public gallery', 'aria-hidden': 'true' }, '◉'),
-  im.kept && h('span', { class: 'kept-star', title: 'Kept as an example', 'aria-hidden': 'true' }, '★'),
+  im.kept && h('span', { class: 'kept-star', title: 'An example of its style', 'aria-hidden': 'true' }, '★'),
   im.model && h('span', { class: 'route-badge on-image', 'aria-hidden': 'true' }, modelBadge(im.model)));
 }
 
 const keyOf = (im) => `${im.batch}/${im.name}`;
 
 // Fresh marks (27 Nov 2026): the grid reads every image once and keeps that list while the tab stays open, so an
-// image marked, kept or published in another tab or on its batch page still showed its old state here ("it lost
+// image marked or published in another tab or on its batch page still showed its old state here ("it lost
 // the data") until a reload. Now the marks are read again quietly when the Gallery is entered again or the tab
 // comes back; only tiles that changed are swapped, nothing reflows. A change made on this page after the read
 // started, or a why still being typed, wins over what the server sent.
@@ -254,7 +254,7 @@ function syncMarks() {
       if (open && isTyping({ target: document.activeElement || document.body })) continue;   // never redraw the why field under the cursor
       LIVE.forEach((f) => { im[f] = x[f]; });
       refreshTile(im);
-      if (open) { drawMarks(im); drawKeep(im); }
+      if (open) { drawMarks(im); drawPublish(im); }
     }
   }).catch(() => {}).finally(() => { syncing = null; });
   return syncing;
@@ -276,14 +276,16 @@ function refreshTile(im) {
 const pendingWhy = new Map();   // key -> timer: the "why" is sent a second after the last key, or on leaving
 
 function sendMark(im) {
-  return api('mark', { method: 'PUT', body: { batch: im.batch, name: im.name, rating: im.rating || null, why: im.why || '' } });
+  return api('mark', { method: 'PUT', body: { batch: im.batch, name: im.name, rating: im.rating || null, why: im.why || '' } })
+    .then((res) => { im.kept = res.kept; });
 }
 
 async function toggleMark(im, rating) {
   if (rating === 'almost') return;
-  const before = { rating: im.rating, why: im.why };
+  const before = { rating: im.rating, why: im.why, kept: im.kept };
   touch(im);
   im.rating = im.rating === rating ? null : rating;
+  im.kept = im.rating === 'keep' && !!im.style;   // an Up makes it an example of its style (scripts/examples.py)
   clearTimeout(pendingWhy.get(keyOf(im)));
   pendingWhy.delete(keyOf(im));
   redraw(im);
@@ -319,15 +321,9 @@ function redraw(im) {
   if (dlg?.open && stepList[index] === im) { drawMarks(im); drawRedo(im); }
 }
 
-// Keep as example: the star shows on the tile and on Taste; the grid does not reflow.
-function keep(im) {
-  touch(im);
-  setKept(im, im.batch, !im.kept).then(() => { refreshTile(im); if (dlg?.open && stepList[index] === im) drawKeep(im); }).catch(() => {});
-}
-
 // ------------------------------------------------------------------ large view
 // Same layout, actions and keys as the batch large view (viewer.js, 23 Nov 2026): image on a stage with 1 : 1, full screen,
-// the panel with thumbs, Keep, Remix, Variations, Change the style, Note for Claude, More like this and the details.
+// the panel with thumbs, Publish, Remix, Variations, Change the style, Note for Claude, More like this and the details.
 // It steps through the gallery's own list (or the Taste / "More like this" list it was opened from).
 // Not here: Ignore (the gallery leaves ignored images out) and Hold S (images come from many batches).
 
@@ -418,8 +414,8 @@ function step(d) {
   draw();
 }
 
-let markBox, keepBox, redoBox, canvas, fitBtn, badge;
-function drawKeep(im) { keepBox.replaceChildren(keepButton(im, () => keep(im)), publishButton(im, () => publish(im))); }
+let markBox, pubBox, redoBox, canvas, fitBtn, badge;
+function drawPublish(im) { pubBox.replaceChildren(publishButton(im, () => publish(im))); }
 
 // Redo, fix the body (21 Dec 2026, as in the batch view): only on a turned-down image. Redrawn with the marks,
 // so it shows the moment Down is pressed.
@@ -449,7 +445,7 @@ async function redoOf(im, btn, now = false) {
 }
 function publish(im) {
   touch(im);
-  setPublished(im, im.batch, !im.published).then(() => { refreshTile(im); if (dlg?.open && stepList[index] === im) drawKeep(im); }).catch(() => {});
+  setPublished(im, im.batch, !im.published).then(() => { refreshTile(im); if (dlg?.open && stepList[index] === im) drawPublish(im); }).catch(() => {});
 }
 
 function draw() {
@@ -483,7 +479,7 @@ function draw() {
         h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
       markBox = h('section', { class: 'mark-box' }),
       h('section', { class: 'actions' },
-        keepBox = h('span', { class: 'keep-box' }),
+        pubBox = h('span', { class: 'keep-box' }),
         h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
         redoBox = h('span', { class: 'keep-box' }),
         im.style && h('button', { class: 'secondary outline', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
@@ -495,10 +491,10 @@ function draw() {
       h('footer', { class: 'keys muted small' },
         h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'), ' up / down  ',
         h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
-        h('kbd', {}, 'X'), ' keep as example  ', h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, 'Del'), ' remove  ',
+        h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, 'Del'), ' remove  ',
         h('kbd', {}, '1'), ' real pixels  ', h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), trail.length ? ' previous image' : ' close')));
   drawMarks(im);
-  drawKeep(im);
+  drawPublish(im);
   drawRedo(im);
   // Load the neighbours now, so the next arrow press shows the image at once.
   for (const n of [stepList[index - 1], stepList[index + 1]]) if (n) new Image().src = imgUrl(n.batch, n.file, n.mtime);
@@ -585,7 +581,6 @@ function onKey(e) {
   else if (key === 'ArrowLeft') step(-1);
   else if (key === 'Home') step(-index);
   else if (key === 'End') step(stepList.length);
-  else if (key === 'x') keep(im);
   else if (key === 'p') publish(im);
   else if (key === '1') toggleFit();
   else if (key === 'f') toggleFullscreen();
@@ -605,6 +600,7 @@ function drawMarks(im) {
   const st = styleMap[im.style]?.name || 'this style';
   const r = im.rating;
   const status = r === 'almost' ? 'Almost (old rating). Press Up or Down to replace it.'
+    : r === 'keep' && im.kept ? `Saved, and now an example of ${st}. Press the same thumb again to take it back.`
     : r ? `Saved. Counts for ${st}; press the same thumb again to take it back.`
     : 'Not marked yet. A mark counts at once and steers the next runs of this style.';
   markBox.replaceChildren(

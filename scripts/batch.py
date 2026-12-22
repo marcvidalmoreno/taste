@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from codex_run import EXTREMES  # noqa: E402
+import examples  # noqa: E402
 from progress import Progress, CHILD_ENV  # noqa: E402
 
 RATIOS = ['wide', 'portrait', 'square', 'wide']
@@ -42,7 +43,7 @@ ap.add_argument('--wildcards', type=int, default=1)
 ap.add_argument('--ratio', default='mixed', choices=['mixed', 'wide', 'portrait', 'square'],
                 help='mixed (default): wide, portrait, square, wide in turn; or one ratio for every image')
 ap.add_argument('--seed', default='')
-ap.add_argument('--kept-refs', default='', help='JSON {style: [image paths]}: kept examples sent along as references (2 per image, turning)')
+ap.add_argument('--kept-refs', default='', help='JSON {style: [image paths]}: examples of each style, in turn order (scripts/examples.py), sent along as references (2 per image)')
 ap.add_argument('--only', default='', help='comma-separated image names: make only these (the rest are skipped, picks unchanged)')
 ap.add_argument('--experimental', action='store_true', help='new palettes, no leaning, a wildcard on all but the first image')
 ap.add_argument('--dry-run', action='store_true')
@@ -57,7 +58,6 @@ if unknown:
 seed = a.seed or Path(a.out).name
 rnd = random.Random(seed)
 kept = json.load(open(a.kept_refs, encoding='utf-8')) if a.kept_refs else {}
-PER_IMAGE = 2
 fails = 0
 names = [f'{s}-{i + 1}' for s in styles for i in range(a.start, a.start + a.n)]
 only = set(a.only.split(',')) if a.only else None
@@ -71,8 +71,8 @@ for style in styles:
                '--style', style, '--subject', subjects[style][i % len(subjects[style])],
                '--ratio', RATIOS[i % len(RATIOS)] if a.ratio == 'mixed' else a.ratio, '--mix', seed, '--slot', str(i), '--mode', 'test']
         have = kept.get(style) or []
-        for k in range(min(PER_IMAGE, len(have))):
-            cmd += ['--ref', have[(i * PER_IMAGE + k) % len(have)]]
+        for p in examples.pick(have, i):
+            cmd += ['--ref', p]
         if have:
             cmd.append('--refs-kept')
         if a.experimental:
