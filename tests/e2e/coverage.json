@@ -1,5 +1,5 @@
 {
- "POST api/styles/switch": "skip: not tested yet (27 Nov 2026)",
+ "POST api/styles/switch": "test_the_switch_moves_at_the_click_and_undo_brings_the_style_back",
  "PUT api/mark": "test_mark_up_down_and_take_back",
  "POST api/keep": "test_star_on_taste_takes_an_example_out_and_leaves_the_up",
  "POST api/publish": "skip: publishes to the public gallery",
