@@ -87,6 +87,29 @@ export function cornerBadge(img, canvas) {
   return { el, place, stop: () => ro.disconnect(), set(text) { el.textContent = text || ''; place(); } };
 }
 
+// The thumb you gave, on the picture's top-left corner as on the grid tiles (23 Dec 2026). Shown in full screen only
+// (CSS): the panel that says it otherwise is hidden there, so U and D looked like they did nothing.
+// It sits in the stage, not in the canvas: at 1 : 1 the picture scrolls and the thumb stays in the visible corner.
+// Put .el in the stage; set(markBadge(im)) shows it, set(null) empties it.
+export function cornerMark(img, canvas) {
+  const el = h('span', { class: 'corner-mark', role: 'status' });
+  const place = () => {
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    el.style.visibility = nw ? 'visible' : 'hidden';
+    if (!nw) return;
+    const s = Math.min(img.offsetWidth / nw, img.offsetHeight / nh);
+    const x = img.offsetLeft + (img.offsetWidth - nw * s) / 2 - canvas.scrollLeft;
+    const y = img.offsetTop + (img.offsetHeight - nh * s) / 2 - canvas.scrollTop;
+    el.style.left = `${canvas.offsetLeft + Math.max(0, x) + 10}px`;
+    el.style.top = `${canvas.offsetTop + Math.max(0, y) + 10}px`;
+  };
+  img.addEventListener('load', place);
+  canvas.addEventListener('scroll', place, { passive: true });
+  const ro = new ResizeObserver(place);
+  ro.observe(canvas);
+  return { el, place, stop: () => ro.disconnect(), set(mark) { el.replaceChildren(...(mark ? [mark] : [])); place(); } };
+}
+
 // Full screen for the large views (24 Nov 2026): F, like most video and photo viewers. The whole page goes full
 // screen (Chrome refuses a <dialog> itself); the open view already covers it, so stepping and redraws keep it.
 // CSS hides the side panel there. The browser's own Esc leaves it.

@@ -201,6 +201,11 @@ dialog.viewer[open] .stage, dialog.viewer[open] .panel { height: auto; min-heigh
 /* Full screen (F): only the image and its bar; the header and the panel come back on Esc. */
 :root:fullscreen dialog.viewer[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 :root:fullscreen dialog.viewer .panel, :root:fullscreen dialog.viewer > .topbar { display: none; }
+/* The thumb on the picture, placed by cornerMark(): only here, where the panel that says it is hidden (23 Dec 2026). */
+.corner-mark { display: none; position: absolute; z-index: 1; pointer-events: none; }
+:root:fullscreen .corner-mark:not([hidden]) { display: block; }
+.corner-mark .mark { position: static; width: 2.4rem; height: 2.4rem; font-size: 1.15rem;
+                     box-shadow: 0 0 0 2px rgba(16, 16, 16, .85); }   /* a dark ring, so green stands out on a green picture */
 button.ghost[aria-pressed=true] { color: var(--text); background: var(--surface-2); }
 .stage { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; height: 100vh; }
 .stage-bar { display: flex; align-items: center; gap: .75rem; padding: .4rem .75rem; }

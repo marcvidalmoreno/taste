@@ -10,7 +10,7 @@ import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { modelName, modelTag, modelBadge } from './cost.js';
 import { enqueueRun, runNowButton } from './job.js';
-import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, RATING_LABELS, ratingForKey, markBadge, isTyping, toast, showError, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge } from './ui.js';
+import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, RATING_LABELS, ratingForKey, markBadge, isTyping, toast, showError, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark } from './ui.js';
 
 // What each variation type keeps and changes (scripts/variations.py).
 const CHANGES = {
@@ -20,7 +20,7 @@ const CHANGES = {
   mood: 'Other time of day; subject and framing kept.',
 };
 
-let dlg, img, seedTag, bar, panel, prevBtn, nextBtn, canvas, badge;
+let dlg, img, seedTag, bar, panel, prevBtn, nextBtn, canvas, badge, mark;
 let order = [];        // names to step through: the grid's list when the view opened
 let index = 0;
 let fit = true;        // fit to the window, or 1:1 pixels
@@ -35,10 +35,12 @@ function build() {
     img = h('img', { alt: '' }),
     seedTag = h('span', { class: 'seed-tag', hidden: true }, 'Seed'));
   badge = cornerBadge(img, canvas);
+  mark = cornerMark(img, canvas);
   dlg = h('dialog', { class: 'viewer', 'aria-label': 'Large view', tabindex: '-1' },
     h('div', { class: 'stage' },
       bar = h('div', { class: 'stage-bar' }),
       canvas,
+      mark.el,
       prevBtn = h('button', { class: 'nav prev', 'aria-label': 'Previous image', onClick: () => go(-1) }, '‹'),
       nextBtn = h('button', { class: 'nav next', 'aria-label': 'Next image', onClick: () => go(1) }, '›')),
     panel = h('aside', { class: 'panel', 'aria-label': 'Details and rating' }));
@@ -110,6 +112,7 @@ function draw() {
   img.alt = `${im.number}. ${styleName(im.style)}, ${kindOf(im)}`;
   canvas.className = `canvas ${fit ? 'fit' : 'actual'}`;
   badge.set(im.model ? modelBadge(im.model) : '');
+  mark.set(markBadge(im));
   prevBtn.disabled = index === 0;
   nextBtn.disabled = index === order.length - 1;
   bar.replaceChildren(...[   // replaceChildren would print "null": drop the empty parts first
@@ -252,6 +255,7 @@ onChange((name, kind) => {
   if (kind === 'remove' && dlg?.open) return stepAfterRemove(name);
   if (!dlg?.open || name !== order[index] || kind === 'why') return;
   drawPanel(current());
+  mark.set(markBadge(current()));
 });
 
 // ------------------------------------------------------------------ actions and keys
@@ -280,6 +284,7 @@ function showSeed(on) {
   if (!dlg?.open || !d?.seed || seedTag.hidden === !on) return;
   seedTag.hidden = !on;
   badge.el.hidden = on;   // the seed was not made by this model
+  mark.el.hidden = on;    // nor is the thumb about the seed
   const im = current();
   img.src = on ? imgUrl(d.batch, d.seed) : imgUrl(d.batch, im.file, im.mtime);
 }
