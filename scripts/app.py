@@ -62,6 +62,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import rate  # noqa: E402  (shared paths and the one writer of ratings.csv)
 import examples  # noqa: E402  (which images go along as examples of a style, and whose turn is next)
 import cf_run  # noqa: E402  (the Cloudflare route: FLUX on the free daily allowance, docs/cloudflare-route.md)
+import codex_models  # noqa: E402  (which Codex model each job uses, and what it costs)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
 
 BASE = rate.BASE
@@ -663,7 +664,6 @@ PY = sys.executable
 CHANGES = ['palette', 'subject', 'composition', 'mood']   # the order scripts/variations.py makes them in
 PALETTE_MAX = 12          # colours a style palette may hold: 5-7 usually, more when Marc asks for them (19 Dec 2026)
 RATIO_CHOICES = ('mixed', 'wide', 'portrait', 'square')
-WEEK_RATE = 0.1           # weekly % per image when the log can't measure it yet (README "Allowance", 23 Nov 2026)
 DRY_RUN = False           # --dry-run: every run and text job is a dry run (no Codex, no allowance)
 QUEUE_FILE = BASE / 'app-queue.json'    # runs waiting: a restart of the app keeps them
 PAUSE_FILE = BASE / 'app-paused.json'   # Pause (26 Nov 2026): a restart keeps the queue paused (.dry.json in a dry run)
@@ -697,40 +697,29 @@ _lineage = {'key': None, 'map': {}}
 def allowance():
     """Codex usage now (scripts/codex_run.py read: from Codex's own session log, never typed) plus the images made
     in this Codex week (since its weekly reset, Codex route only: FLUX on Cloudflare is free) and what one image
-    costs of the week, measured from runs.csv (23 Nov 2026; was a rolling 7 days against a fixed budget)."""
+    costs of the week and of the five-hour window on the model in use (codex_models.per_image)."""
     import datetime, subprocess
     r = subprocess.run([PY, '-I', str(ROOT / 'scripts' / 'codex_run.py'), 'read'],
                        capture_output=True, text=True, encoding='utf-8', timeout=60)
     now = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip().startswith('{') else None
     resets = now and now.get('weekly_resets')
     start = (datetime.datetime.fromisoformat(resets) - datetime.timedelta(days=7)) if resets else         datetime.datetime.now() - datetime.timedelta(days=7)
-    prev = start - datetime.timedelta(days=7)
-    week, last_week, last_pct = 0, 0, None
-    if rate.RUNS.exists():
-        for row in runs_rows():
-            if row['ok'] != 'yes' or (row.get('route') or 'codex') != 'codex':   # FLUX and local models are free
-                continue
-            try:
-                t = datetime.datetime.fromisoformat(f"{row['date']}T{row['time'] or '00:00'}")
-            except ValueError:
-                continue
-            if t >= start:
-                week += 1
-            elif t >= prev:
-                last_week += 1
-                if row.get('weekly_last'):
-                    last_pct = float(row['weekly_last'])
-    # % of the week per image: everything Codex used counts against images, so it errs on the safe side.
-    if now and week >= 20:
-        per = now['weekly'] / week
-    elif last_week >= 20 and last_pct:
-        per = last_pct / last_week
-    else:
-        per = WEEK_RATE
+    week = 0
+    rows = runs_rows() if rate.RUNS.exists() else []
+    for row in rows:
+        if row['ok'] != 'yes' or (row.get('route') or 'codex') != 'codex':   # FLUX and local models are free
+            continue
+        try:
+            week += datetime.datetime.fromisoformat(f"{row['date']}T{row['time'] or '00:00'}") >= start
+        except ValueError:
+            continue
+    # What one image takes depends on the model: new images and remixes may use different ones (23 Dec 2026).
+    cost = {role: codex_models.per_image(rows, codex_models.ROLES[role][0]) for role in ('plain', 'remix')}
     queued = sum(len(s['expected']) for s in QUEUE)
     return {'now': now, 'unknown_reason': None if now else (r.stderr or r.stdout).strip()[-300:],
             'week_images': week, 'week_start': start.isoformat(timespec='minutes') if resets else None,
-            'week_per_image': round(per, 3), 'dry_run': DRY_RUN, 'queued_images': queued,
+            'week_per_image': cost['plain'][0], 'five_per_image': cost['plain'][1:],
+            'remix_cost': {'week': cost['remix'][0], 'five': cost['remix'][1:]}, 'dry_run': DRY_RUN, 'queued_images': queued,
             'cloudflare': cf_run.today(),   # FLUX's free day: connected, images today and left (an estimate)
             'local': {'speed': local_run.speed(), 'local_only': local_only()}}   # seconds per image per local model
 
@@ -1881,7 +1870,7 @@ def write_missing_row(batch, n, style, job=None, route='codex'):
     import codex_run
     prompt, sid = job.get('prompt') or '', ''
     try:
-        m = re.search(r'generated_images\\+([0-9a-f-]{36})', (folder / f'{n}.codex.log').read_text(encoding='utf-8', errors='replace'))
+        m = re.search(r'(?:generated_images\\+|session id: )([0-9a-f-]{36})', (folder / f'{n}.codex.log').read_text(encoding='utf-8', errors='replace'))
         sid = m.group(1) if m else ''
         log = next((codex_run.CODEX / 'sessions').rglob(f'rollout-*{sid}.jsonl'), None) if sid else None
         if log and not prompt:
