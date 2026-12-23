@@ -405,6 +405,15 @@ def test_how_it_got_here(page, watch):
     text = page.inner_text('dialog[open] section.lineage')
     assert 'How it got here' in text and '1 step' in text, text
     assert_no_bad_text(page, 'history')
+    for address in (f'/b/{B3}/tin-harbour-1', f'/gallery/{B3}/tin-harbour-1'):   # 23 Dec 2026: "More like this" comes after it
+        go(page, address, wait='dialog[open] section.lineage:not([hidden])')
+        order = page.eval_on_selector_all('dialog[open] .panel > section', "els => els.map((e) => e.className).filter((c) => c === 'lineage' || c === 'similar')")
+        assert order == ['lineage', 'similar'], (address, order)
+        page.wait_for_selector('dialog[open] .lineage-style:not([hidden]) .lineage-head strong')
+        wide = page.evaluate("""() => { const p = document.querySelector('dialog[open] .panel');
+          p.querySelector('.lineage-style .lineage-head strong').textContent = 'The style · ' + 'A long style name + '.repeat(6);
+          return p.scrollWidth - p.clientWidth; }""")
+        assert wide <= 0, (address, wide, 'a long style name widens the panel')
     watch.assert_clean('history')
 
 

@@ -491,8 +491,8 @@ function draw() {
           h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
           h('button', { type: 'button', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
         redoBox = h('span', { class: 'keep-box' })),   // after More, so nothing moves when Down brings it up
-      similarRow(im, im.batch, !!im.style),
       historySection(im, im.batch),
+      similarRow(im, im.batch, !!im.style),
       details(im, st),
       h('footer', { class: 'keys muted small' },
         h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'), ' up / down  ',

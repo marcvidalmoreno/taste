@@ -1,5 +1,5 @@
 // "More like this": the nearest existing images by colour and framing (scripts/similar.py). Free: no images spent.
-// A row under the actions in both large views. A click opens the neighbour in the Gallery large view, stepping
+// A row under "How it got here" in both large views. A click opens the neighbour in the Gallery large view, stepping
 // through the row with the arrows; that view has its own row, so a look can be followed from image to image.
 import { api } from './api.js';
 import { h, thumbUrl, showError } from './ui.js';
