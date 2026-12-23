@@ -52,7 +52,7 @@ until it ends. Codex also writes subjects and rewrites prompts (codex_text.py, r
 Marks are saved at once (21 Nov 2026): each Up / Down / take-back appends a row to ratings.csv, the latest row per
 image wins (rate.latest). app-drafts.json is only read once, to save marks left from before.
 """
-import argparse, csv, io, json, os, re, sys, threading, time, webbrowser, zipfile
+import argparse, csv, io, json, os, re, stat, sys, threading, time, webbrowser, zipfile
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, unquote, parse_qs
@@ -442,6 +442,32 @@ def thumbnail(batch, file):
     return dst
 
 
+# ---------------------------------------------------------------- deleting folders
+# Windows refuses to delete a folder flagged read-only, and the batch folders all are (found 23 Dec 2026: emptied
+# batches stayed as blank pages). Every folder this app deletes goes through these two.
+
+def remove_dir(folder):
+    """Path.rmdir (empty folders only, raises OSError) that also takes a read-only folder."""
+    try:
+        os.rmdir(folder)
+    except PermissionError:
+        os.chmod(folder, stat.S_IWRITE)
+        os.rmdir(folder)
+
+
+def remove_tree(folder):
+    """shutil.rmtree that also takes read-only folders and files; what can't go stays, without an error."""
+    import shutil
+
+    def again(fn, path, _exc):
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            fn(path)
+        except (OSError, TypeError):
+            pass
+    shutil.rmtree(folder, onexc=again)
+
+
 # ---------------------------------------------------------------- Remove (16 Dec 2026)
 # Remove sends an image (and its other files, e.g. <name>.codex.log) to the Windows Recycle Bin.
 # First the files move to .removing/<batch>/<id>/ and stay there REMOVE_HOLD seconds, so Undo is a move back;
@@ -540,7 +566,7 @@ def drop_emptied_batch(batch):
             for wait in (0, 0.2, 0.5, 1, 2):   # Windows can keep the emptied folder busy for a moment (indexer, Drive)
                 time.sleep(wait)
                 try:
-                    folder.rmdir()
+                    remove_dir(folder)
                     break
                 except OSError:
                     if wait == 2:
@@ -548,21 +574,19 @@ def drop_emptied_batch(batch):
         except OSError as e:
             sys.stderr.write(f'remove: {e}\n')
             return
-        import shutil
-        shutil.rmtree(THUMBS / batch, ignore_errors=True)
+        remove_tree(THUMBS / batch)
 
 
 def shutil_rmtree(folder):
     """Delete a hold folder and, when it is the last one, its batch folder. Windows can keep a folder busy for a moment
     (indexer, Drive): try a few times; the next start sweeps what is left."""
-    import shutil
     for wait in (0, 0.2, 0.5, 1):
         time.sleep(wait)
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_tree(folder)
         if not folder.exists():
             break
     try:
-        folder.parent.rmdir()      # the batch's folder, if nothing else waits in it
+        remove_dir(folder.parent)  # the batch's folder, if nothing else waits in it
     except OSError:
         pass
 
@@ -1483,7 +1507,7 @@ def failed_before_start(spec, error):
     folder = BASE / spec.get('batch', '')
     if not DRY_RUN and spec.get('batch') and folder.is_dir() and not any(folder.iterdir()):
         try:
-            folder.rmdir()
+            remove_dir(folder)
         except OSError:
             pass
     if 'usage limit' not in error.lower():
@@ -1668,7 +1692,7 @@ def launch(spec):
             rec['limit_hit'] = time.strftime('%Y-%m-%d %H:%M')
             write_json(folder / 'run.json', rec)
     if DRY_RUN:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_tree(folder)
     elif spec['kind'] in ('batch', 'finish'):
         subprocess.run([PY, '-I', str(ROOT / 'scripts' / 'sheet.py'), str(folder)], cwd=ROOT, capture_output=True)
     if not DRY_RUN and spec['kind'] != 'retry' and not title_of(spec['batch']) and spec['batch'] not in NAME_RECENT:
@@ -2554,7 +2578,7 @@ def move_fed(style, draft):
         os.replace(p, dest / f'ref-{top}.jpg')
         fed.append(f'ref-{top}.jpg')
     try:
-        folder.rmdir()
+        remove_dir(folder)
     except OSError:
         pass
     return fed
@@ -2702,10 +2726,9 @@ def save_refs(images):
             raise ApiError(400, f'image {i} could not be read')
         im.thumbnail((1280, 1280))
         decoded.append(im)
-    import shutil
     for old in (REFS / '.drafts').glob('*') if (REFS / '.drafts').is_dir() else []:
         if old.is_dir() and time.time() - old.stat().st_mtime > 86400:   # proposals never created: copies made here
-            shutil.rmtree(old, ignore_errors=True)
+            remove_tree(old)
     draft = f'{int(time.time() * 1000)}'
     folder = REFS / '.drafts' / draft
     folder.mkdir(parents=True, exist_ok=True)
