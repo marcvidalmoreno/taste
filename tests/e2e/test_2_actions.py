@@ -128,6 +128,41 @@ def test_remove_and_undo(page, watch):   # 16 Dec 2026: Remove sends an image to
     watch.assert_clean('remove')
 
 
+def test_removals_share_one_message_that_leaves(page, watch):   # 23 Dec 2026: one each for 60 s covered the picture
+    names = ['quiet-meadow-93', 'quiet-meadow-94', 'quiet-meadow-95']
+    files = {n: _made_copy(B1, n) for n in names}
+    message = '#toasts .toast:has-text("removed to the Recycle Bin")'
+    try:
+        go(page, f'/b/{B1}/{names[0]}')
+        page.wait_for_selector('dialog[open]')
+        for n in names:
+            go(page, f'/b/{B1}/{n}', wait='dialog[open]')
+            page.wait_for_function('n => decodeURIComponent(location.hash).endsWith(n)', arg=n)
+            page.keyboard.press('Delete')
+            wait_until(lambda: _held(B1, n) and not files[n].exists(), f'{n} to be removed')
+        page.wait_for_selector(f'{message}:has-text("and 2 before it")')
+        assert page.locator(message).count() == 1, 'three removals, one message'
+        page.click('#toasts button:has-text("Undo last")')   # the latest comes back, the one before is offered
+        wait_until(lambda: files[names[2]].exists(), 'Undo last to bring back the latest')
+        page.wait_for_selector(f'{message}:has-text("and 1 before it")')
+        page.click('#toasts button:has-text("Undo last")')
+        wait_until(lambda: files[names[1]].exists(), 'Undo last to bring back the one before')
+        assert not files[names[0]].exists()
+        page.wait_for_selector(message)
+        page.wait_for_selector(message, state='detached', timeout=13000)   # leaves by itself, long before 60 s
+        post(page, 'remove/undo', {'id': _held(B1, names[0])[0].parent.name})
+        assert files[names[0]].exists()
+    finally:
+        for f in files.values():
+            for _ in range(20):
+                try:
+                    f.unlink(missing_ok=True)
+                    break
+                except PermissionError:
+                    time.sleep(0.25)
+    watch.assert_clean('removals share one message')
+
+
 def test_remove_refuses_a_published_image(page, watch):
     import json
     name = 'quiet-meadow-96'

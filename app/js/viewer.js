@@ -186,7 +186,7 @@ function actions(im) {
     moreMenu(
       im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
       h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
-      h('button', { type: 'button', onClick: () => removeImage(im.name), title: 'Send this image to the Recycle Bin. A rating you gave stays. Undo works for 60 s.' }, 'Remove ', h('kbd', {}, 'Del'))),
+      h('button', { type: 'button', onClick: () => removeImage(im.name), title: 'Send this image to the Recycle Bin. A rating you gave stays. The message offers Undo.' }, 'Remove ', h('kbd', {}, 'Del'))),
     // After More, so nothing moves when Down brings it up.
     isDown(im) && h('button', { class: 'secondary outline', onClick: (e) => redoOf(im, e.currentTarget),
       title: 'Make this image again with the same prompt and a new random start, plus a line asking for a natural body; your why says what to fix' }, 'Redo, fix the body'),

@@ -59,6 +59,37 @@ export async function flushWhy() {
   await Promise.all(jobs).catch(showError);
 }
 
+// All removals share one message (23 Dec 2026): each had its own for the full 60 s, so a few in a row covered the
+// picture. It names the latest one and leaves 10 s after it; Undo brings back the latest, then offers the one before.
+const UNDO_SHOWN = 10000;
+let removals = [];   // what the message can still undo, oldest first: {res, label, onBack, until}
+let closeRemoved = null;
+let redrawing = false;
+
+function showRemoved() {
+  if (closeRemoved) { redrawing = true; closeRemoved(); redrawing = false; }
+  removals = removals.filter((r) => r.until > Date.now());
+  const last = removals.at(-1);
+  if (!last) return;
+  const rest = removals.slice(0, -1);   // kept here: the Undo button closes the message, which empties the list
+  const more = rest.length;
+  closeRemoved = toast(`${last.label} removed to the Recycle Bin${more ? `, and ${more} before it` : ''}.`, {
+    action: more ? 'Undo last' : 'Undo', timeout: Math.min(UNDO_SHOWN, last.until - Date.now()),
+    onAction: () => { removals = rest; showRemoved(); undoRemoval(last); },
+    onClose: () => { closeRemoved = null; if (!redrawing) removals = []; },
+  });
+}
+
+async function undoRemoval(last) {
+  try {
+    await api('remove/undo', { method: 'POST', body: { id: last.res.id } });
+    last.onBack(last.res);
+    toast('Back where it was', { timeout: 2500 });
+  } catch (err) {
+    showError(err);
+  }
+}
+
 // Remove (16 Dec 2026): the image goes to the Windows Recycle Bin. The server holds it 60 s,
 // so Undo is a move back; a rating already given stays. Not optimistic: a file really moves, so the screen changes
 // when the server says yes. body: {name}; onGone / onBack redraw the page that asked.
@@ -72,18 +103,8 @@ export async function removeWithUndo(batch, body, label, { onGone, onBack }) {
     return null;
   }
   onGone(res);
-  toast(`${label} removed to the Recycle Bin. Undo works for ${res.seconds} s.`, {
-    action: 'Undo', timeout: res.seconds * 1000,
-    onAction: async () => {
-      try {
-        await api('remove/undo', { method: 'POST', body: { id: res.id } });
-        onBack(res);
-        toast('Back where it was', { timeout: 2500 });
-      } catch (err) {
-        showError(err);
-      }
-    },
-  });
+  removals.push({ res, label, onBack, until: Date.now() + res.seconds * 1000 });
+  showRemoved();
   return res;
 }
 
