@@ -25,7 +25,7 @@ import { openNote } from './notes.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
-import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark, markBadge } from './ui.js';
+import { h, imgUrl, thumbUrl, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark, markBadge, styleLink, batchLink } from './ui.js';
 
 // Target row height in px; rows end up a little taller to fill the width. Large stays within the 640 px thumbnails.
 const SIZES = [['s', 'Small', 130], ['m', 'Medium', 220], ['l', 'Large', 360]];
@@ -351,6 +351,8 @@ function ensureDialog() {
     else if (trail.length) { e.preventDefault(); back(); }
   });
   dlg.addEventListener('close', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); flushWhy(); trail = []; if (urlSync) leaveUrl(); urlSync = false; });
+  // A name in the panel leads to another page (a style, a batch): leave the view, wherever it was opened.
+  dlg.addEventListener('click', (e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('.panel a[href^="#/"]')) dlg.close(); });
   document.body.append(dlg);
 }
 
@@ -480,7 +482,7 @@ function draw() {
       h('button', { class: 'nav next', 'aria-label': 'Next image', onClick: () => step(1), disabled: index === stepList.length - 1 }, '›')),
     h('aside', { class: 'panel', 'aria-label': 'Details and rating' },
       h('header', { class: 'panel-head' },
-        im.number && h('span', { class: 'num' }, im.number), h('h2', {}, st?.name || im.style || 'no style'),
+        im.number && h('span', { class: 'num' }, im.number), h('h2', {}, styleLink(im.style, styleMap)),
         h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
       markBox = h('section', { class: 'mark-box' }),
       h('section', { class: 'actions' },
@@ -542,9 +544,9 @@ const noteOn = (im) => openNote({ batch: im.batch, name: im.name, file: im.file,
 
 function details(im, st) {
   const rows = [
-    ['Style', st ? h('span', {}, h('a', { href: '#/taste/' + encodeURIComponent(im.style), onClick: () => dlg.close() }, st.name),
+    ['Style', st ? h('span', {}, styleLink(im.style, styleMap),
       h('span', { class: 'swatches', 'aria-hidden': 'true' }, (st.palette || []).map((c) => h('i', { style: { background: c } })))) : '–'],
-    ['Batch', h('a', { href: batchHref(im.batch), onClick: () => dlg.close() }, batchTitle(im.batch))],
+    ['Batch', batchLink(im.batch)],
     ['Change', im.change ? h('span', {}, h('strong', {}, im.change), h('br'), h('small', { class: 'muted' }, CHANGES[im.change] || '')) : '–'],
     ['Made with', im.model ? h('span', {}, modelTag(im.model), ' ', modelName(im.model)) : '–'],
     ['Made as', im.mode || '–'],
@@ -604,11 +606,11 @@ function onKey(e) {
 
 // Thumbs, why and a one-line status. Redrawn alone after a mark, so the why field keeps its cursor otherwise.
 function drawMarks(im) {
-  const st = styleMap[im.style]?.name || 'this style';
+  const st = styleMap[im.style] ? styleLink(im.style, styleMap) : 'this style';
   const r = im.rating;
   const status = r === 'almost' ? 'Almost (old rating). Press Up or Down to replace it.'
-    : r === 'keep' && im.kept ? `Saved, and now an example of ${st}. Press the same thumb again to take it back.`
-    : r ? `Saved. Counts for ${st}; press the same thumb again to take it back.`
+    : r === 'keep' && im.kept ? ['Saved, and now an example of ', st, '. Press the same thumb again to take it back.']
+    : r ? ['Saved. Counts for ', st, '; press the same thumb again to take it back.']
     : 'Not marked yet. A mark counts at once and steers the next runs of this style.';
   markBox.replaceChildren(
     h('div', { role: 'group', class: 'marks', 'aria-label': 'Mark' },

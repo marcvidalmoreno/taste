@@ -417,6 +417,54 @@ def test_how_it_got_here(page, watch):
     watch.assert_clean('history')
 
 
+def test_names_in_the_large_view_open_their_page(page, watch):   # 23 Dec 2026
+    """Every style and batch name in the panel of both large views is a link; the rest of a "How it got here" row still
+    opens that version; a style that is gone stays plain text."""
+    me = item(page, B2, 'paper-lanterns-1')
+    old = item(page, B1, 'quiet-meadow-1')
+    step = lambda im, batch, **more: {**im, 'batch': batch, 'date': '2026-01-01', **more}   # noqa: E731
+    steps = [step(old, B1, kind='batch'), step(old, B1, kind='batch', style='gone-style', missing=True, file='x.png', name='x'),
+             step(me, B2, kind='remix', asked='warmer light')]
+    names = {k: v['name'] for k, v in api(page, 'styles')['styles'].items()}
+    story = {'name': names[me['style']], 'events': [{'at': '2026-01-01 08:00', 'kind': 'merge', 'id': 'a', 'title': '', 'detail': '',
+             'undone': False, 'of': f"{names[old['style']]} + A style long gone"}]}
+    page.route('**/api/history/**', lambda r: r.fulfill(json={'steps': steps}))
+    page.route(f"**/api/styles/history/{me['style']}", lambda r: r.fulfill(json=story))
+    taste, other = f"#/taste/{me['style']}", f"#/taste/{old['style']}"
+    for address in (f'/b/{B2}/paper-lanterns-1', f'/gallery/{B2}/paper-lanterns-1'):
+        def open_it(address=address):
+            page.goto('about:blank')
+            go(page, address, wait='dialog.viewer[open] .lineage-style:not([hidden]) .lineage-events')
+            page.wait_for_selector('dialog.viewer[open] .lineage-list')
+        for spot, lands in (('.panel-head h2 a', taste), ('.details dd a.name-link', taste), ('.lineage-style .lineage-head strong a', taste),
+                            ('.lineage-events a', other), ('.lineage-how a', other), ('.lineage-list li:first-child .muted a', f'#/b/{B1}')):
+            open_it()
+            link = page.locator(f'dialog.viewer[open] {spot}').first
+            assert link.get_attribute('href') == lands, (address, spot, link.get_attribute('href'))
+            link.click()
+            page.wait_for_function("(h) => location.hash === h && !document.querySelector('dialog[open]')", arg=lands)
+        open_it()
+        rows = page.locator('dialog.viewer[open] .lineage-list li')
+        assert rows.nth(1).locator('a').count() == 0 and 'gone-style' in rows.nth(1).inner_text(), rows.nth(1).inner_text()
+        assert 'A style long gone' in page.inner_text('dialog.viewer[open] .lineage-events') and page.locator('dialog.viewer[open] .lineage-events a').count() == 1
+        assert_no_bad_text(page, 'names as links')
+        rows.first.locator('img').click()   # the row itself, not a name in it
+        page.wait_for_function("(n) => document.querySelector('dialog.glarge[open] .canvas img')?.src.includes(n)", arg=f'/{B1}/')
+        open_it()
+        rows.first.locator('.lineage-open').focus()   # and from the keyboard
+        page.keyboard.press('Enter')
+        page.wait_for_function("(n) => document.querySelector('dialog.glarge[open] .canvas img')?.src.includes(n)", arg=f'/{B1}/')
+    page.unroute('**/api/history/**')
+    # Marked: the line under the thumbs names the style too.
+    assert post_mark(page, B2, 'paper-lanterns-1', 'no') == 200
+    for address in (f'/b/{B2}/paper-lanterns-1', f'/gallery/{B2}/paper-lanterns-1'):
+        page.goto('about:blank')
+        go(page, address, wait='dialog.viewer[open] .status a')
+        assert page.get_attribute('dialog.viewer[open] .status a', 'href') == taste, address
+    assert post_mark(page, B2, 'paper-lanterns-1', None) == 200
+    watch.assert_clean('names as links')
+
+
 # ---------------------------------------------------------------- popups
 
 def open_note(page):
