@@ -42,6 +42,12 @@ export const setTitle = (b, t) => { if (t) TITLES[b] = t; else delete TITLES[b];
 export const folderName = (b) => (/^\d{4}-\d\d-\d\d-/.test(b) ? b.slice(11) : b).replace(/-/g, ' ');
 export const batchTitle = (b) => TITLES[b] || folderName(b);
 
+// Names as links in the large views (23 Dec 2026): a style's name opens its card on Taste, a batch's name its page.
+// map: key -> style, switched-off ones too (allStyles). A deleted style has no page, so its name stays plain text.
+export const styleLink = (key, map, name = map?.[key]?.name || key || 'no style') => (map?.[key]
+  ? h('a', { class: 'name-link', href: '#/taste/' + enc(key), title: 'Open this style on Taste' }, name) : name);
+export const batchLink = (b) => h('a', { class: 'name-link', href: batchHref(b), title: 'Open this batch' }, batchTitle(b));
+
 // '2026-11-13' -> '13 Nov'
 export function shortDate(iso) {
   const d = new Date(iso + 'T12:00');

@@ -794,6 +794,10 @@ dialog.variations footer a[role=button] { margin: 0; width: auto; }
 .similar-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .similar-thumb:hover, .similar-thumb:focus-visible { outline: 2px solid var(--pico-primary, #8ab); }
 
+/* A style or batch name that opens its page: the text's own colour and a faint line, so many names stay calm */
+.name-link { color: inherit; text-decoration: underline; text-decoration-color: #666; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.name-link:hover, .name-link:focus-visible { color: var(--text); text-decoration-color: currentColor; }
+
 /* How it got here (25 Nov 2026): the versions an image came from, oldest first, a thin line joining the thumbs */
 .lineage { margin: .25rem 0 1rem; }
 .lineage-head { display: flex; flex-wrap: wrap; gap: .1rem .6rem; align-items: baseline; margin-bottom: .4rem; }
@@ -804,7 +808,10 @@ dialog.variations footer a[role=button] { margin: 0; width: auto; }
                                 border-left: 1px solid #555; }
 .lineage-step { display: flex; gap: .65rem; align-items: center; width: 100%; margin: .35rem 0; padding: .3rem; text-align: left;
                 background: transparent; border: 1px solid transparent; border-radius: var(--radius); color: var(--text); font-size: .85rem; }
-button.lineage-step:hover, button.lineage-step:focus-visible { background: var(--surface-2); border-color: var(--line); }
+/* The whole row opens the version; its button is for the keyboard, so the style and batch names in the row can be links */
+.lineage-step.opens { cursor: pointer; }
+.lineage-step.opens:hover, .lineage-step.opens:has(.lineage-open:focus-visible) { background: var(--surface-2); border-color: var(--line); }
+.lineage-open { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; }
 .lineage-list li.me .lineage-step { background: var(--surface); }
 .lineage-step img, .lineage-step .no-img { flex: none; width: 64px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 3px; background: var(--frame); }
 .lineage-text { display: grid; gap: .1rem; min-width: 0; line-height: 1.35; }

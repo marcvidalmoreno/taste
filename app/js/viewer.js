@@ -10,7 +10,7 @@ import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { modelName, modelTag, modelBadge } from './cost.js';
 import { enqueueRun, runNowButton } from './job.js';
-import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, RATING_LABELS, ratingForKey, markBadge, isTyping, toast, showError, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark } from './ui.js';
+import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, RATING_LABELS, ratingForKey, markBadge, isTyping, toast, showError, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark, styleLink, batchLink } from './ui.js';
 
 // What each variation type keeps and changes (scripts/variations.py).
 const CHANGES = {
@@ -138,7 +138,7 @@ function draw() {
 function drawPanel(im) {
   panel.replaceChildren(
     h('header', { class: 'panel-head' },
-      h('span', { class: 'num' }, im.number), h('h2', {}, styleName(im.style)),
+      h('span', { class: 'num' }, im.number), h('h2', {}, styleLink(im.style, store.styles)),
       h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
     markSection(im),
     actions(im),
@@ -160,14 +160,14 @@ function markSection(im) {
       h('p', { class: 'muted small' }, `Saved on ${shortDate(im.saved.date)}. Saved ratings are read-only.`));
   }
   const r = im.draft?.rating;
-  const st = styleName(im.style);
+  const st = () => styleLink(im.style, store.styles);   // a new link each time: one node can stand in one place only
   const parts = { light: 'light', composition: 'framing', mood: 'mood', palette: 'palette', detail: 'detail' };
   const moved = (im.moves || []).map((k) => parts[k] || k);
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(', ')} and ${moved.at(-1)}` : moved[0];
   const status = !r ? 'Not marked yet. A mark counts at once and steers the next runs of this style.'
-    : (r === 'keep' && im.kept ? `Saved, and now an example of ${st}. ` : 'Saved. ') + (list
-      ? `New ${st} runs lean ${r === 'keep' ? 'toward' : 'away from'} this image's ${list}, and its subject.`
-      : `${r === 'keep' && im.kept ? '' : `Counts for ${st}. `}Press the same thumb again to take it back.`);
+    : [r === 'keep' && im.kept ? ['Saved, and now an example of ', st(), '. '] : 'Saved. ', list
+      ? ['New ', st(), ` runs lean ${r === 'keep' ? 'toward' : 'away from'} this image's ${list}, and its subject.`]
+      : [r === 'keep' && im.kept ? '' : ['Counts for ', st(), '. '], 'Press the same thumb again to take it back.']];
   return h('section', { class: 'mark-box' },
     markButtons(im),
     h('input', {
@@ -220,14 +220,14 @@ function madeFromThis(im) {
   const kids = (store.data.children || []).filter((c) => c.file === im.file);
   if (!kids.length) return '–';
   return h('ul', { class: 'plain kid-links' }, kids.map((c) => h('li', {},
-    h('a', { href: batchHref(c.batch) }, `${c.kind === 'remix' ? 'Remix' : 'Variations'} · ${batchTitle(c.batch)}`),
+    c.kind === 'remix' ? 'Remix' : 'Variations', ' · ', batchLink(c.batch),
     h('small', { class: 'muted' }, ` (${c.images})`))));
 }
 
 function details(im) {
   const st = store.styles[im.style];
   const rows = [
-    ['Style', h('span', {}, styleName(im.style), st && h('span', { class: 'swatches', 'aria-hidden': 'true' },
+    ['Style', h('span', {}, styleLink(im.style, store.styles), st && h('span', { class: 'swatches', 'aria-hidden': 'true' },
       st.palette.map((c) => h('i', { style: { background: c } }))))],
     ['Change', im.change ? h('span', {}, h('strong', {}, im.change), h('br'), h('small', { class: 'muted' }, CHANGES[im.change] || '')) : '–'],
     ['Made with', im.model ? h('span', {}, modelTag(im.model), ' ', modelName(im.model)) : '–'],
