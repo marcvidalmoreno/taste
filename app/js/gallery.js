@@ -25,7 +25,7 @@ import { openNote } from './notes.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
-import { h, imgUrl, thumbUrl, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark, markBadge, styleLink, batchLink } from './ui.js';
+import { h, imgUrl, thumbUrl, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, imageBadges, cornerMark, markBadge, styleLink, batchLink } from './ui.js';
 
 // Target row height in px; rows end up a little taller to fill the width. Large stays within the 640 px thumbnails.
 const SIZES = [['s', 'Small', 130], ['m', 'Medium', 220], ['l', 'Large', 360]];
@@ -209,10 +209,11 @@ function tile(im, i) {
   },
   h('img', { src: thumbUrl(im.batch, im.file, im.mtime), alt: '', loading: 'lazy', decoding: 'async' }),
   im.rating && h('span', { class: `mark ${im.rating} saved`, 'aria-hidden': 'true' }, RATING_LABELS[im.rating].glyph),
-  im.published && h('span', { class: 'pub-dot', title: 'In the public gallery', 'aria-hidden': 'true' }, '◉'),
   im.kept && h('span', { class: 'kept-star', title: 'An example of its style', 'aria-hidden': 'true' }, '★'),
-  im.model && h('span', { class: 'route-badge on-image', 'aria-hidden': 'true' }, modelBadge(im.model)));
+  imageBadges(badgesOf(im)));
 }
+
+const badgesOf = (im) => ({ model: im.model && modelBadge(im.model), style: im.style && (styleMap[im.style]?.name || im.style), published: im.published });
 
 const keyOf = (im) => `${im.batch}/${im.name}`;
 
@@ -418,7 +419,10 @@ function step(d) {
 }
 
 let markBox, pubBox, redoBox, canvas, fitBtn, badge, mark;
-function drawPublish(im) { pubBox.replaceChildren(publishButton(im, () => publish(im))); }
+function drawPublish(im) {
+  pubBox.replaceChildren(publishButton(im, () => publish(im)));
+  badge?.set(badgesOf(im));   // the ◉ on the picture
+}
 
 // Redo, fix the body (21 Dec 2026, as in the batch view): only on a turned-down image. Redrawn with the marks,
 // so it shows the moment Down is pressed.
@@ -460,7 +464,6 @@ function draw() {
   canvas = h('div', { class: `canvas ${fit ? 'fit' : 'actual'}`, onClick: toggleFit, 'data-ux': 'Zoom picture', title: 'Click: real pixels, click again to fit (key 1)' }, pic);
   badge?.stop();
   badge = cornerBadge(pic, canvas);
-  badge.set(im.model ? modelBadge(im.model) : '');
   mark?.stop();
   mark = cornerMark(pic, canvas);
   mark.set(markBadge({ draft: im }));
