@@ -2076,6 +2076,16 @@ def remix_hex(colours):
     return [str(c).lower() for c in colours or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))][:PALETTE_MAX]
 
 
+def seedless(prompt):
+    """A prompt from a seeded run, for a run that sends no image: without the sentences that point at the seed
+    (23 Dec 2026). The change each one asked for stays."""
+    p = re.sub(r'Keep the seed as it is, except for what is asked below\.\s*', '', prompt)
+    p = re.sub(r'(?:Keep (?:everything else|the [a-z, ]+?) of the seed(?: as it is)?|Same kind of scene as the seed); change only ',
+               'Change: ', p)
+    p = p.replace(', the same shape as the seed', '').replace(' (dawn if the seed is dark, dusk if it is bright)', '')
+    return p.replace(REMIX_BALANCED, '').replace('  ', ' ').strip()
+
+
 def remix_plan(body, src, model=None):
     """What a Remix makes: (jobs, kinds, meta). jobs go to run_list.py as they are; kinds say which images share a
     prompt (key, title), so the page can write one prompt per kind. body: {changes, palette, combine, extra, close, n,
@@ -2107,6 +2117,8 @@ def remix_plan(body, src, model=None):
     # Does the original go along? Close and Balanced send it; Loose and Wild never do; Z-Image can't take an image.
     ref = '' if close in ('loose', 'wild') or model == 'zimage' else str(src)
     base = clean(row.get('prompt') or body.get('prompt'), 4000)
+    if not ref:
+        base = seedless(base)
     if not ref and not base:
         raise ApiError(400, 'this image has no prompt on record: write one first')
     it = 'the seed' if ref else 'the original prompt'
@@ -2326,7 +2338,7 @@ def spec_redo(body):
         raise ApiError(404, f'no prompt saved for "{src.stem}", so it cannot be made again (use Remix)')
     why = clean(body.get('why'), 200) or (saved_ratings().get((src.parent.name, src.stem)) or {}).get('why', '')
     fix = f' Body fix (the last try got this wrong: {why.rstrip(".")}).' if why else ''
-    prompt = prompt.rstrip() + fix + ' ' + REDO_ANATOMY
+    prompt = seedless(prompt) + fix + ' ' + REDO_ANATOMY   # no reference goes along
     model = model_of(run) if model_of(run) in MODELS and model_of(run) != 'local' else None
     _, batch = free_slug(f'{src.stem}-redo', flux_end({**body, 'model': body.get('model') or model}))
     style = run.get('style', '')
