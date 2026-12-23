@@ -3,7 +3,9 @@ and .jobs.json go to the Bin), so no "0 images · empty" row stays on Batches. A
 queued, stays. No browser: runs scripts/app.py's own functions in the copy, as a dry run (nothing reaches the Bin)."""
 import importlib.util
 import json
+import os
 import shutil
+import stat
 import time
 
 from conftest import COPY, BASE
@@ -50,6 +52,32 @@ def test_last_image_removed_takes_the_batch():
     finally:
         shutil.rmtree(folder, ignore_errors=True)
         shutil.rmtree(BASE / '.removed-dry' / batch, ignore_errors=True)
+
+
+def test_read_only_folders_go_too():
+    """23 Dec 2026: Windows won't delete a folder flagged read-only (Marc's batch folders all are), so emptied batches
+    stayed on Batches as blank pages. Now they go, and so does one an earlier version left behind (at the next start)."""
+    m, batch, left = app(), '2026-01-09-read-only', '2026-01-10-left-behind'
+    folder, stuck = batch_with(batch, ['redo-1']), BASE / left
+    hold = BASE / '.removing-dry'
+    (hold / left / 'abcd1234').mkdir(parents=True)
+    stuck.mkdir()
+    flagged = [folder, stuck, hold / left / 'abcd1234', hold / left]
+    for d in flagged:
+        os.chmod(d, stat.S_IREAD)
+    try:
+        with m.LOCK:
+            m.remove_images(batch, ['redo-1'])
+        until(lambda: not folder.exists(), 'the read-only batch to go')
+        m.sweep_removing()
+        assert not stuck.exists(), 'the start clears an empty batch left behind'
+        assert not (hold / left).exists(), 'and its hold folder'
+    finally:
+        for d in flagged:
+            if d.exists():
+                os.chmod(d, stat.S_IWRITE)
+        for d in (folder, stuck, hold / left, BASE / '.removed-dry' / batch):
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def test_batch_with_images_left_or_queued_stays():
