@@ -12,6 +12,8 @@ import { FIELDS, diffValue, undoEdit } from './styleedit.js';
 import { openFork } from './forkstyle.js';
 
 let filter = '';
+let reads = 0;             // the newest read of the list wins: an older one that lands late is dropped
+const moving = new Map();  // style -> on, for switches on their way: a read that lands meanwhile must not draw them back
 const enc = encodeURIComponent;
 const MIN_N = 5;   // under this many rated images the 👍 rate is a hint, not a result: shown greyed
 
@@ -44,13 +46,18 @@ function svg(tag, attrs = {}, ...kids) {
 
 export async function renderStyles(view, focus) {
   if (!view.querySelector('.styles-page')) view.replaceChildren(h('p', { 'aria-busy': 'true' }, 'Loading the styles…'));
+  const mine = ++reads;
+  const stale = () => mine !== reads || document.body.dataset.page !== 'styles';
   let rows;
   try {
     ({ styles: rows } = await api('styles/overview'));
   } catch (err) {
+    if (stale()) return;
     view.replaceChildren(h('p', {}, 'Could not load the styles.'));
     return showError(err);
   }
+  if (stale()) return;
+  rows = rows.map((r) => (moving.has(r.key) ? { ...r, on: moving.get(r.key) } : r));
   document.title = 'Styles · taste';
   const on = rows.filter((r) => r.on).sort((a, b) => (b.last || '').localeCompare(a.last || '') || a.name.localeCompare(b.name));
   const off = rows.filter((r) => !r.on).sort((a, b) => a.name.localeCompare(b.name));
@@ -112,18 +119,27 @@ function switchFor(r, redo) {
     'aria-label': `${r.name}: ${label}${blocked ? ', locked while in use' : ''}`, disabled: blocked ? true : null,
     title: blocked ? `On. Locked while in use: ${r.busy}` : r.on ? 'Switch off (archive)' : 'Switch back on',
     onClick: async (e) => {
-      const btn = e.currentTarget;
-      btn.setAttribute('aria-busy', 'true');
+      if (moving.has(r.key)) return;
+      const to = !r.on;
+      moving.set(r.key, to);
+      // Moves at the click (24 Dec 2026): reading the list again takes about a second, and until then it looked dead
+      const btn = e.currentTarget, word = to ? 'On' : 'Off';
+      btn.setAttribute('aria-checked', String(to));
+      btn.setAttribute('aria-label', `${r.name}: ${word}`);
+      btn.querySelector('.switch-word').textContent = word;
+      btn.closest('.style-row')?.classList.toggle('is-off', !to);
       try {
-        await api('styles/switch', { method: 'POST', body: { style: r.key, on: !r.on } });
+        await api('styles/switch', { method: 'POST', body: { style: r.key, on: to } });
+        r.on = to;   // a second click before the list is read again switches it back
         await refreshStyles();
-        toast(r.on ? `${r.name} is off: New run, suggestions and guesses no longer offer it.` : `${r.name} is back on.`, {
+        toast(!to ? `${r.name} is off: New run, suggestions and guesses no longer offer it.` : `${r.name} is back on.`, {
           action: 'Undo', timeout: 8000,
           onAction: async () => {
-            try { await api('styles/switch', { method: 'POST', body: { style: r.key, on: r.on } }); await refreshStyles(); } catch (err) { showError(err); }
+            try { await api('styles/switch', { method: 'POST', body: { style: r.key, on: !to } }); await refreshStyles(); } catch (err) { showError(err); }
             redo();
           } });
       } catch (err) { showError(err); }
+      moving.delete(r.key);
       redo();
     } }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'switch-word' }, label), blocked && h('span', { class: 'lock', 'aria-hidden': 'true' }, '🔒'));
 }
