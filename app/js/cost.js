@@ -4,9 +4,9 @@
 import { api } from './api.js';
 import { h, plural } from './ui.js';
 
-// What one image costs (README "Allowance", measured 13 Nov 2026): ~95-116k tokens, about a minute,
-// 0.25–0.75 % of the five-hour window.
-export const COST = { minutes: 1, fiveLow: 0.25, fiveHigh: 0.75 };
+// What one image costs: about a minute; the share of the five-hour window depends on the Codex model in use, so
+// the server says it (GET /api/allowance, from runs.csv). The figures here only stand until it has answered.
+export const COST = { minutes: 1, fiveLow: 0.6, fiveHigh: 0.67 };
 
 let cached = null;
 let at = 0;
@@ -15,6 +15,7 @@ export async function allowance(fresh = false) {
   if (!fresh && cached && Date.now() - at < 60_000) return cached;
   await modelInfo(fresh).catch(() => null);   // defaults per style and Local only, for the "Made with" choice
   cached = await api('allowance');
+  if (cached.five_per_image) [COST.fiveLow, COST.fiveHigh] = cached.five_per_image;
   at = Date.now();
   return cached;
 }

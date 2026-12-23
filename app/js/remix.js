@@ -382,7 +382,8 @@ export async function openRemix(src) {
     const lines = st.models.map((m) => {
       const name = many && h('strong', {}, `${MODELS[m].badge}: `);
       if (m === 'codex') {
-        return h('p', {}, name, `≈ ${(n * COST.fiveLow).toFixed(1)}–${(n * COST.fiveHigh).toFixed(1)} % of the five-hour window`,
+        const [low, high] = a.remix_cost?.five || [COST.fiveLow, COST.fiveHigh];   // remixes may use their own model
+        return h('p', {}, name, `≈ ${(n * low).toFixed(1)}–${(n * high).toFixed(1)} % of the five-hour window`,
           h('span', { class: 'muted' }, ` · about ${n * COST.minutes} min`));
       }
       if (m === 'cloudflare') {
@@ -393,9 +394,9 @@ export async function openRemix(src) {
     });
     const five = a.now?.five_hour;
     const chat = st.models.includes('codex') ? n : 0;
-    const add = chat * COST.fiveHigh;
+    const add = chat * (a.remix_cost?.five?.[1] ?? COST.fiveHigh);
     const meters = chat && five != null && five >= 70 && h('div', { class: 'meters' },
-      meter('Five-hour window', five, add), meter('This week', a.now.weekly, chat * (a.week_per_image || 0.1)),
+      meter('Five-hour window', five, add), meter('This week', a.now.weekly, chat * (a.remix_cost?.week ?? a.week_per_image ?? 0.1)),
       h('p', { class: 'small ' + (five + add > 90 ? 'over' : 'muted') }, five + add > 90
         ? 'This would bring the window close to full. FLUX or a laptop model is free.' : 'Shown because the window is over 70 % used.'));
     return h('section', { class: 'cost rx-cost', 'aria-label': 'Cost' },

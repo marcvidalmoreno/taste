@@ -39,6 +39,8 @@ import argparse, csv, datetime, json, random, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'scripts'))
+import codex_models  # noqa: E402
 BASE = ROOT / 'generated' / 'codex'
 WORK = BASE / '.text'
 LOG = BASE / 'text-runs.csv'
@@ -260,7 +262,7 @@ def ask_local(task, text):
     return answer, secs
 
 
-def ask(task, text, effort='low', images=()):
+def ask(task, text, effort='', images=(), role='style'):
     """One codex exec, read-only, empty folder, images attached if any. Returns (answer text, seconds).
     With --local (text only): the local Ollama model instead."""
     if LOCAL[0]:
@@ -269,8 +271,9 @@ def ask(task, text, effort='low', images=()):
         return ask_local(task, text)
     WORK.mkdir(parents=True, exist_ok=True)
     out = WORK / f'answer-{int(time.time() * 1000)}.txt'
-    cmd = [shutil.which('codex') or 'codex', 'exec', '--skip-git-repo-check', '-s', 'read-only',
-           '-c', f'model_reasoning_effort="{effort}"', '-o', str(out)]
+    model, normal = codex_models.ROLES[role]
+    cmd = codex_models.command(shutil.which('codex') or 'codex', model, effort or normal)
+    cmd += ['-s', 'read-only', '-o', str(out)]
     for img in images:
         cmd += ['-i', img]
     start = time.time()
@@ -279,21 +282,26 @@ def ask(task, text, effort='low', images=()):
     secs = round(time.time() - start)
     answer = out.read_text(encoding='utf-8') if out.exists() else ''
     out.unlink(missing_ok=True)
-    log(task, secs, bool(answer.strip()))
+    session = codex_models.session_log(Path.home() / '.codex', codex_models.session_id(res.stderr))
+    log(task, secs, bool(answer.strip()), *(codex_models.cost(session) if session else (model, '', '')))
     if not answer.strip():
         sys.exit(no_answer(res.stderr or res.stdout or '', res.returncode))
     return answer, secs
 
 
-def log(task, secs, ok):
-    new = not LOG.exists()
+TEXT_HEADER = ['date', 'time', 'task', 'seconds', 'ok', 'model', 'tokens', 'credits']
+
+
+def log(task, secs, ok, model='', tokens='', credits=''):
     LOG.parent.mkdir(parents=True, exist_ok=True)
+    codex_models.with_columns(LOG, TEXT_HEADER)
+    new = not LOG.exists()
     with open(LOG, 'a', encoding='utf-8', newline='') as fh:
         w = csv.writer(fh)
         if new:
-            w.writerow(['date', 'time', 'task', 'seconds', 'ok'])
+            w.writerow(TEXT_HEADER)
         now = datetime.datetime.now()
-        w.writerow([now.date().isoformat(), now.strftime('%H:%M'), task, secs, 'yes' if ok else 'no'])
+        w.writerow([now.date().isoformat(), now.strftime('%H:%M'), task, secs, 'yes' if ok else 'no', model, tokens, credits])
 
 
 def parse_json(answer):
@@ -345,7 +353,7 @@ def subjects(a):
                            liked='; '.join(lean.get('liked_subjects') or []) or 'none yet',
                            disliked='; '.join(lean.get('disliked_subjects') or []) or 'none yet',
                            hint=f'Marc asks for: {a.hint}\n' if a.hint else '', n=a.n)
-    answer, secs = ask(f'subjects{"-wild" if a.wild else ""}:{a.style}', text)
+    answer, secs = ask(f'subjects{"-wild" if a.wild else ""}:{a.style}', text, role='light')
     got = [clean(x, 200) for x in parse_json(answer).get('subjects', []) if str(x).strip()]
     if not got:
         sys.exit('Codex returned no subjects')
@@ -361,7 +369,7 @@ def rewrite(a):
         return {'prompt': f'{old} Change: {a.change}.', 'summary': f'dry run: added "{a.change}"', 'seconds': 0,
                 'dry_run': True}
     if a.prompt:
-        answer, secs = ask('rewrite', REWRITE.format(prompt=a.prompt, change=a.change, keep=keep))
+        answer, secs = ask('rewrite', REWRITE.format(prompt=a.prompt, change=a.change, keep=keep), role='light')
     else:   # no prompt on record: Codex looks at the image and writes one with the change made
         style = ''
         if a.style:
@@ -369,7 +377,7 @@ def rewrite(a):
             style = (f'It was made in this style, use it for the style notes: {s.get("description", "")} '
                      f'Medium: {s.get("camera_or_medium", "")}\n')
         answer, secs = ask('describe', DESCRIBE.format(change=a.change, keep=keep, style=style),
-                           images=[str(Path(a.image).resolve())])
+                           images=[str(Path(a.image).resolve())], role='light')
     d = parse_json(answer)
     prompt = clean(d.get('prompt', ''), 3000)
     if not prompt:
@@ -570,7 +578,7 @@ def compose(a):
     if a.dry_run:
         return {'prompt': f'{a.ratio} Subject: {a.text} (dry run). Style notes: Palette: {palette}. No text, no logos, no watermark.',
                 'summary': 'dry run stand-in', 'seconds': 0, 'dry_run': True}
-    answer, secs = ask('compose', COMPOSE.format(text=a.text, palette=palette, ratio=a.ratio))
+    answer, secs = ask('compose', COMPOSE.format(text=a.text, palette=palette, ratio=a.ratio), role='light')
     d = parse_json(answer)
     prompt = clean(d.get('prompt', ''), 3000)
     if not prompt:

@@ -14,12 +14,11 @@ Usage (from the project root):
   gen --route local --model klein|zimage|playground|dreamshaper|juggernaut|zavychroma|animagine (or TASTE_ROUTE=local TASTE_MODEL=...): the same prompt made by
         an open model on this laptop through ComfyUI (scripts/local_run.py); session "local:<model>", no tokens.
 
-One fresh `codex exec` per image. Codex only generates and copies the PNG into --out; it never views the
-result and never touches the taste files. Afterwards this script reads tokens and the five-hour / weekly
-allowance from Codex's own session log (~/.codex/sessions) and the PNG's real pixel size, and appends
+One fresh `codex exec` per image, on the model scripts/codex_models.py names. Codex only generates: this script
+copies the PNG into --out. Codex never views the result and never touches the taste files. Afterwards this script
+reads tokens, cost and the five-hour / weekly allowance from Codex's own session log (~/.codex/sessions) and the PNG's real pixel size, and appends
 one row to generated/codex/runs.csv (git-ignored). Numbers are never typed by hand.
-One recovery only: if the PNG is not in --out, copy it from ~/.codex/generated_images/<session>/.
-Otherwise the run is logged as failed; stop and report, do not loop.
+The PNG comes from ~/.codex/generated_images/<session>/. If there is none, the run is logged as failed; stop and report, do not loop.
 """
 import argparse, csv, datetime, json, os, random, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -27,16 +26,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from progress import Progress, is_child  # noqa: E402
+import codex_models  # noqa: E402
 LOG = ROOT / 'generated' / 'codex' / 'runs.csv'
 CODEX = Path.home() / '.codex'
 HEADER = ['date', 'time', 'batch', 'name', 'mode', 'style', 'change', 'seed', 'ok', 'width', 'height',
-          'tokens', 'five_hour_first', 'five_hour_last', 'weekly_first', 'weekly_last', 'seconds', 'session', 'prompt', 'route']
+          'tokens', 'five_hour_first', 'five_hour_last', 'weekly_first', 'weekly_last', 'seconds', 'session', 'prompt', 'route', 'model', 'credits']
 ROUTES = ['codex', 'cloudflare', 'local']   # cloudflare: scripts/cf_run.py, FLUX on Workers AI's free allowance (23 Nov 2026)
 LOCAL_MODELS = ['klein', 'zimage', 'playground', 'dreamshaper', 'juggernaut', 'zavychroma', 'animagine']   # local: scripts/local_run.py, open models in ComfyUI (25 Nov 2026)
 
-JOB = """Image job. Use the image_gen tool exactly once. Do not write code to draw, do not view, open or describe the result, and do not create or edit any other file.
+JOB = """Image job. Call the image_gen tool exactly once, straight away. Do not read any file, do not run a command, do not write code, do not view or describe the result.{whole}
 {ref}Image prompt: {prompt}
-When it is done, copy the generated PNG to {name}.png in the current directory. Reply with the file name only."""
+When it is done, reply: done. If the tool returns an error instead, reply with the whole error, word for word."""
+# Only for new images: in a remix or variation Codex may word the prompt after looking at the original.
+WHOLE = ' Give image_gen the image prompt complete and unchanged.'
 REF = ('The attached image ({path}) is the seed: pass it to image_gen as referenced_image_paths. '
        'Keep its overall look unless the prompt says what to change; make a new image, not a copy.\n')
 REF_KEPT = ('The attached images ({paths}) are examples of the look wanted: pass them to image_gen as '
@@ -255,8 +257,9 @@ def gen(a):
         return gen_cloudflare(a, out, refs, ref)
     if a.route == 'local':
         return gen_local(a, out, refs, ref)
-    job = JOB.format(ref=note, prompt=a.prompt, name=a.name)
-    cmd = [shutil.which('codex') or 'codex', 'exec', '--skip-git-repo-check', '-s', 'workspace-write']
+    job = JOB.format(ref=note, prompt=a.prompt, whole=WHOLE if codex_models.image_role(a.mode) == 'plain' else '')
+    cmd = codex_models.command(shutil.which('codex') or 'codex', *codex_models.image_model(a.mode))
+    cmd += ['-s', 'read-only', *codex_models.LEAN]
     for r in refs:
         cmd += ['-i', str(r)]
     prog = None
@@ -271,15 +274,16 @@ def gen(a):
         tail = lambda x: (x.decode('utf-8', 'replace') if isinstance(x, bytes) else x or '')  # noqa: E731
         res = subprocess.CompletedProcess(cmd, 124, tail(e.stdout), tail(e.stderr) + '\nTIMED OUT: codex exec ran over 900 s and was stopped')
     secs = round(time.time() - start)
-    (out / f'{a.name}.codex.log').write_text((res.stdout or '')[-3000:] + '\n--- stderr ---\n' + (res.stderr or '')[-3000:],
-                                             encoding='utf-8')
-    session, sid = find_session(out, start - 5)
+    sid = codex_models.session_id(res.stderr)
+    session = codex_models.session_log(CODEX, sid)
+    if not session:
+        session, sid = find_session(out, start - 5)
+    (out / f'{a.name}.codex.log').write_text(f'session id: {sid}\n' + (res.stdout or '')[-3000:] + '\n--- stderr ---\n'
+                                             + (res.stderr or '')[-3000:], encoding='utf-8')
     png = out / f'{a.name}.png'
-    if not png.exists() and sid:  # the one recovery
-        found = sorted((CODEX / 'generated_images' / sid).glob('*.png'), key=lambda p: p.stat().st_mtime)
-        if found:
-            shutil.copy2(found[-1], png)
-            print('recovered the PNG from ~/.codex/generated_images')
+    found = sorted((CODEX / 'generated_images' / sid).glob('*.png'), key=lambda p: p.stat().st_mtime) if sid else []
+    if found:
+        shutil.copy2(found[-1], png)
     w = h = ''
     if png.exists():
         from PIL import Image
@@ -290,6 +294,8 @@ def gen(a):
     row = [now.date().isoformat(), now.strftime('%H:%M'), out.name, a.name, a.mode, a.style, a.change,
            ('kept ' + ' + '.join(r.name for r in refs)) if (a.refs_kept and refs) else ref.name if ref else '', 'yes' if png.exists() else 'no', w, h, last[0] if last[0] is not None else '',
            first[1], last[1], first[2], last[2], secs, sid, a.prompt, 'codex']
+    model, _, spent = codex_models.cost(session) if session else ('', '', '')
+    row += [model, spent]
     log_row(row)
     print(json.dumps(dict(zip(HEADER[:18], row[:18]))))
     limit = '' if png.exists() else limit_message((res.stdout or '') + '\n' + (res.stderr or ''), session)
@@ -302,14 +308,10 @@ def gen(a):
 
 
 def log_row(row):
-    """Append one row to runs.csv. Adds the "route" column to an older header once (old rows read as codex)."""
+    """Append one row to runs.csv. An older header gets the newer columns once (route, model, credits); old rows
+    read them as empty, and an empty route as codex."""
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    if LOG.exists():
-        with open(LOG, encoding='utf-8', newline='') as fh:
-            head, rest = fh.readline(), fh.read()
-        if head.strip() and 'route' not in head.strip().split(','):
-            with open(LOG, 'w', encoding='utf-8', newline='') as fh:
-                fh.write(head.rstrip('\r\n') + ',route\r\n' + rest)
+    codex_models.with_columns(LOG, HEADER)
     new = not LOG.exists()
     with open(LOG, 'a', encoding='utf-8', newline='') as fh:
         wr = csv.writer(fh)
