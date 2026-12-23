@@ -219,6 +219,7 @@ def test_large_views_show_a_long_change_under_the_style_name(page, watch):   # 2
       return {below: b.top >= a.bottom - 1, wide: b.width > p.width * .8, inside: b.right <= p.right + 1, line: b.height < 30}; }"""
     name = api(page, f'batch/{B2}')['items'][0]['name']
     for address in (f'/gallery/{B2}/{name}', f'/b/{B2}/{name}'):
+        page.goto('about:blank')   # a fresh load: the first view could still be closing when the second one was read
         go(page, address, wait='dialog.viewer[open] .panel-head .kind')
         got = page.evaluate(fill)
         assert all(got.values()), (address, got)
@@ -267,6 +268,56 @@ def test_up_makes_an_example_and_taking_it_back_ends_it(page, watch):   # 22 Dec
         page.keyboard.press('u')
         wait_until(lambda: not is_kept() and rating() == 'cleared', f'{address}: taking the Up back to take it out')
     watch.assert_clean('one Up button')
+
+
+def test_full_screen_shows_the_thumb_on_the_picture(page, watch):   # 23 Dec 2026
+    """Full screen hides the panel, so U and D show their thumb on the picture's top-left corner, at 1 : 1 too; the
+    normal large view leaves it to the panel."""
+    name = 'paper-lanterns-1'
+    badge = """() => { const v = document.querySelector('dialog.viewer[open]'), b = v.querySelector('.corner-mark'), m = b.querySelector('.mark');
+      if (!m || !b.checkVisibility({visibilityProperty: true})) return '';
+      const r = m.getBoundingClientRect(), i = v.querySelector('.canvas img'), p = i.getBoundingClientRect(), c = v.querySelector('.canvas').getBoundingClientRect();
+      const s = Math.min(p.width / i.naturalWidth, p.height / i.naturalHeight);
+      const left = Math.max(c.left, p.left + (p.width - i.naturalWidth * s) / 2), top = Math.max(c.top, p.top + (p.height - i.naturalHeight * s) / 2);
+      return Math.abs(r.left - left - 10) < 2 && Math.abs(r.top - top - 10) < 2 ? m.textContent : 'off the corner'; }"""
+    shows = lambda want, what: wait_until(lambda: page.evaluate(badge) == want, what)   # noqa: E731
+    assert post_mark(page, B2, name, None) == 200
+    for address in (f'/b/{B2}/{name}', f'/gallery/{B2}/{name}'):
+        go(page, address, wait='dialog.viewer[open] .mark-btn')
+        page.reload()   # the Gallery's list is kept while the page is open
+        page.wait_for_selector('dialog.viewer[open] .mark-btn')
+        page.wait_for_function("() => document.querySelector('dialog[open] .canvas img')?.naturalWidth > 0")
+        page.keyboard.press('f')
+        page.wait_for_function('() => !!document.fullscreenElement')
+        shows('', f'{address}: no thumb before a mark')
+        page.keyboard.press('d')
+        shows('👎', f'{address}: Down on the picture')
+        page.keyboard.press('u')
+        shows('👍', f'{address}: Up on the picture')
+        away, home = ('ArrowRight', 'ArrowLeft') if page.locator('dialog.viewer[open] .nav.next').is_enabled() else ('ArrowLeft', 'ArrowRight')
+        page.keyboard.press(away)
+        page.wait_for_function(f"() => !location.hash.includes('/{name}')")
+        page.keyboard.press(home)
+        shows('👍', f'{address}: still there after a step away and back')
+        page.keyboard.press('f')
+        page.wait_for_function('() => !document.fullscreenElement')
+        shows('', f'{address}: only in full screen')
+        page.keyboard.press('f')
+        page.wait_for_function('() => !!document.fullscreenElement')
+        page.keyboard.press('1')
+        page.wait_for_selector('dialog[open] .canvas.actual')
+        scrolled = page.evaluate("""() => { const c = document.querySelector('dialog[open] .canvas');   // the fake pictures are small: make this one scroll
+          c.querySelector('img').style.width = '3000px'; c.scrollTo(400, 300); return c.scrollLeft > 0 && c.scrollTop > 0; }""")
+        assert scrolled, (address, 'the picture does not scroll at 1 : 1')
+        shows('👍', f'{address}: Up in the visible corner at 1 : 1')
+        page.evaluate("() => { document.querySelector('dialog[open] .canvas img').style.width = ''; }")
+        page.keyboard.press('1')
+        page.keyboard.press('u')
+        shows('', f'{address}: the same thumb again takes it off')
+        page.keyboard.press('f')
+        page.wait_for_function('() => !document.fullscreenElement')
+        wait_until(lambda: not item(page, B2, name).get('draft'), 'the mark to be taken back')
+    watch.assert_clean('the thumb in full screen')
 
 
 def test_star_on_taste_takes_an_example_out_and_leaves_the_up(page, watch):   # 22 Dec 2026

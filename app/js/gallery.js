@@ -25,7 +25,7 @@ import { openNote } from './notes.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
-import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge } from './ui.js';
+import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark, markBadge } from './ui.js';
 
 // Target row height in px; rows end up a little taller to fill the width. Large stays within the 640 px thumbnails.
 const SIZES = [['s', 'Small', 130], ['m', 'Medium', 220], ['l', 'Large', 360]];
@@ -319,7 +319,7 @@ function flushWhy() {
 
 function redraw(im) {
   refreshTile(im);
-  if (dlg?.open && stepList[index] === im) { drawMarks(im); drawRedo(im); }
+  if (dlg?.open && stepList[index] === im) { drawMarks(im); drawRedo(im); mark.set(markBadge({ draft: im })); }
 }
 
 // ------------------------------------------------------------------ large view
@@ -415,7 +415,7 @@ function step(d) {
   draw();
 }
 
-let markBox, pubBox, redoBox, canvas, fitBtn, badge;
+let markBox, pubBox, redoBox, canvas, fitBtn, badge, mark;
 function drawPublish(im) { pubBox.replaceChildren(publishButton(im, () => publish(im))); }
 
 // Redo, fix the body (21 Dec 2026, as in the batch view): only on a turned-down image. Redrawn with the marks,
@@ -459,6 +459,9 @@ function draw() {
   badge?.stop();
   badge = cornerBadge(pic, canvas);
   badge.set(im.model ? modelBadge(im.model) : '');
+  mark?.stop();
+  mark = cornerMark(pic, canvas);
+  mark.set(markBadge({ draft: im }));
   dlg.replaceChildren(
     h('div', { class: 'stage' },
       h('div', { class: 'stage-bar' },
@@ -472,6 +475,7 @@ function draw() {
                                title: '1: real pixels (scroll to look around); press again to fit' }, '1 : 1'),
         fullscreenButton()),
       canvas,
+      mark.el,
       h('button', { class: 'nav prev', 'aria-label': 'Previous image', onClick: () => step(-1), disabled: index === 0 }, '‹'),
       h('button', { class: 'nav next', 'aria-label': 'Next image', onClick: () => step(1), disabled: index === stepList.length - 1 }, '›')),
     h('aside', { class: 'panel', 'aria-label': 'Details and rating' },
@@ -564,6 +568,7 @@ function toggleFit() {
   fit = !fit;
   canvas.className = `canvas ${fit ? 'fit' : 'actual'}`;
   badge?.place();
+  mark?.place();
   fitBtn.setAttribute('aria-pressed', String(!fit));
   if (!fit) canvas.scrollTo((canvas.scrollWidth - canvas.clientWidth) / 2, (canvas.scrollHeight - canvas.clientHeight) / 2);
 }
