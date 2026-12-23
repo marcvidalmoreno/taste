@@ -1,5 +1,5 @@
 """21 Dec 2026: a Codex image that fails because the usage limit is used up says so in plain words, with the reset
-time; every other failure keeps its own message. No browser: reads scripts/codex_run.py in the copy."""
+time; so does one the safety filter refused (23 Dec 2026); every other failure keeps its own message. No browser: reads scripts/codex_run.py in the copy."""
 import datetime
 import importlib.util
 import json
@@ -48,3 +48,13 @@ def test_other_failures_keep_their_message(tmp_path):
     for raw in ('ERROR: moderation_blocked: safety system refused', 'TIMED OUT: codex exec ran over 900 s', ''):
         assert m.limit_message(raw, None) == '', raw
         assert m.limit_message(raw, session(tmp_path, 30.0, 30.0, 1797185965)) == '', raw
+
+
+def test_safety_filter_in_plain_words():
+    m = codex_run()
+    raw = r'http 400 Bad Request: Some("{\n \"code\": \"moderation_blocked\", \"moderation_details\": {\n \"moderation_stage\": \"%s\"}}")'
+    assert m.filter_message(raw % 'input') == "Blocked by OpenAI's safety filter: it refused the prompt."
+    assert m.filter_message(raw % 'output') == "Blocked by OpenAI's safety filter: it refused the finished image."
+    assert m.filter_message('Your request was rejected by the safety system.') == "Blocked by OpenAI's safety filter: it refused this image."
+    for other in ('TIMED OUT: codex exec ran over 900 s', "You've hit your usage limit.", '', None):
+        assert m.filter_message(other) == '', other

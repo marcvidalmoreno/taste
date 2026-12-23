@@ -97,6 +97,17 @@ def limit_message(raw, session=None, now=None):
     return f'Codex limit reached: {stamp}. The remaining images wait; Resume then.'
 
 
+def filter_message(raw):
+    """Plain words when OpenAI's safety filter refused the image (23 Dec 2026), else ''. The stage says whether it
+    refused the prompt (input) or the finished image (output); app.py failure_reason reads the same log."""
+    import re
+    if 'moderation_blocked' not in (raw or '') and 'safety system' not in (raw or ''):
+        return ''
+    stage = re.search(r'moderation_stage\W+(\w+)', raw)
+    what = {'input': 'the prompt', 'output': 'the finished image'}.get(stage.group(1) if stage else '', 'this image')
+    return f"Blocked by OpenAI's safety filter: it refused {what}."
+
+
 def find_session(cwd, since):
     """Newest Codex session log started after `since` whose working folder is `cwd`."""
     want = os.path.normcase(os.path.abspath(cwd))
@@ -298,12 +309,13 @@ def gen(a):
     row += [model, spent]
     log_row(row)
     print(json.dumps(dict(zip(HEADER[:18], row[:18]))))
-    limit = '' if png.exists() else limit_message((res.stdout or '') + '\n' + (res.stderr or ''), session)
+    raw = (res.stdout or '') + '\n' + (res.stderr or '')
+    known = '' if png.exists() else limit_message(raw, session) or filter_message(raw)
     if prog:
-        prog.ok(a.name) if png.exists() else prog.fail(a.name, limit or f'Codex exit code {res.returncode}')
+        prog.ok(a.name) if png.exists() else prog.fail(a.name, known or f'Codex exit code {res.returncode}')
         prog.end()
     if not png.exists():
-        print(limit or f'FAILED: no image. Codex exit code {res.returncode}; see {a.name}.codex.log', file=sys.stderr)
+        print(known or f'FAILED: no image. Codex exit code {res.returncode}; see {a.name}.codex.log', file=sys.stderr)
         sys.exit(2)
 
 
