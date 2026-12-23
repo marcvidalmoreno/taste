@@ -49,3 +49,23 @@ def test_remix_with_a_move(page, watch):
     finally:
         quiet(page)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_remix_without_the_original_does_not_point_at_a_seed(page):
+    """23 Dec 2026: Loose and Wild send no image, so the earlier prompt's "keep the seed" sentences go; the change
+    they asked for stays. Close sends the image and is not touched."""
+    folder = BASE / '2026-01-06-seedless'
+    folder.mkdir(exist_ok=True)
+    shutil.copy(BASE / B1 / 'quiet-meadow-4.png', folder / 'no-row.png')
+    old = ('Portrait 4:5 image, the same shape as the seed. Keep everything else of the seed as it is; change only the '
+           'subject to: a tin boat. Keep the seed as it is, except for what is asked below.')
+    body = {'batch': folder.name, 'file': 'no-row.png', 'prompt': old, 'extra': 'more fog', 'n': 1}
+    try:
+        status, plan = post(page, 'remix/plan', {**body, 'close': 'loose'})
+        assert status == 200, plan
+        prompt = plan['kinds'][0]['prompt']
+        assert 'seed' not in prompt and 'Change: the subject to: a tin boat.' in prompt and 'more fog' in prompt, prompt
+        status, plan = post(page, 'remix/plan', {**body, 'close': 'close'})
+        assert status == 200 and plan['prompt'] == old, plan
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
