@@ -29,6 +29,7 @@ let skipCancel = false;
 export const viewerHref = (name) =>
   `#/b/${encodeURIComponent(store.data.batch)}/${encodeURIComponent(name)}?show=${store.show}`;
 const current = () => item(order[index]);
+const badgesOf = (im) => ({ model: im.model && modelBadge(im.model), style: im.style && styleName(im.style), published: im.published });
 
 function build() {
   canvas = h('div', { class: 'canvas fit', onClick: toggleFit, 'data-ux': 'Zoom picture', title: 'Click: real pixels, click again to fit (key 1)' },
@@ -111,7 +112,7 @@ function draw() {
   img.src = imgUrl(d.batch, im.file, im.mtime);
   img.alt = `${im.number}. ${styleName(im.style)}, ${kindOf(im)}`;
   canvas.className = `canvas ${fit ? 'fit' : 'actual'}`;
-  badge.set(im.model ? modelBadge(im.model) : '');
+  badge.set(badgesOf(im));
   mark.set(markBadge(im));
   prevBtn.disabled = index === 0;
   nextBtn.disabled = index === order.length - 1;
@@ -256,6 +257,7 @@ onChange((name, kind) => {
   if (!dlg?.open || name !== order[index] || kind === 'why') return;
   drawPanel(current());
   mark.set(markBadge(current()));
+  badge.set(badgesOf(current()));   // Publish puts the ◉ on the picture
 });
 
 // ------------------------------------------------------------------ actions and keys

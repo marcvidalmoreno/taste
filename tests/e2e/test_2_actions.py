@@ -228,21 +228,49 @@ def test_gallery_shows_new_images_when_entered_again(page, watch):   # 15 Dec 20
     watch.assert_clean('new images in the gallery')
 
 
-def test_large_views_show_the_model_badge_on_the_picture(page, watch):   # 27 Nov 2026
+def test_large_views_show_model_and_style_on_the_picture(page, watch):   # 27 Nov 2026; the style 23 Dec 2026
     items = [i for i in api(page, f'batch/{B2}')['items'] if i.get('model')]
     im = next((i for i in items if i['model'] == 'codex'), items[0])   # ChatGPT's badge names the model (15 Dec 2026)
     corner = """() => { const b = document.querySelector('dialog[open] .corner'), i = document.querySelector('dialog[open] .canvas img');
       const r = b.getBoundingClientRect(), p = i.getBoundingClientRect(), s = Math.min(p.width / i.naturalWidth, p.height / i.naturalHeight);
       const left = p.left + (p.width - i.naturalWidth * s) / 2, bottom = p.top + (p.height + i.naturalHeight * s) / 2;
-      return [b.textContent, getComputedStyle(b).visibility, r.left >= left && r.left - left < 20 && r.bottom <= bottom && bottom - r.bottom < 20]; }"""
+      return [[...b.children].map((x) => x.textContent), getComputedStyle(b).visibility, r.left >= left && r.left - left < 20 && r.bottom <= bottom && bottom - r.bottom < 20]; }"""
     for address in (f'/gallery/{B2}/{im["name"]}', f'/b/{B2}/{im["name"]}'):
         go(page, address, wait='dialog[open] .canvas img')
         page.wait_for_function("() => document.querySelector('dialog[open] .canvas img')?.naturalWidth > 0")
         page.wait_for_timeout(200)
-        text, vis, on_corner = page.evaluate(corner)
-        assert text and text != 'undefined' and vis == 'visible' and on_corner, (address, text, vis, on_corner)
-        assert im['model'] != 'codex' or text == 'GPT Image', (address, text)
-    watch.assert_clean('model badge in the large views')
+        texts, vis, on_corner = page.evaluate(corner)
+        style = page.inner_text('dialog.viewer[open] .panel-head h2').strip()
+        assert len(texts) == 2 and texts[0] not in ('', 'undefined') and texts[1] == style and vis == 'visible' and on_corner, (address, texts, style, vis, on_corner)
+        assert im['model'] != 'codex' or texts[0] == 'GPT Image', (address, texts)
+    watch.assert_clean('model and style in the large views')
+
+
+def test_publish_puts_its_icon_on_the_picture(page, watch):   # 23 Dec 2026
+    """P in both large views puts the dot beside model and style, and takes it off; the Gallery's tile follows, and no
+    badge spills out of its tile at any size."""
+    im = next(i for i in api(page, f'batch/{B2}')['items'] if i.get('model') and i.get('style') and not i['published'])
+    dot = 'dialog.viewer[open] .img-badges .pub-badge'
+    tile = f'.jtile[data-key="{B2}/{im["name"]}"]'
+    for address in (f'/b/{B2}/{im["name"]}', f'/gallery/{B2}/{im["name"]}'):
+        page.goto('about:blank')
+        go(page, address, wait='dialog.viewer[open] .img-badges .style-badge')
+        assert page.locator(dot).count() == 0, address
+        page.keyboard.press('p')
+        page.wait_for_selector(dot)
+        if 'gallery' in address:
+            assert page.locator(f'{tile} .pub-badge').count() == 1
+        page.keyboard.press('p')
+        page.wait_for_selector(dot, state='detached')
+    go(page, '/gallery', wait='.jgrid .jtile .style-badge')
+    spills = """() => [...document.querySelectorAll('.jtile')].filter((t) => { const r = t.getBoundingClientRect();
+      return [...t.querySelectorAll('.img-badges > *')].some((b) => { const q = b.getBoundingClientRect(); return q.width && (q.left < r.left || q.right > r.right + 1 || q.top < r.top); }); }).length"""
+    for size in ('s', 'm', 'l'):
+        page.click(f'[data-size="{size}"]')
+        page.wait_for_timeout(150)
+        assert page.evaluate(spills) == 0, size
+    page.click('[data-size="m"]')
+    watch.assert_clean('published icon on the picture')
 
 
 def test_large_views_show_a_long_change_under_the_style_name(page, watch):   # 22 Dec 2026

@@ -73,16 +73,25 @@ export function markBadge(im) {
   return h('span', { class: `mark ${r} saved`, title: `${RATING_LABELS[r].label} (saved)` }, RATING_LABELS[r].glyph);
 }
 
-// The model badge on the picture's bottom-left corner in the large views, as on the grid tiles (27 Nov 2026).
+// What the picture says about itself, in one row on its bottom-left corner (23 Dec 2026): model, ◉ when it is
+// picked for the public gallery, and style. Same row on the Gallery's tiles and in the large views. A part that is empty is left out.
+export const badgeParts = ({ model, style, published }) => [
+  model && h('span', { class: 'route-badge' }, model),
+  published && h('span', { class: 'route-badge pub-badge' }, '◉'),   // beside the model: a long style name never moves it
+  style && h('span', { class: 'route-badge style-badge' }, style)].filter(Boolean);
+export const imageBadges = (parts) => h('span', { class: 'img-badges', 'aria-hidden': 'true' }, badgeParts(parts));
+
+// That row in the large views (27 Nov 2026).
 // The image is drawn with object-fit: contain, so its corner moves with the window and the picture's shape:
-// the badge is placed from the drawn size, again on every load and resize. set(text) shows it; set('') hides it.
+// the row is placed from the drawn size, again on every load and resize. set({model, style, published}) fills it.
 export function cornerBadge(img, canvas) {
-  const el = h('span', { class: 'route-badge on-image corner', 'aria-hidden': 'true' });
+  const el = h('span', { class: 'img-badges corner', 'aria-hidden': 'true' });
   const place = () => {
     const nw = img.naturalWidth, nh = img.naturalHeight;
     el.style.visibility = nw && el.textContent ? 'visible' : 'hidden';
     if (!nw) return;
     const s = Math.min(img.offsetWidth / nw, img.offsetHeight / nh);
+    el.style.maxWidth = `${Math.max(0, nw * s - 12)}px`;   // before top: a long style name can wrap and change the height
     el.style.left = `${img.offsetLeft + (img.offsetWidth - nw * s) / 2 + 6}px`;
     el.style.top = `${img.offsetTop + (img.offsetHeight + nh * s) / 2 - el.offsetHeight - 6}px`;
   };
@@ -90,7 +99,7 @@ export function cornerBadge(img, canvas) {
   const ro = new ResizeObserver(place);
   ro.observe(canvas);
   canvas.append(el);
-  return { el, place, stop: () => ro.disconnect(), set(text) { el.textContent = text || ''; place(); } };
+  return { el, place, stop: () => ro.disconnect(), set(parts) { el.replaceChildren(...badgeParts(parts)); place(); } };
 }
 
 // The thumb you gave, on the picture's top-left corner as on the grid tiles (23 Dec 2026). Shown in full screen only
