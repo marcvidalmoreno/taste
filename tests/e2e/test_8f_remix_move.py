@@ -2,6 +2,8 @@
 One move at a time; its sentence goes into every image, picking one moves "How close" from Close to Balanced (and
 back when it is taken off), and the queued remix names the move. A move image in a *-moves batch is its card's
 picture; without one the card shows its name only."""
+import csv
+import json
 import shutil
 
 from conftest import B1, BASE, api, go, post
@@ -69,3 +71,32 @@ def test_a_remix_without_the_original_does_not_point_at_a_seed(page):
         assert status == 200 and plan['prompt'] == old, plan
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_loose_remix_of_a_seeded_remix_gets_the_first_scene_back(page):
+    """23 Dec 2026: a seeded remix's prompt has no scene of its own. With no image sent along, the subject of the
+    picture it started from goes back in."""
+    first, second = BASE / '2026-01-07-scene', BASE / '2026-01-08-scene-remix'
+    runs = BASE / 'runs.csv'
+    before = runs.read_bytes()
+    with open(runs, encoding='utf-8', newline='') as fh:
+        header = next(csv.reader(fh))
+    try:
+        for folder, name, prompt in ((first, 'boat', 'Wide 16:9 desktop wallpaper. Subject: A tin boat in reeds.. Ink wash.'),
+                                     (second, '1-light', 'Wide 16:9 desktop wallpaper. Keep everything else of the seed as '
+                                                         'it is; change only the light.')):
+            folder.mkdir(exist_ok=True)
+            shutil.copy(BASE / B1 / 'quiet-meadow-4.png', folder / f'{name}.png')
+            row = {'date': '2026-01-07', 'time': '10:00', 'batch': folder.name, 'name': name, 'ok': 'yes', 'prompt': prompt}
+            with open(runs, 'a', encoding='utf-8', newline='') as fh:
+                csv.DictWriter(fh, header, restval='').writerow(row)
+        (second / 'run.json').write_text(json.dumps({'kind': 'remix', 'source': {'batch': first.name, 'file': 'boat.png'}}),
+                                         encoding='utf-8')
+        status, plan = post(page, 'remix/plan', {'batch': second.name, 'file': '1-light.png', 'close': 'wild', 'extra': 'fog', 'n': 1})
+        assert status == 200, plan
+        prompt = plan['kinds'][0]['prompt']
+        assert prompt.startswith('Wide 16:9 desktop wallpaper. Subject: A tin boat in reeds. Change: the light.'), prompt
+    finally:
+        runs.write_bytes(before)
+        shutil.rmtree(first, ignore_errors=True)
+        shutil.rmtree(second, ignore_errors=True)
