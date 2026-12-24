@@ -87,8 +87,8 @@ function weekLine(a, add, after, over) {
 }
 
 // ---------------------------------------------------------------- which model makes the images (23 Nov 2026)
-// "Made with": nine models since 26 Nov 2026. ChatGPT through Codex, FLUX on Cloudflare's free daily allowance
-// (docs/cloudflare-route.md) and seven open models on this laptop through ComfyUI (docs/local-route.md). The choice
+// "Made with": ten models since 24 Dec 2026. ChatGPT through Codex, FLUX on Cloudflare's free daily allowance
+// (docs/cloudflare-route.md) and eight open models on this laptop through ComfyUI (docs/local-route.md). The choice
 // is remembered in this browser; a style's default model (Models page) is picked for you when the style comes up.
 // Local only (Models page) leaves only the local models.
 export const MODELS = {
@@ -97,7 +97,7 @@ export const MODELS = {
   klein: { badge: 'FLUX local', name: 'FLUX klein on this laptop', local: true, seed: 'edit',
     note: 'Free, no tokens, no daily limit. The same FLUX, on this laptop. Edits a seed image.' },
   zimage: { badge: 'Z-Image', name: 'Z-Image Turbo on this laptop', local: true, seed: 'prompt',
-    note: 'Free, no tokens. Rich, photographic detail; the slowest. Words only: it can\'t take an image.' },
+    note: 'Free, no tokens. Rich, photographic detail. Words only: it can\'t take an image.' },
   playground: { badge: 'Playground', name: 'Playground v2.5 on this laptop', local: true, seed: 'img2img',
     note: 'Free, no tokens. Painterly and colourful. Starts from a seed image.' },
   // SDXL community fine-tunes (26 Nov 2026)
@@ -109,6 +109,9 @@ export const MODELS = {
     note: 'Free, no tokens. Rich, saturated colour; slower. Starts from a seed image.' },
   animagine: { badge: 'Animagine', name: 'Animagine XL on this laptop', local: true, seed: 'img2img',
     note: 'Free, no tokens. Anime look; often drifts from the subject. Starts from a seed image.' },
+  // Picked on purpose only (24 Dec 2026): last in the list, its wait shown wherever it can be picked (wait).
+  dev: { badge: 'FLUX dev', name: 'FLUX.1 dev on this laptop', local: true, seed: 'img2img', wait: '~7 min each',
+    note: 'Free, no tokens. The slowest: about 7 min per image, and it fills the laptop\'s memory. Starts from a seed image.' },
 };
 // Who made each model and on what terms (26 Nov 2026), from the makers' own pages only (model cards, licences,
 // announcements); each entry lists its sources. "Open weights": the files can be downloaded and run; the licence
@@ -177,13 +180,23 @@ export const ABOUT = {
       + 'The Opt version improves stability, anatomy and colour. ' + SDXL_LINE,
     good: 'Anime-style images from tag prompts (Cagliostro).',
     sources: [['Hugging Face: animagine-xl-4.0', 'https://huggingface.co/cagliostrolab/animagine-xl-4.0']] },
+  dev: { by: 'Black Forest Labs', released: 'Aug 2024', open: 'Open weights', checked: '24 Dec 2026',
+    licence: 'FLUX.1 [dev] Non-Commercial License v1.1.1: the model is for non-commercial use; the images may be used '
+      + 'for any purpose, with exceptions (such as training a competing model)',
+    history: 'FLUX.1 [dev], 12 billion parameters, from Black Forest Labs\' first FLUX generation, distilled from '
+      + 'their FLUX.1 [pro]. This laptop runs a community 4-bit version by city96, small enough for its memory.',
+    good: 'Image detail, following the prompt, many styles, complex scenes (Black Forest Labs, on FLUX.1).',
+    sources: [['Hugging Face: FLUX.1-dev', 'https://huggingface.co/black-forest-labs/FLUX.1-dev'],
+      ['Black Forest Labs: announcement', 'https://bfl.ai/blog/24-08-01-bfl'],
+      ['Licence', 'https://github.com/black-forest-labs/flux/blob/main/model_licenses/LICENSE-FLUX1-dev'],
+      ['Hugging Face: the 4-bit version (city96)', 'https://huggingface.co/city96/FLUX.1-dev-gguf']] },
 };
 // "Black Forest Labs · Open weights · Jan 2026": the short line under the picker and on hover.
 export const aboutLine = (k) => { const a = ABOUT[k]; return a ? `${a.by} · ${a.open} · ${a.released}` : ''; };
 
-export const LOCAL = ['klein', 'zimage', 'playground', 'dreamshaper', 'juggernaut', 'zavychroma', 'animagine'];
-// seconds per image, measured 24-26 Nov 2026 (until runs.csv says more)
-const SPEED = { klein: 109, zimage: 185, playground: 75, dreamshaper: 40, juggernaut: 30, zavychroma: 81, animagine: 70 };
+export const LOCAL = ['klein', 'zimage', 'playground', 'dreamshaper', 'juggernaut', 'zavychroma', 'animagine', 'dev'];
+// seconds per image, measured 24-26 Nov 2026, dev 24 Dec (until runs.csv says more)
+const SPEED = { klein: 109, zimage: 185, playground: 75, dreamshaper: 40, juggernaut: 30, zavychroma: 81, animagine: 70, dev: 399 };
 export const modelBadge = (k) => MODELS[k]?.badge || (k === 'local' ? 'Local' : 'GPT Image');
 export const modelName = (k) => MODELS[k]?.name || (k === 'local' ? 'A local model (blind test)' : 'GPT Image through Codex (ChatGPT plan)');
 
@@ -369,7 +382,7 @@ export function tryPicker(onPick = () => {}) {
   const keys = isLocalOnly() ? LOCAL : ['cloudflare', ...LOCAL];
   return h('select', { class: 'try-with', 'aria-label': 'Try with which model',
     onChange: (e) => { localStorage.setItem(TKEY, e.target.value); onPick(e.target.value); } },
-  keys.map((k) => h('option', { value: k, selected: tryModel() === k }, MODELS[k].badge + (MODELS[k].local ? ' (this laptop)' : ' (free)'))));
+  keys.map((k) => h('option', { value: k, selected: tryModel() === k }, MODELS[k].badge + (MODELS[k].wait ? ` (this laptop, ${MODELS[k].wait})` : MODELS[k].local ? ' (this laptop)' : ' (free)'))));
 }
 
 // A model's small label on a tile or in a details row.

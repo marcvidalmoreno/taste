@@ -8,6 +8,9 @@ Models (ComfyUI on the Intel Arc 130V, %USERPROFILE%\\ComfyUI, http://127.0.0.1:
               img2img from it (denoise 0.55)
   dreamshaper, juggernaut, zavychroma, animagine: SDXL community fine-tunes (26 Nov 2026, from the 25 Nov test),
               each with its creator's steps / cfg / sampler (SDXL below); prompts and seeds as Playground
+  dev         FLUX.1 [dev] 12B as a 4-bit GGUF (24 Dec 2026), 20 steps, about 7 min an image and all of the
+              laptop's memory; the full prompt, no negative; with a seed: img2img from it (denoise 0.55).
+              Needs the ComfyUI-GGUF add-on
 All of them decode with VAEDecodeTiled (512 tiles): a full 1024 px decode ran out of shared memory.
 
 Not run alone for images: codex_run.py gen --route local --model <m> calls make() (the web app sets TASTE_ROUTE=local
@@ -34,6 +37,7 @@ MODELS = {   # key -> what the app shows (badge, full name) and what the model c
     'juggernaut': {'badge': 'Juggernaut', 'name': 'Juggernaut XL Lightning', 'seed': 'img2img'},
     'zavychroma': {'badge': 'ZavyChroma', 'name': 'ZavyChroma XL v10', 'seed': 'img2img'},
     'animagine': {'badge': 'Animagine', 'name': 'Animagine XL 4.0', 'seed': 'img2img'},
+    'dev': {'badge': 'FLUX dev', 'name': 'FLUX.1 dev 12B (4-bit)', 'seed': 'img2img'},
 }
 # SDXL checkpoints in models/checkpoints: file, steps, cfg, sampler, scheduler (the creators' recommended settings).
 SDXL = {
@@ -44,13 +48,13 @@ SDXL = {
 }
 CLIP_MODELS = ('playground',) + tuple(SDXL)   # CLIP text encoder: short prompt, avoid list as negative
 SIZES = {'wide': (1024, 576), 'portrait': (832, 1024), 'square': (1024, 1024)}
-DENOISE = 0.55        # Playground from a seed: keeps its layout and palette, redraws the rest
+DENOISE = 0.55        # Playground, SDXL and FLUX dev from a seed: keeps its layout and palette, redraws the rest
 ADULTS = ' Every figure is an adult.'   # erotic style on a local model: limits in docs/local-route.md
 TILED = {'tile_size': 512, 'overlap': 64, 'temporal_size': 64, 'temporal_overlap': 8}
 
 
 def graph(model, prompt, negative, seed, w, h, ref=None, prefix='taste'):
-    """The ComfyUI graph for one image. ref: an uploaded image name (klein edits it, playground starts from it)."""
+    """The ComfyUI graph for one image. ref: an uploaded image name (klein edits it, the img2img models start from it)."""
     if model == 'klein':
         g = {
             '1': {'class_type': 'UNETLoader', 'inputs': {'unet_name': 'flux-2-klein-4b.safetensors', 'weight_dtype': 'default'}},
@@ -87,6 +91,22 @@ def graph(model, prompt, negative, seed, w, h, ref=None, prefix='taste'):
                                                        'positive': ['5', 0], 'negative': ['6', 0], 'latent_image': ['7', 0]}},
             '9': {'class_type': 'VAEDecodeTiled', 'inputs': {'samples': ['8', 0], 'vae': ['3', 0], **TILED}},
             '10': {'class_type': 'SaveImage', 'inputs': {'images': ['9', 0], 'filename_prefix': prefix}}}
+    if model == 'dev':
+        g = {
+            '1': {'class_type': 'UnetLoaderGGUF', 'inputs': {'unet_name': 'flux1-dev-Q4_K_S.gguf'}},
+            '2': {'class_type': 'DualCLIPLoader', 'inputs': {'clip_name1': 'clip_l.safetensors', 'clip_name2': 't5xxl_fp8_e4m3fn.safetensors',
+                                                             'type': 'flux', 'device': 'default'}},
+            '3': {'class_type': 'VAELoader', 'inputs': {'vae_name': 'ae.safetensors'}},
+            '4': {'class_type': 'CLIPTextEncode', 'inputs': {'text': prompt, 'clip': ['2', 0]}},
+            '5': {'class_type': 'FluxGuidance', 'inputs': {'conditioning': ['4', 0], 'guidance': 3.5}},
+            '6': {'class_type': 'ConditioningZeroOut', 'inputs': {'conditioning': ['4', 0]}},
+            '7': {'class_type': 'EmptySD3LatentImage', 'inputs': {'width': w, 'height': h, 'batch_size': 1}},
+            '8': {'class_type': 'KSampler', 'inputs': {'model': ['1', 0], 'seed': seed, 'steps': 20, 'cfg': 1.0,
+                                                       'sampler_name': 'euler', 'scheduler': 'simple', 'denoise': 1.0,
+                                                       'positive': ['5', 0], 'negative': ['6', 0], 'latent_image': ['7', 0]}},
+            '9': {'class_type': 'VAEDecodeTiled', 'inputs': {'samples': ['8', 0], 'vae': ['3', 0], **TILED}},
+            '10': {'class_type': 'SaveImage', 'inputs': {'images': ['9', 0], 'filename_prefix': prefix}}}
+        return start_from(g, ref, w, h, vae=['3', 0], sampler='8')
     if model in SDXL:
         ckpt, steps, cfg, sampler, scheduler = SDXL[model]
         g = {
@@ -112,11 +132,16 @@ def graph(model, prompt, negative, seed, w, h, ref=None, prefix='taste'):
                                                    'positive': ['3', 0], 'negative': ['4', 0], 'latent_image': ['5', 0]}},
         '7': {'class_type': 'VAEDecodeTiled', 'inputs': {'samples': ['6', 0], 'vae': ['1', 2], **TILED}},
         '8': {'class_type': 'SaveImage', 'inputs': {'images': ['7', 0], 'filename_prefix': prefix}}}
-    if ref:   # img2img: start from the seed instead of noise
+    return start_from(g, ref, w, h, vae=['1', 2], sampler='6')
+
+
+def start_from(g, ref, w, h, vae, sampler):
+    """img2img: with a ref, the graph's sampler starts from that image instead of noise."""
+    if ref:
         g['20'] = {'class_type': 'LoadImage', 'inputs': {'image': ref}}
         g['21'] = {'class_type': 'ImageScale', 'inputs': {'image': ['20', 0], 'upscale_method': 'lanczos', 'width': w, 'height': h, 'crop': 'center'}}
-        g['22'] = {'class_type': 'VAEEncodeTiled', 'inputs': {'pixels': ['21', 0], 'vae': ['1', 2], **TILED}}
-        g['6']['inputs'].update(latent_image=['22', 0], denoise=DENOISE)
+        g['22'] = {'class_type': 'VAEEncodeTiled', 'inputs': {'pixels': ['21', 0], 'vae': vae, **TILED}}
+        g[sampler]['inputs'].update(latent_image=['22', 0], denoise=DENOISE)
     return g
 
 
@@ -189,7 +214,7 @@ def upload(path):
 
 
 def make(model, prompt, style, ratio, png, ref=None, seed=None):
-    """One image into png. ref: a seed image path (klein edits it, playground starts from it, zimage ignores it).
+    """One image into png. ref: a seed image path (klein edits it, the img2img models start from it, zimage ignores it).
     Returns (ok, why, log text)."""
     if model not in MODELS:
         return False, f'unknown local model "{model}"', ''
