@@ -32,7 +32,7 @@ images for my posts and wallpapers, with ChatGPT's image generation through Code
   history, how it works, decisions, how we work).
 - [`docs/how-it-works.md`](docs/how-it-works.md): how a folder of images becomes a style (thumbnails,
   numbers, clusters, tagging by eye, palettes, exemplars) and what Claude did and didn't see.
-- [`docs/progress.html`](docs/progress.html): the progress page in Calma, the design system (`docs/calma/`): **Now** (counts,
+- [`docs/progress.html`](docs/progress.html): the progress page in Calma, the design system (loaded from its hosted file, so the page needs internet): **Now** (counts,
   a commits-per-week chart, latest changes, open ideas), **Reports** (every report, audit, guide and mockup, public or
   laptop only) and **History** (8 Nov to 21 Dec by week and day, copy or open in a mail app).
 
