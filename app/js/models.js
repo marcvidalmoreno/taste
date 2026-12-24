@@ -111,7 +111,7 @@ function about(k) {
       h('p', {}, h('span', { class: 'muted' }, 'Good for, per its makers: '), a.good),
       h('ul', { class: 'model-sources' }, a.sources.map(([label, url]) =>
         h('li', {}, h('a', { href: url, target: '_blank', rel: 'noopener' }, label)))),
-      h('p', { class: 'muted' }, 'From the makers\' own pages, checked 26 Nov 2026.')));
+      h('p', { class: 'muted' }, `From the makers' own pages, checked ${a.checked || '26 Nov 2026'}.`)));
 }
 
 async function drawStyle() {

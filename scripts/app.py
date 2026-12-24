@@ -258,7 +258,7 @@ MODELS = {
     'klein': {'badge': 'FLUX local', 'name': 'FLUX.2 klein 4B in ComfyUI, on this laptop', 'route': 'local',
               'good': 'The same FLUX on this laptop: no daily limit, no tokens. Edits a seed image.'},
     'zimage': {'badge': 'Z-Image', 'name': 'Z-Image Turbo 6B, on this laptop', 'route': 'local',
-               'good': 'Rich, photographic detail; the slowest here. Works from words only, never from an image.'},
+               'good': 'Rich, photographic detail. Works from words only, never from an image.'},
     'playground': {'badge': 'Playground', 'name': 'Playground v2.5, on this laptop', 'route': 'local',
                    'good': 'Painterly, colourful look. Starts from a seed image.'},
     # SDXL community fine-tunes (26 Nov 2026, from the 25 Nov test of 64 images each).
@@ -270,6 +270,9 @@ MODELS = {
                    'good': 'Rich, saturated colour, close to the subject; slower. Starts from a seed image.'},
     'animagine': {'badge': 'Animagine', 'name': 'Animagine XL 4.0, on this laptop', 'route': 'local',
                   'good': 'Anime look; often turns the subject into an abstract scene. Starts from a seed image.'},
+    # The bigger, older FLUX as a 4-bit file (24 Dec 2026): slow, picked on purpose.
+    'dev': {'badge': 'FLUX dev', 'name': 'FLUX.1 dev 12B (4-bit), on this laptop', 'route': 'local',
+            'good': 'The bigger FLUX.1. The slowest, about 7 min per image, and it fills the laptop\'s memory. Starts from a seed image.'},
 }
 LOCAL_MODELS = [k for k, m in MODELS.items() if m['route'] == 'local']
 MODEL_SETTINGS = BASE / 'app-models.json'    # {"local_only": bool}

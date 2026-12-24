@@ -305,7 +305,7 @@ function drawSummary() {
 
 // Folder endings per model (scripts/app.py model_end), so a batch's model shows in Explorer too.
 const FOLDER_END = { cloudflare: '-flux', klein: '-flux-local', zimage: '-zimage', playground: '-playground',
-  dreamshaper: '-dreamshaper', juggernaut: '-juggernaut', zavychroma: '-zavychroma', animagine: '-animagine' };
+  dreamshaper: '-dreamshaper', juggernaut: '-juggernaut', zavychroma: '-zavychroma', animagine: '-animagine', dev: '-dev' };
 // The style whose default model "Made with" picks: the one style of this run (none for several).
 function runStyle() {
   return state.styles.length === 1 ? state.styles[0] : '';
