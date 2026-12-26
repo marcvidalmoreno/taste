@@ -16,7 +16,8 @@ All of them decode with VAEDecodeTiled (512 tiles): a full 1024 px decode ran ou
 Not run alone for images: codex_run.py gen --route local --model <m> calls make() (the web app sets TASTE_ROUTE=local
 and TASTE_MODEL for its runs), so styles, mixes, batches, remixes and variations work unchanged.
 ComfyUI starts by itself, hidden, when it isn't running (ensure_running). free() unloads its models; the web app
-calls it after a local run and before a local text job, so ComfyUI and Ollama never hold memory at once.
+calls it after a local run, and a local text job calls make_room() (wait for ComfyUI's images, then free), so ComfyUI
+and Ollama never hold memory at once.
 
   .venv/Scripts/python -I scripts/local_run.py speed     # seconds per image, per model, from runs.csv
   .venv/Scripts/python -I scripts/local_run.py free      # unload ComfyUI's models now
@@ -268,6 +269,83 @@ def free(quiet=False):
     except Exception as e:
         quiet or print(f'could not unload ComfyUI models: {e}', file=sys.stderr)
         return False
+
+
+QUEUE_WAIT = 600    # s a local text job waits for ComfyUI's images (26 Dec 2026); the app asks less when a page waits
+STUCK = 60          # jobs pending and none running for this long: ComfyUI's worker has crashed
+UNLOAD_WAIT = 45    # /free answers before the unload has happened (about 27 s measured)
+HOLDS = 2 * 1024 ** 3   # under this, ComfyUI's models are out of the graphics memory
+POLL = 2
+
+
+def jobs():
+    """(running, pending) from ComfyUI's queue, whichever app sent them."""
+    q = json.loads(call('/queue', timeout=10))
+    return len(q['queue_running']), len(q['queue_pending'])
+
+
+def busy():
+    try:
+        return any(jobs())
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def refused(e):
+    return isinstance(getattr(e, 'reason', None), ConnectionRefusedError)
+
+
+def holding():
+    """True while ComfyUI still holds graphics memory."""
+    try:
+        return json.loads(call('/system_stats', timeout=10))['devices'][0]['torch_vram_total'] >= HOLDS
+    except OSError as e:
+        return not refused(e)   # slow to answer while it unloads: still holding
+    except (ValueError, KeyError, IndexError):
+        return False
+
+
+def wait_idle(limit=QUEUE_WAIT, on_wait=None, stop=lambda: False, start=None):
+    """Waits while ComfyUI has a job running or pending. It only looks: the job may be another app's. Returns '' when
+    ComfyUI is free, off or not answering (or stop() says so), else why the wait ends, in plain words."""
+    start, stuck, seen = start or time.time(), None, False
+    while not stop():
+        try:
+            running_now, pending = jobs()
+        except (OSError, ValueError, KeyError) as e:
+            if not seen or refused(e):
+                return ''
+            running_now, pending = 1, 0   # busy a moment ago, slow to answer now: still busy
+        if not running_now and not pending:
+            return ''
+        if not seen and on_wait:
+            on_wait()
+        seen, now = True, time.time()
+        stuck = (stuck or now) if pending and not running_now else None
+        if stuck and now - stuck >= STUCK:
+            return 'ComfyUI takes jobs but no longer runs them. Restart ComfyUI.'
+        if now - start >= limit:
+            n = max(1, round(limit / 60))
+            return (f'ComfyUI is still making images after {n} minute{"s" if n > 1 else ""}. '
+                    'Try again when they are done; if it hangs, restart ComfyUI.')
+        time.sleep(POLL)
+    return ''
+
+
+def make_room(limit=QUEUE_WAIT):
+    """Before a local text model loads: wait for ComfyUI's images, unload its models, wait until the memory is back
+    (an image that starts meanwhile is waited for too). Returns '' to go on, else why not."""
+    start = time.time()
+    while True:
+        why = wait_idle(limit, start=start)
+        if why or not running():
+            return why
+        free(quiet=True)
+        until = time.time() + UNLOAD_WAIT
+        while time.time() < until and holding() and not busy():
+            time.sleep(POLL)
+        if not busy():
+            return ''
 
 
 def speed():

@@ -26,7 +26,8 @@ changed 25 Nov 2026 (Marc): it runs on this laptop.
   remixes, variations, contact sheets and ratings work unchanged. Runs log to `generated/codex/runs.csv` with
   route `local` and session `local:<model>`.
 - Local only (Models page): only these models run, and Ollama writes subjects and prompt rewrites
-  (`codex_text.py --local`). ComfyUI and Ollama never hold memory at once.
+  (`codex_text.py --local`). ComfyUI and Ollama never hold memory at once: a text job waits for
+  ComfyUI's images (any app's), asks it to unload and waits for the memory (`local_run.make_room`).
 
 ## FLUX dev (24 Dec 2026)
 - FLUX.1 [dev] 12B by Black Forest Labs, as city96's 4-bit file: the full and 8-bit versions are too big for this

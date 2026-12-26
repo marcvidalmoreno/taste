@@ -482,7 +482,8 @@ function drawChip() {
     link.href = job.exists ? batchHref(job.batch) : '#/';
     link.title = runTitle(job) + (job.current?.subject ? `\nNow: ${job.current.subject}` : '');
     link.querySelector('.label').replaceChildren(
-      job.dry_run ? 'Dry run…' : busy ? 'Writing subjects…' : `Making ${doing} of ${job.expected.length}`,
+      job.dry_run ? 'Dry run…' : job.phase?.startsWith('Waiting for ComfyUI') ? 'Waiting for ComfyUI…'
+        : busy ? 'Writing subjects…' : `Making ${doing} of ${job.expected.length}`,
       h('span', { class: 'muted' }, `${busy ? '' : now}${failed} · ${clock(Date.now() / 1000 - job.started)}${queued}${job.pausing ? ' · pausing' : ''}`));
   } else if (job.hold?.paused) {
     link.href = '#/';

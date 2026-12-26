@@ -801,9 +801,12 @@ def style_file(key):
 
 LOCAL_TEXT = ('subjects', 'rewrite')   # the text jobs a local model can write (Local only, 25 Nov 2026)
 CHATGPT_ONLY = 'uses ChatGPT tokens – turn off Local only'
+# A local text job may first wait for ComfyUI's images (local_run.make_room): 10 min plus the writing. A browser drops a
+# request after about 5 min, so a button's job waits 3 min at most and says why it gave up.
+LOCAL_TIMEOUT, PAGE_WAIT = 1000, 180
 
 
-def text_job(*args):
+def text_job(*args, wait=None):
     """scripts/codex_text.py (Codex writes subjects or a prompt; ~15 s). Raises ApiError with Codex's reason.
     Local only: subjects and rewrites go to the local Ollama model (--local); the rest is refused."""
     import subprocess
@@ -813,7 +816,9 @@ def text_job(*args):
             raise ApiError(409, CHATGPT_ONLY)
         extra.append('--local')
     cmd = [PY, '-I', str(ROOT / 'scripts' / 'codex_text.py'), *args] + extra
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=320)
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                       env={**os.environ, 'TASTE_COMFY_WAIT': str(wait)} if wait else None,
+                       timeout=LOCAL_TIMEOUT if '--local' in extra else 320)
     if r.returncode or not r.stdout.strip().startswith('{'):
         raise ApiError(502, (r.stderr or r.stdout).strip().splitlines()[-1][:300] if (r.stderr or r.stdout).strip()
                        else ('The local model' if '--local' in extra else 'Codex') + ' gave no answer')
@@ -964,11 +969,15 @@ def auto_title(batch, depth=0):
         cmd.append('--dry-run')
     r, out = None, {}
     try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=320)
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                           timeout=LOCAL_TIMEOUT)
         out = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip().startswith('{') else {}
     except (OSError, ValueError, subprocess.TimeoutExpired):
         pass
     got = clean(out.get('title'), 60)
+    if not got and r is not None and 'ComfyUI' in r.stderr:   # ComfyUI busy or stuck: not this batch's fault
+        _NAME_BACKOFF[0] = time.time() + 900
+        return False
     if not got:
         _NAME_FAILED[batch] = _NAME_FAILED.get(batch, 0) + 1
         if r is not None and ('no local text model' in r.stderr or 'is not running' in r.stderr):
@@ -1459,6 +1468,16 @@ def wait_for_subject_writer(spec, say):
             raise RuntimeError('stopped before the first image')
 
 
+def comfy_wait(say):
+    """In a run, before the local model writes: wait for ComfyUI's images, saying so, with Stop still working."""
+    def show():
+        CUR['phase'] = 'Waiting for ComfyUI to finish an image'
+        say(CUR['phase'])
+    why = local_run.wait_idle(on_wait=show, stop=lambda: CUR.get('cancel'))
+    if why or CUR.get('cancel'):
+        raise RuntimeError(why or 'stopped before the first image')
+
+
 # The queue holds instead of failing every run in turn (23 Nov 2026): a script that doesn't compile (a session
 # mid-edit) made ten queued runs fail in a second each, one error toast per run. Two holds:
 # - auto: some scripts/*.py doesn't compile. Checked before each run; lifts by itself once it compiles again.
@@ -1597,6 +1616,8 @@ def launch(spec):
                 have = shared[:spec['n']]
                 say(f'same subjects as the other models of this batch: {style_file(st).get("name", st)}')
             if len(have) < spec['n']:
+                if local_only() and not DRY_RUN:
+                    comfy_wait(say)
                 CUR['phase'] = f'{"The local model" if local_only() else "Codex"} is writing subjects for {style_file(st).get("name", st)}'
                 say(CUR['phase'])
                 have += text_job('subjects', '--style', st, '--n', str(spec['n'] - len(have)),
@@ -4014,7 +4035,7 @@ class Handler(BaseHTTPRequestHandler):
         style_file(str(body.get('style', '')))
         n = max(1, min(12, int(body.get('n') or 4)))
         return text_job('subjects', '--style', body['style'], '--n', str(n), '--hint', clean(body.get('hint'), 200),
-                        *(['--wild'] if body.get('experimental') else []))
+                        *(['--wild'] if body.get('experimental') else []), wait=PAGE_WAIT)
 
     def post_text_rewrite(self):
         """Codex rewrites an image prompt: {prompt, change, keep: [...]}. About 15 s.
@@ -4025,7 +4046,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, 'say what should change')
         keep = ', '.join(k for k in body.get('keep') or [] if k in KEEPABLE)
         if prompt:
-            return text_job('rewrite', '--prompt', prompt, '--change', change, '--keep', keep)
+            return text_job('rewrite', '--prompt', prompt, '--change', change, '--keep', keep, wait=PAGE_WAIT)
         img = source_image(str(body.get('batch', '')), str(body.get('file', '')))
         style = str(body.get('style') or '')
         style = style if re.fullmatch(r'[\w-]+', style) and (ROOT / 'taste' / 'styles' / f'{style}.json').is_file() else ''

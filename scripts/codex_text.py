@@ -22,8 +22,8 @@ Usage (from the project root):
         # a 2-4 word title from what the batch shows (21 Dec 2026); always the local model, never Codex; {"title": "..."}
   add --dry-run to any of them: no Codex call, a stand-in answer at once (for trying the web app)
   add --local to subjects, rewrite (with --prompt) or compose: a local Ollama model writes it instead of Codex, no
-        tokens (the web app's "Local only", 25 Nov 2026). ComfyUI's models are unloaded first and Ollama is called with
-        keep_alive 0, so the two never hold the laptop's shared memory at once. Model: TASTE_TEXT_MODEL, else the
+        tokens (the web app's "Local only", 25 Nov 2026). It waits for ComfyUI's images, unloads its models and calls
+        Ollama with keep_alive 0, so the two never hold the laptop's shared memory at once. Model: TASTE_TEXT_MODEL, else the
         first of LOCAL_TEXT_MODELS that Ollama has.
 
 Prints one JSON object on stdout: {"subjects": [...]}, {"prompt": "...", "summary": "..."} or, for style,
@@ -35,7 +35,7 @@ The taste stays with Claude Code: these jobs read taste/styles/*.json and taste/
 One fresh `codex exec` per job, read-only sandbox, in an empty folder (generated/codex/.text/), low reasoning:
 about 10-30 s. One line per job goes to generated/codex/text-runs.csv (git-ignored).
 """
-import argparse, csv, datetime, json, random, re, shutil, subprocess, sys, time
+import argparse, csv, datetime, json, os, random, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -230,7 +230,6 @@ def local_model():
                 continue
         else:
             sys.exit('Ollama is not running and did not start')
-    import os
     want = os.environ.get('TASTE_TEXT_MODEL')
     for m in ([want] if want else []) + LOCAL_TEXT_MODELS:
         if m in have:
@@ -239,13 +238,18 @@ def local_model():
 
 
 def ask_local(task, text):
-    """One Ollama call, JSON answer, keep_alive 0 (unloads right after). ComfyUI's models are unloaded first."""
+    """One Ollama call, JSON answer, keep_alive 0 (unloads right after). First ComfyUI finishes its images and unloads
+    its models (local_run.make_room); TASTE_COMFY_WAIT shortens how long that may take, in seconds."""
+    why, start = '', time.time()
     try:
         sys.path.insert(0, str(ROOT / 'scripts'))
         import local_run
-        local_run.free(quiet=True)
+        why = local_run.make_room(int(os.environ.get('TASTE_COMFY_WAIT') or local_run.QUEUE_WAIT))
     except Exception:
         pass
+    if why:
+        log(f'{task} (local)', round(time.time() - start), False)
+        sys.exit(why)
     model = local_model()
     start = time.time()
     try:
