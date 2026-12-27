@@ -271,6 +271,7 @@ function failReason(r = {}, route = 'codex') {
     if (r.code === 'filter') return ["Blocked by FLUX's filter too", "Cloudflare's rules refused it as well. Change the prompt (Remix) or keep it for the local route."];
     return ['FLUX gave no image', 'A retry usually works.'];
   }
+  if (r.code === 'limit' && r.daily) return ["Codex's daily image limit is used up", 'Not about the image, and separate from the five-hour and weekly limits. It starts again by itself after the reset.'];
   if (r.code === 'limit') return ['Codex hit its usage limit', 'Not about the image: retry after the limit resets, or Resume all on Batches.'];
   if (r.code === 'filter') return [
     'Blocked by the safety filter' + (r.about ? ` (${r.about})` : ''),

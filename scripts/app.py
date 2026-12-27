@@ -1062,6 +1062,11 @@ def kind_of_batch(batch, images, rec):
     return 'variations' if seed_file(batch) else 'batch'   # older folders: no run.json to say more
 
 
+def daily_image_limit(text):
+    """True when a log shows Codex's 24-hour image limit, not the five-hour or weekly one (27 Dec 2026)."""
+    return bool(re.search(r'image generation failed[^\n]*usage_limit_reached[^\n]*limit_window_minutes\W+1440\b', text))
+
+
 def failure_reason(batch, name):
     """Why Codex made no image, read from its log (23 Nov 2026): {code: limit | filter | timeout | unknown, stage, about}.
     The filter says at which stage it refused: input (the prompt) or output (the finished image)."""
@@ -1069,7 +1074,7 @@ def failure_reason(batch, name):
     p = BASE / batch / f'{name}.codex.log'
     t = p.read_text(encoding='utf-8', errors='replace') if p.is_file() else ''
     if 'usage limit' in t:
-        return {'code': 'limit'}
+        return {'code': 'limit', 'daily': daily_image_limit(t)}
     if 'moderation_blocked' in t or 'safety system' in t:
         stage = re.search(r'moderation_stage\W+(\w+)', t)
         about = re.search(r'safety_violations=\[([^\]]*)\]', t)
@@ -1132,7 +1137,8 @@ def unmade_images(batch, have):
         if log.is_file():
             text = log.read_text(encoding='utf-8', errors='replace')
             if 'usage limit' in text:
-                why = "Cloudflare's free images for today ran out" if 'Cloudflare' in text else 'Codex hit its usage limit'
+                why = "Cloudflare's free images for today ran out" if 'Cloudflare' in text else \
+                    "Codex's daily image limit is used up" if daily_image_limit(text) else 'Codex hit its usage limit'
             break
     return names, why
 
@@ -1182,7 +1188,8 @@ def all_limit_stopped():
         if names:
             rec = run_record(p.name)
             out.append({'batch': p.name, 'title': rec.get('title') or p.name, 'kind': rec.get('kind'),
-                        'started': rec.get('started', ''), 'names': names})
+                        'started': rec.get('started', ''), 'names': names,
+                        'daily': any(failure_reason(p.name, n).get('daily') for n in names)})
     return sorted(out, key=lambda b: (b['started'], b['batch']))
 
 
@@ -1197,8 +1204,12 @@ _MONTHS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct',
 def limit_reset_at(text, written):
     """When Codex said to try again, in epoch seconds, read from its message: 'try again at 4:24 PM' (that time on
     the day the message was written, or the next day if it had passed), with a date ('Dec 25th, 2026 2:03 AM',
-    '2:03 AM on 25 Dec') or 'try again in 3 hours 5 minutes'. None when the message gives no time."""
+    '2:03 AM on 25 Dec') or 'try again in 3 hours 5 minutes'. The image tool's error gives the time itself
+    ("resets_at", 27 Dec 2026). None when the message gives no time."""
     import datetime as dt
+    exact = re.findall(r'usage_limit_reached[^\n]*?resets_at\W+(\d{10})\b', text)
+    if exact:
+        return float(exact[-1])
     hits = re.findall(r'try again (at|in) ([^\n]+)', text, re.I)
     if not hits:
         return None

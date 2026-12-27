@@ -807,6 +807,32 @@ def test_new_style_palette_grows_when_the_notes_ask(page, watch):
     watch.assert_clean('new style, more colours')
 
 
+def test_daily_image_limit_says_so(page, watch):
+    """27 Dec 2026: Codex's daily image limit is named on Batches and on the batch, and the run starts again at the
+    reset time in the error (it was guessed as an hour later)."""
+    import json
+    import shutil
+    reset = int(time.time()) + 5 * 3600
+    folder = BASE / '2026-01-07-limit-images'
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'run.json').write_text(json.dumps({'kind': 'batch', 'title': folder.name, 'styles': ['quiet-meadow'], 'n': 2,
+                                                 'ratio': 'mixed', 'started': time.strftime('%Y-%m-%d %H:%M'), 'by': 'web app'}), encoding='utf-8')
+    (folder / 'subjects.json').write_text(json.dumps({'quiet-meadow': ['a lake at dawn', 'a field of rye']}), encoding='utf-8')
+    (folder / 'quiet-meadow-1.codex.log').write_text(
+        r'image generation failed: http 429 Too Many Requests: Some("{\"error\":{\"type\":\"usage_limit_reached\",'
+        r'\"message\":\"The usage limit has been reached\",\"resets_at\":%d,\"limit_window_minutes\":1440}}")' % reset, encoding='utf-8')
+    try:
+        go(page, '/')
+        page.wait_for_selector('.finish-bar:has-text("daily image limit")')
+        run = next(r for r in api(page, 'stopped')['runs'] if r['batch'] == folder.name)
+        assert abs(run['auto_at'] - reset) <= 180, (run['auto_at'], reset)
+        go(page, f'/batch/{folder.name}')
+        page.wait_for_selector('.finish-bar:has-text("daily image limit")')
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    watch.assert_clean('daily image limit')
+
+
 def test_auto_resume_after_limit(page, watch):
     """Auto-resume (19 Dec 2026): a run Codex's usage limit cut short says on Batches when it starts again, and
     queues again by itself once the time Codex gave has passed (no Resume all click)."""

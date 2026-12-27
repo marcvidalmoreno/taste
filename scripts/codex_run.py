@@ -79,12 +79,22 @@ def reset_at(path):
         return None
 
 
+def image_limit(raw):
+    """When Codex's daily image limit resets (epoch s), read from the error its image tool passes on (27 Dec 2026);
+    None when that is not what failed. Images have this 24-hour limit of their own: the five-hour and weekly
+    readings can be nearly empty while it is full, and Codex's session log does not show it."""
+    import re
+    m = re.search(r'image generation failed[^\n]*?usage_limit_reached[^\n]*?resets_at\W+(\d{10})\b[^\n]*?limit_window_minutes\W+1440\b', raw or '')
+    return int(m.group(1)) if m else None
+
+
 def limit_message(raw, session=None, now=None):
     """Plain words when a failed image was the Codex usage limit (21 Dec 2026), else '' (the caller keeps its own
     message). Codex's own data first (the session's rate_limits at 100 %), then the "try again at ..." in its
     output; the limit is spotted by that text too, because a failed attempt can leave no reading."""
     import re
-    when = reset_at(session) if session else None
+    daily = image_limit(raw)
+    when = datetime.datetime.fromtimestamp(daily) if daily else reset_at(session) if session else None
     text = re.search(r'try again (at [^.\n]+|in [^.\n]+)', raw or '', re.I)
     if not when and 'usage limit' not in (raw or '').lower():
         return ''
@@ -94,7 +104,8 @@ def limit_message(raw, session=None, now=None):
         stamp = f"resets at {when.strftime('%H:%M')}{day}"
     else:
         stamp = f'resets {text.group(1).strip()}' if text else 'resets later'
-    return f'Codex limit reached: {stamp}. The remaining images wait; Resume then.'
+    which = 'the daily image limit (separate from the five-hour and weekly ones) ' if daily else ''
+    return f'Codex limit reached: {which}{stamp}. The remaining images wait; Resume then.'
 
 
 def filter_message(raw):

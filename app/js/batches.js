@@ -86,7 +86,7 @@ async function drawStopped() {
       + `${at.toDateString() === new Date().toDateString() ? '' : ` on ${at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}`}, after Codex's limit resets.`;
   stoppedEl.replaceChildren(h('section', { class: 'finish-bar' },
     h('p', {},
-      h('strong', {}, `${plural(d.runs.length, 'run')} stopped when Codex hit its usage limit.`),
+      h('strong', {}, `${plural(d.runs.length, 'run')} stopped when ${d.runs.every((r) => r.daily) ? "Codex's daily image limit ran out" : 'Codex hit its usage limit'}.`),
       ` ${plural(n, 'image')} never made.${auto}`, h('br'),
       h('span', { class: 'muted small' }, `Same prompts and folders as before · about ${n * COST.minutes} min · ≈ `
         + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`)),

@@ -43,6 +43,23 @@ def test_limit_from_the_codex_text_when_no_reading(tmp_path):
     assert m.limit_message('', low) == ''
 
 
+IMAGE_LIMIT = (r'ERROR codex_core::tools::router: error=image generation failed: http 429 Too Many Requests: Some("{\"error\":'
+               r'{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached\",\"plan_type\":\"plus\",'
+               r'\"resets_at\":%d,\"eligible_promo\":null,\"limit_window_minutes\":1440,\"resets_in_seconds\":8951}}")')
+
+
+def test_daily_image_limit_is_its_own_limit(tmp_path):
+    """27 Dec 2026: images have a 24-hour limit of their own, full while the five-hour and weekly ones are nearly
+    empty. The message says which limit it is and when it resets, from the error Codex passes on."""
+    m = codex_run()
+    when = datetime.datetime(2026, 12, 27, 23, 52)
+    raw = IMAGE_LIMIT % int(when.timestamp())
+    out = m.limit_message(raw, session(tmp_path, 2.0, 12.0, 1798419551), now=when)
+    assert out == ('Codex limit reached: the daily image limit (separate from the five-hour and weekly ones) resets at 23:52. '
+                   'The remaining images wait; Resume then.'), out
+    assert 'daily' not in m.limit_message("You've hit your usage limit.", None)
+
+
 def test_other_failures_keep_their_message(tmp_path):
     m = codex_run()
     for raw in ('ERROR: moderation_blocked: safety system refused', 'TIMED OUT: codex exec ran over 900 s', ''):
