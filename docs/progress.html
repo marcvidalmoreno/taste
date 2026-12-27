@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>taste – progress, 8 Nov to 21 Dec 2026</title>
+	<title>taste – progress, 8 Nov to 27 Dec 2026</title>
 	<link rel="stylesheet" href="https://marcvidalmoreno.github.io/calma-design-system/design-system.css">
 	<style>
 		/* Page layout only, Calma tokens only. Project classes: tp- */
@@ -50,7 +50,7 @@
 	<main class="ds-shell" id="main">
 		<div class="ds-page-head">
 			<div>
-				<h1 class="ds-page-head-title">taste, 8 Nov to 21 Dec 2026</h1>
+				<h1 class="ds-page-head-title">taste, 8 Nov to 27 Dec 2026</h1>
 				<p class="ds-page-head-lede">From a rating script to an app that makes, steers and explains its images. What stands now, every report in one list, and the full history, newest first.</p>
 			</div>
 		</div>
@@ -59,43 +59,43 @@
 		<section class="tp-section ds-stack ds-stack--loose" id="now" aria-labelledby="now-title">
 			<div>
 				<h2 id="now-title">Now</h2>
-				<p class="tp-sub">State on Mon 21 Dec 2026. Image and rating counts are from 20 Dec.</p>
+				<p class="tp-sub">State on Sun 27 Dec 2026, evening.</p>
 			</div>
 
 			<div class="ds-callout ds-callout--success" role="note" id="check-callout">
 				<svg class="ds-callout-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m6.8 10.2 2.2 2.2 4.2-4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				<div class="ds-callout-body">
-					<p class="ds-callout-title">Regression check passing: 88 of 88 tests</p>
-					<p>Re-run on 21 Dec after three timeouts in the 04:28 run. The whole app is tested on fake data after every commit.</p>
+					<p class="ds-callout-title">Regression check passing: 145 of 145 tests</p>
+					<p>Last run on 27 Dec, 21:38. The whole app is tested on fake data after every commit.</p>
 				</div>
 			</div>
 
 			<div class="ds-grid ds-grid--sm">
 				<div class="ds-stat">
 					<p class="ds-stat-label">Styles</p>
-					<p class="ds-stat-value">34</p>
-					<p class="ds-stat-delta ds-stat-delta--up">+29 <span class="ds-visually-hidden">up </span>since 8 Nov</p>
+					<p class="ds-stat-value">26</p>
+					<p class="ds-stat-delta ds-stat-delta--up">+21 <span class="ds-visually-hidden">up </span>since 8 Nov</p>
 				</div>
 				<div class="ds-stat">
 					<p class="ds-stat-label">Image models</p>
-					<p class="ds-stat-value">9</p>
-					<p class="ds-stat-delta ds-stat-delta--flat">7 on this laptop, 2 online</p>
+					<p class="ds-stat-value">10</p>
+					<p class="ds-stat-delta ds-stat-delta--flat">8 on this laptop, 2 online</p>
 				</div>
 				<div class="ds-stat">
 					<p class="ds-stat-label">Images made</p>
-					<p class="ds-stat-value">~6,350</p>
-					<p class="ds-stat-delta ds-stat-delta--flat">About 1,650 rated (26 %)</p>
+					<p class="ds-stat-value">~8,630</p>
+					<p class="ds-stat-delta ds-stat-delta--flat">About 2,540 rated (29 %)</p>
 				</div>
 				<div class="ds-stat">
 					<p class="ds-stat-label">Commits</p>
-					<p class="ds-stat-value">234</p>
-					<p class="ds-stat-delta ds-stat-delta--flat">23 working days in 7 weeks</p>
+					<p class="ds-stat-value">263</p>
+					<p class="ds-stat-delta ds-stat-delta--flat">28 working days in 7 weeks</p>
 				</div>
 			</div>
 
 			<figure class="ds-figure tp-chart" id="weekly">
-				<figcaption class="ds-figure-caption"><strong>One week did half the work: 23 to 29 Nov, 113 of 234 commits</strong>Commits per week, Monday to Sunday. This week has only one day so far.</figcaption>
-				<svg id="weekly-svg" viewBox="0 0 640 230" role="img" aria-label="Bar chart of commits per week. 23 to 29 Nov peaks at 113 commits; 30 Nov to 6 Dec had none; 14 to 20 Dec had 35."></svg>
+				<figcaption class="ds-figure-caption"><strong>One week did over 40 % of the work: 23 to 29 Nov, 113 of 263 commits</strong>Commits per week, Monday to Sunday.</figcaption>
+				<svg id="weekly-svg" viewBox="0 0 640 230" role="img" aria-label="Bar chart of commits per week. 23 to 29 Nov peaks at 113 commits; 30 Nov to 6 Dec had none; the last two weeks had 35 each."></svg>
 				<div class="tp-tip" id="weekly-tip" hidden></div>
 				<details>
 					<summary>Show as a table</summary>
@@ -112,17 +112,17 @@
 			<div class="ds-grid ds-grid--cols-2">
 				<section class="ds-card" aria-labelledby="latest-title">
 					<header class="ds-card-header">
-						<h3 class="ds-card-title" id="latest-title">Latest, 20 Dec evening and 21 Dec</h3>
-						<p class="ds-card-meta">11 commits, mostly polish after the queue manager</p>
+						<h3 class="ds-card-title" id="latest-title">Latest, 21 to 27 Dec</h3>
+						<p class="ds-card-meta">35 commits: fewer choices, clearer batches</p>
 					</header>
 					<div class="ds-card-body">
 						<ul class="tp-list">
-							<li>Removing a batch's last picture takes the empty batch off Batches once Undo runs out.</li>
-							<li>Codex usage-limit failures say so in plain words, with the reset time.</li>
-							<li>Redo, fix the body now works in the Gallery large view too.</li>
-							<li>Remix of an image with no style gets a Style picker.</li>
-							<li>Pause and Run wait for the image's record before stopping, so a fresh picture never shows "no style".</li>
-							<li>Run status has its own row under the menu; small fixes to buttons and checkboxes.</li>
+							<li>Every batch has its own short title, and you can type your own.</li>
+							<li>One Up button: an Up also makes the image an example of its style.</li>
+							<li>Moves in Remix add one twist on top of the style.</li>
+							<li>Rare pages and actions sit under More.</li>
+							<li>Style name and published icon on the picture in the Gallery and the large view.</li>
+							<li>FLUX dev, a slow new model on this laptop.</li>
 						</ul>
 					</div>
 				</section>
@@ -155,7 +155,8 @@
 						<tr><th scope="col">Report</th><th scope="col">What it answers</th><th scope="col">Kind</th><th scope="col" class="ds-num">Date</th><th scope="col">Where</th></tr>
 					</thead>
 					<tbody>
-						<tr><th scope="row"><a href="../generated/e2e/e2e.log">Regression check log</a></th><td>Did the last commit break anything? Rewritten after every commit.</td><td>Check</td><td class="ds-num tp-when">21 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="../generated/e2e/e2e.log">Regression check log</a></th><td>Did the last commit break anything? Rewritten after every commit.</td><td>Check</td><td class="ds-num tp-when">27 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
+						<tr><th scope="row"><a href="../generated/2026-12-27-weekly-email.md">Weekly email, 21 to 27 Dec</a></th><td>The week in a few lines.</td><td>Summary</td><td class="ds-num tp-when">27 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
 						<tr><th scope="row"><a href="../generated/2026-12-20-weekly-email.md">Weekly email, 14 to 20 Dec</a></th><td>The week in four lines.</td><td>Summary</td><td class="ds-num tp-when">20 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
 						<tr><th scope="row"><a href="../generated/ux/report.html">UX review of my usage</a></th><td>Where the app gets in the way: dead and repeated clicks, waits, errors.</td><td>Usage report</td><td class="ds-num tp-when">20 Dec</td><td><span class="ds-tag">Laptop only</span></td></tr>
 						<tr><th scope="row"><a href="mockups/2026-12-20-queue-manager.html">Queue manager</a></th><td>One row per run with one Pause / Resume / Run button.</td><td>Mockup</td><td class="ds-num tp-when">20 Dec</td><td><span class="ds-tag ds-tag--accent">Public</span></td></tr>
@@ -189,15 +190,35 @@
 			<div id="history-body">
 
 			<details class="tp-week" open>
-				<summary><h3>Week of 21 Dec</h3><span class="tp-count">6 commits so far</span></summary>
-				<h4>Mon 21 Dec <small>· polish after the queue manager</small></h4>
+				<summary><h3>Week of 21 to 27 Dec</h3><span class="tp-count">35 commits</span></summary>
+				<h4>Mon 21 Dec <small>· batches get names · 15 commits</small></h4>
 				<ul>
-					<li>Opening a batch writes back a picture's missing record, so a hand edit can no longer leave a picture with "no style".</li>
-					<li><strong>Redo, fix the body</strong> in the Gallery large view too, shown as soon as Down is pressed.</li>
-					<li>Test for dropping and pasting pictures (the 9th is refused, 768 px with 8 pictures).</li>
-					<li>Log window: Stop the same size as the big Pause button, right next to it.</li>
-					<li><strong>Codex usage-limit failures</strong> say so in plain words, with the reset time, not an exit code.</li>
-					<li>Removing a batch's last picture takes the empty batch off Batches once Undo runs out; running or queued batches stay.</li>
+					<li><strong>Batch titles:</strong> every batch gets a short title from what is in it, written on this laptop. Click a title to type your own.</li>
+					<li><strong>Moves in Remix:</strong> a row of picture cards, each adding one twist on top of the style.</li>
+					<li>"One image" is gone from New run: a batch of one style covers it.</li>
+					<li>Codex usage-limit failures say so in plain words, with the reset time. Redo, fix the body works in the Gallery large view too.</li>
+					<li>This page rebuilt; an emptied batch leaves Batches; small fixes to the Log window and tests.</li>
+				</ul>
+				<h4>Tue 22 Dec <small>· fewer choices · 4 commits</small></h4>
+				<ul>
+					<li><strong>One Up button:</strong> an Up also makes the image an example of its style. Keep is gone, and examples take turns.</li>
+					<li><strong>Simpler screens:</strong> rare pages and actions sit under More, New run has number buttons, and Ignore is gone.</li>
+					<li>Blocked images on Batches: open the batch at the blocked tile, or retry with ChatGPT.</li>
+				</ul>
+				<h4>Wed 23 Dec <small>· the large view · 11 commits</small></h4>
+				<ul>
+					<li><strong>Style name and published icon on the picture</strong>, and your thumb shows in full screen.</li>
+					<li>Every style and batch name in the large view's side panel is a link.</li>
+					<li><strong>Cheaper Codex runs:</strong> each job picks its model, and the log keeps model and credits.</li>
+					<li>Remove shows one message with Undo last. A safety-filter block says so in words.</li>
+					<li>Fixes: Loose and Wild remixes keep the scene, and emptied batches no longer stay as blank pages.</li>
+				</ul>
+				<h4>24 to 27 Dec <small>· models and limits · 5 commits</small></h4>
+				<ul>
+					<li><strong>FLUX dev</strong>, a new local model: slow, about 7 min per image, with its wait shown before you start.</li>
+					<li>Local writing waits for ComfyUI to finish an image instead of crashing it, and says so.</li>
+					<li>The On / Off switch on Styles moves at the click.</li>
+					<li><strong>Codex's daily image limit</strong> is named, with its real reset time.</li>
 				</ul>
 			</details>
 
@@ -327,7 +348,7 @@
 
 			<details class="tp-week">
 				<summary><h3>Where this is going</h3><span class="tp-count">the ideas of 15 Nov, and what became of them</span></summary>
-				<p>By 21 Dec: thumbs steer a style's next runs at once (21 Nov), styles can be forked and remixed (24–25 Nov), New style from images turns a few pictures into a style (21 Nov), anyone can start from the public gallery's starter kit (23 Nov), and Merge… crosses 2 to 4 styles into a new one (20 Dec). The copy check on every image and crossing two styles inside one image are still open.</p>
+				<p>By 27 Dec: thumbs steer a style's next runs at once (21 Nov), styles can be forked and remixed (24–25 Nov), New style from images turns a few pictures into a style (21 Nov), anyone can start from the public gallery's starter kit (23 Nov), and Merge… crosses 2 to 4 styles into a new one (20 Dec), and looks with a bigger share of Ups weigh more in the next runs (22 Dec). The copy check on every image and crossing two styles inside one image are still open.</p>
 				<ul>
 					<li><strong>Reasons become rules.</strong> The "why" next to each rating is the richest signal. Repeated reasons can become avoid-list entries without waiting for a full distil.</li>
 					<li><strong>Looks that earn their place.</strong> Show the looks that get kept more often, while still trying the others now and then: explore, then exploit.</li>
@@ -355,7 +376,7 @@
 			{ label: '30 Nov', name: '30 Nov to 6 Dec', n: 0, what: 'Pause' },
 			{ label: '7 Dec', name: '7 to 13 Dec', n: 5, what: 'README and gallery badges' },
 			{ label: '14 Dec', name: '14 to 20 Dec', n: 35, what: 'Usage log, Merge…, queue manager' },
-			{ label: '21 Dec', name: '21 Dec (so far)', n: 6, what: 'Polish and plain-words errors' }
+			{ label: '21 Dec', name: '21 to 27 Dec', n: 35, what: 'Batch titles, Moves, one Up button, FLUX dev' }
 		];
 		(function () {
 			var NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('weekly-svg');
@@ -373,7 +394,7 @@
 				if (w.n > 0) el('path', { 'class': 'tp-bar ds-series-1', d: 'M' + x + ',' + B + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y + ' ' + (x + bw) + ',' + (y + r) + 'V' + B + 'Z' });
 				else svg.appendChild(document.createComment('no bar'));
 				el('text', { 'class': 'ds-chart-text', x: cx, y: B + 18, 'text-anchor': 'middle' }, w.label);
-				if (w.n === 113 || w.n === 0 || i === WEEKS.length - 1) el('text', { 'class': 'ds-chart-text', x: cx, y: y - 6, 'text-anchor': 'middle' }, i === WEEKS.length - 1 ? w.n + ' so far' : w.n);
+				if (w.n === 113 || w.n === 0 || i === WEEKS.length - 1) el('text', { 'class': 'ds-chart-text', x: cx, y: y - 6, 'text-anchor': 'middle' }, w.n);
 				function show() {
 					var box = svg.getBoundingClientRect(), fb = fig.getBoundingClientRect(), s = box.width / 640;
 					tip.innerHTML = '<strong></strong><span></span>';
@@ -399,7 +420,7 @@
 
 		// Copy text and Open in my mail app send the History section.
 		(function () {
-			var subject = 'taste – progress, 8 Nov to 21 Dec 2026';
+			var subject = 'taste – progress, 8 Nov to 27 Dec 2026';
 			function text() {
 				var body = document.getElementById('history-body');
 				var shut = [].slice.call(body.querySelectorAll('details:not([open])'));
