@@ -62,6 +62,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import rate  # noqa: E402  (shared paths and the one writer of ratings.csv)
 import examples  # noqa: E402  (which images go along as examples of a style, and whose turn is next)
 import cf_run  # noqa: E402  (the Cloudflare route: FLUX on the free daily allowance, docs/cloudflare-route.md)
+import image_day  # noqa: E402  (Codex's daily image limit: images in this window, about how many fit)
 import codex_models  # noqa: E402  (which Codex model each job uses, and what it costs)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
 
@@ -747,8 +748,21 @@ def allowance():
             'week_images': week, 'week_start': start.isoformat(timespec='minutes') if resets else None,
             'week_per_image': cost['plain'][0], 'five_per_image': cost['plain'][1:],
             'remix_cost': {'week': cost['remix'][0], 'five': cost['remix'][1:]}, 'dry_run': DRY_RUN, 'queued_images': queued,
+            'image_day': image_limit_now(),
             'cloudflare': cf_run.today(),   # FLUX's free day: connected, images today and left (an estimate)
             'local': {'speed': local_run.speed(), 'local_only': local_only()}}   # seconds per image per local model
+
+
+def image_limit_now():
+    """Codex's daily image limit for the meter and the warnings (28 Dec 2026): image_day.state, plus the ChatGPT images
+    already on their way (queued, and the rest of the run going), which take their share first."""
+    going = 0
+    with _QLOCK:
+        for s in QUEUE:
+            going += len(s.get('expected') or []) if (s.get('route') or 'codex') == 'codex' else 0
+        if CUR.get('running') and (CUR.get('route') or 'codex') == 'codex' and CUR.get('batch'):
+            going += sum(not (BASE / CUR['batch'] / f'{n}.png').exists() for n in CUR.get('expected') or [])
+    return {**image_day.state(runs_rows()), 'going': going}
 
 
 def source_image(batch, file):
@@ -1188,7 +1202,7 @@ def all_limit_stopped():
         if names:
             rec = run_record(p.name)
             out.append({'batch': p.name, 'title': rec.get('title') or p.name, 'kind': rec.get('kind'),
-                        'started': rec.get('started', ''), 'names': names,
+                        'started': rec.get('started', ''), 'names': names, 'route': rec.get('route') or 'codex',
                         'daily': any(failure_reason(p.name, n).get('daily') for n in names)})
     return sorted(out, key=lambda b: (b['started'], b['batch']))
 
@@ -3446,6 +3460,7 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/moves'): 'get_moves',
         ('POST', 'api/run'): 'post_run',
         ('GET', 'api/stopped'): 'get_stopped',
+        ('GET', 'api/image-limit'): 'get_image_limit',
         ('POST', 'api/resume-all'): 'post_resume_all',
         ('POST', 'api/preview'): 'post_preview',
         ('POST', 'api/stop'): 'post_stop',
@@ -3925,6 +3940,9 @@ class Handler(BaseHTTPRequestHandler):
         self.read_body()
         cf_run.forget_creds()
         return {'connected': False}
+
+    def get_image_limit(self):
+        return image_limit_now()
 
     def get_stopped(self):
         """Runs Codex's usage limit cut short, with what each still has to make (for "Resume all")."""

@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from progress import Progress, is_child  # noqa: E402
 import codex_models  # noqa: E402
+import image_day  # noqa: E402
 LOG = ROOT / 'generated' / 'codex' / 'runs.csv'
 CODEX = Path.home() / '.codex'
 HEADER = ['date', 'time', 'batch', 'name', 'mode', 'style', 'change', 'seed', 'ok', 'width', 'height',
@@ -322,6 +323,12 @@ def gen(a):
     print(json.dumps(dict(zip(HEADER[:18], row[:18]))))
     raw = (res.stdout or '') + '\n' + (res.stderr or '')
     known = '' if png.exists() else limit_message(raw, session) or filter_message(raw)
+    daily = None if png.exists() else image_limit(raw)
+    if daily:   # how many images fitted this time: the app's estimate learns from it (28 Dec 2026)
+        try:
+            image_day.record(daily)
+        except (OSError, ValueError) as e:
+            print(f'image limit not noted: {e}', file=sys.stderr)
     if prog:
         prog.ok(a.name) if png.exists() else prog.fail(a.name, known or f'Codex exit code {res.returncode}')
         prog.end()

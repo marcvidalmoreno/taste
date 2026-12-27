@@ -326,7 +326,7 @@ dialog.variations legend { font-weight: 600; margin-bottom: .25rem; }
 .cost { background: var(--surface); border-radius: var(--radius); padding: .8rem 1rem; }
 .cost p { margin-bottom: .4rem; }
 .cost p:last-child { margin-bottom: 0; }
-.cost .over { color: var(--almost); }
+.cost .over, .finish-bar .over { color: var(--almost); }
 .notice { border-left: 3px solid #8a8a8a; padding-left: .6rem; font-size: .88rem; }
 /* Made with: ChatGPT or FLUX (Cloudflare route, 23 Nov 2026) */
 .route-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin-bottom: .7rem;
@@ -343,6 +343,8 @@ dialog.variations legend { font-weight: 600; margin-bottom: .25rem; }
 .cf-connect .nr-row input { flex: 1 1 100%; margin: 0; }
 .meters { display: grid; gap: .35rem; margin-bottom: .6rem; }
 .meter { display: grid; grid-template-columns: 9rem 1fr 6rem; align-items: center; gap: .75rem; font-size: .88rem; }
+.image-day .meter { grid-template-columns: 7.5rem minmax(1.5rem, 1fr) 7.4rem; }
+.image-day .num { white-space: nowrap; }
 .meter .bar { height: 6px; background: #2e2e2e; border-radius: 3px; overflow: hidden; }
 .meter .bar i { display: block; height: 100%; background: #cfcfcf; border-radius: 3px; }
 .meter .bar { position: relative; }

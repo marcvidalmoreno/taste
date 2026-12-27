@@ -22,15 +22,56 @@ export async function allowance(fresh = false) {
 
 // A used-percentage meter: one thin bar, the number written next to it (never colour alone).
 // add: what this run would add (Remix): a hatched stretch after the used part, and "used → after %".
-export function meter(label, used, add = 0) {
+// num: other words than the percentage (the daily image limit counts images).
+export function meter(label, used, add = 0, num = '') {
   const pct = Math.max(0, Math.min(100, Number(used) || 0));
   const more = Math.max(0, Math.min(100 - pct, Number(add) || 0));
   return h('div', { class: 'meter' },
     h('span', {}, label),
     h('span', { class: 'bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct,
-                'aria-label': `${label}: ${pct} % used` }, h('i', { style: { width: pct + '%' } }),
+                'aria-label': `${label}: ${num || `${pct} % used`}` }, h('i', { style: { width: pct + '%' } }),
       more > 0 && h('i', { class: 'add', style: { left: pct + '%', width: more + '%' } })),
-    h('span', { class: 'num' }, more > 0 ? `${pct} → ${Math.round(pct + more)} %` : `${pct} % used`));
+    h('span', { class: 'num' }, num || (more > 0 ? `${pct} → ${Math.round(pct + more)} %` : `${pct} % used`)));
+}
+
+// ---------------------------------------------------------------- Codex's daily image limit (28 Dec 2026)
+// d: what scripts/image_day.py counts (GET api/image-limit, and image_day in the allowance): images made in this
+// 24-hour window, about how many fit (an estimate from the last stops, or null) and when it resets. It only informs.
+const clock = (s) => { const t = new Date(s * 1000); const hm = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return t.toDateString() === new Date().toDateString() ? hm : `${hm} on ${t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`; };
+const about = (x) => (x >= 20 ? Math.round(x / 10) * 10 : x);
+
+// [the meter, the line under the meters]
+function imageMeter(d) {
+  if (!d) return [];   // the server is older than this page
+  const resets = d.reset ? `resets ${clock(d.reset)}` : 'the 24 hours start with the next image';
+  if (d.used_up) return [meter('Images today', 100, 0, 'used up'), h('p', { class: 'small over' }, `Codex's daily image limit is used up, ${resets}.`)];
+  if (!d.cap) return [null, h('p', { class: 'muted small' }, `Images today: ${d.images}, ${resets}. Codex has a daily image limit but doesn't say how high.`)];
+  return [meter('Images today', Math.round((d.images / d.cap) * 100), 0, `${d.images} of about ${d.cap}`),
+    h('p', { class: 'muted small' }, `Images have a daily limit of their own: ${resets}. About ${d.cap} is the app's estimate; Codex doesn't say.`)];
+}
+
+// "57 images, about 30 left today. The rest would wait until 23:52." or '' when the run fits (or nobody can tell).
+export function imageWarning(d, n) {
+  if (!d || !n) return '';
+  const until = d.reset ? `until ${clock(d.reset)}` : 'about a day';
+  if (d.used_up) return `Codex's daily image limit is used up. ${n === 1 ? 'This image' : `These ${n} images`} would wait ${until}.`;
+  if (d.left == null || n <= d.left - d.going) return '';
+  const free = Math.max(0, d.left - d.going);
+  const after = d.going ? ' after the runs already waiting' : '';
+  return free ? `${plural(n, 'image')}, about ${about(free)} left today${after}. The rest would wait ${until}.`
+    : `${plural(n, 'image')}, probably none left today${after}. ${n === 1 ? 'It' : 'They'} would wait ${until}.`;
+}
+
+// The same line for a button that has no cost block (Resume all, Start again): it fills in once the count is read.
+let day = null;
+let dayAt = 0;
+export function imageNote(n) {
+  const el = h('span', { class: 'image-note small over', role: 'status' });
+  const fill = () => { const text = imageWarning(day, n); el.replaceChildren(...(text ? [h('br'), text] : [])); };
+  fill();
+  if (Date.now() - dayAt > 20_000) api('image-limit').then((d) => { day = d; dayAt = Date.now(); fill(); }).catch(() => {});
+  return el;
 }
 
 // a: GET /api/allowance (or {error}), n: images this run would make, extra: e.g. 'Codex writes subjects first: ~15 s each'
@@ -59,15 +100,20 @@ function costFor(a, n, m, { extra, compact, onRoute, seed }) {
   const add = ((a.queued_images || 0) + n) * per;
   const after = used == null ? null : used + add;
   const over = after != null && after > 100;
+  const wait = imageWarning(a.image_day, n);
+  const [dayMeter, dayLine] = imageMeter(a.image_day);
   return [
     h('p', { class: 'cost-main' },
       h('strong', {}, plural(n, 'image')),
       h('span', { class: 'muted' }, ` · about ${n * COST.minutes} min · ≈ ${(n * COST.fiveLow).toFixed(1)}–${(n * COST.fiveHigh).toFixed(1)} % of the five-hour window`)),
+    wait && h('p', { class: 'small over image-note' }, wait),
     extra && h('p', { class: 'muted small' }, extra),
-    !compact && (a.now ? h('div', { class: 'meters' },
-      meter('Five-hour window', a.now.five_hour), meter('This week', a.now.weekly),
-      h('p', { class: 'muted small' }, `Used, from Codex's own log as of ${a.now.as_of.slice(11)} on ${a.now.as_of.slice(0, 10)}.`))
-      : h('p', { class: 'small' }, `Allowance unknown: ${a.unknown_reason || 'no reading'}`)),
+    !compact && h('div', { class: 'meters image-day' },
+      a.now && [meter('Five-hour window', a.now.five_hour), meter('This week', a.now.weekly)],
+      dayMeter,
+      a.now ? h('p', { class: 'muted small' }, `The first two are from Codex's own log as of ${a.now.as_of.slice(11)} on ${a.now.as_of.slice(0, 10)}.`)
+        : h('p', { class: 'small' }, `Allowance unknown: ${a.unknown_reason || 'no reading'}`),
+      dayLine),
     h('p', { class: 'small' + (over ? ' over' : ' muted') }, weekLine(a, add, after, over))];
 }
 

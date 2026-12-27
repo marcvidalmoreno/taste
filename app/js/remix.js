@@ -4,7 +4,7 @@
 // "More options": read and edit the prompts first (Codex writes them, ~15 s each), or write them yourself.
 // wordDiff is also used by the style editor.
 import { api, allStyles, styles } from './api.js';
-import { allowance, meter, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
+import { allowance, meter, imageWarning, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
 
@@ -394,6 +394,7 @@ export async function openRemix(src) {
     });
     const five = a.now?.five_hour;
     const chat = st.models.includes('codex') ? n : 0;
+    const wait = imageWarning(a.image_day, chat);   // the daily image limit (28 Dec 2026)
     const add = chat * (a.remix_cost?.five?.[1] ?? COST.fiveHigh);
     const meters = chat && five != null && five >= 70 && h('div', { class: 'meters' },
       meter('Five-hour window', five, add), meter('This week', a.now.weekly, chat * (a.remix_cost?.week ?? a.week_per_image ?? 0.1)),
@@ -401,7 +402,7 @@ export async function openRemix(src) {
         ? 'This would bring the window close to full. FLUX or a laptop model is free.' : 'Shown because the window is over 70 % used.'));
     return h('section', { class: 'cost rx-cost', 'aria-label': 'Cost' },
       a.dry_run && h('p', { class: 'notice' }, 'Dry run: the app was started with --dry-run. Nothing will be generated or spent.'),
-      lines, meters);
+      lines, wait && h('p', { class: 'small over image-note' }, wait), meters);
   }
 
   // ------------------------------------------------------------ making it

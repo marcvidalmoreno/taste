@@ -3,7 +3,7 @@
 import { api } from './api.js';
 import { remixPictureButton } from './remix.js';
 import { job, onJob, KIND, nowAndNext, keepFocus, resumeAll } from './job.js';
-import { COST, MODELS, setModel, tryModel, tryPicker, isLocalOnly } from './cost.js';
+import { COST, imageNote, MODELS, setModel, tryModel, tryPicker, isLocalOnly } from './cost.js';
 import { h, thumbUrl, batchHref, blockedHref, batchTitle, shortDate, plural, showError, toast } from './ui.js';
 import { editableTitle } from './titles.js';
 
@@ -89,7 +89,8 @@ async function drawStopped() {
       h('strong', {}, `${plural(d.runs.length, 'run')} stopped when ${d.runs.every((r) => r.daily) ? "Codex's daily image limit ran out" : 'Codex hit its usage limit'}.`),
       ` ${plural(n, 'image')} never made.${auto}`, h('br'),
       h('span', { class: 'muted small' }, `Same prompts and folders as before · about ${n * COST.minutes} min · ≈ `
-        + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`)),
+        + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`),
+      imageNote(d.runs.reduce((s, r) => s + ((r.route || 'codex') === 'codex' ? r.names.length : 0), 0))),
     h('button', { class: 'small-btn', onClick: (e) => resume(e.currentTarget) }, `Resume all (${plural(n, 'image')})`)));
 }
 

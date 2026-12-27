@@ -6,7 +6,7 @@ import { openViewer, closeViewer, viewerHref } from './viewer.js';
 import { job, enqueueRun, KIND, startAgain, runNowButton } from './job.js';
 import { api as call } from './api.js';
 import { openStyleEdit } from './styleedit.js';
-import { COST, modelName, modelTag, tryModel, tryPicker, MODELS } from './cost.js';
+import { COST, imageNote, modelName, modelTag, tryModel, tryPicker, MODELS } from './cost.js';
 import { h, thumbUrl, batchHref, batchTitle, shortDate, plural, ratingForKey, markBadge, isTyping, showError, toast, zipUrl } from './ui.js';
 import { editableTitle } from './titles.js';
 
@@ -242,7 +242,8 @@ function finishBar(d) {
         : d.unmade_why ? `The run stopped early: ${d.unmade_why}.` : 'The run stopped before the end.',
       h('br'),
       h('span', { class: 'muted small' }, (resume ? 'Same prompts as the first run' : 'Same subjects and picks as the first run') + ` · about ${n * COST.minutes} min · ≈ `
-        + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`)),
+        + `${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`),
+      (d.run?.route || 'codex') === 'codex' && imageNote(n)),
     h('span', { class: 'try-row' },
       runNowButton((e) => again(d, e.currentTarget, { n, now: true }), { cls: 'secondary outline small-btn' }),
       h('button', { class: 'small-btn', onClick: (e) => again(d, e.currentTarget, { n }) }, `Start again (${plural(n, 'image')})`)));
