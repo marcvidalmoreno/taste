@@ -49,7 +49,10 @@
   "screen": "screens/rate-1-grid-fold-1440.png",
   "location": "app/app.css:213",
   "why": "Rating is the most repeated action in the app; small targets slow every tap (Fitts) and miss on touch or with a tremor.",
-  "fix": "Min-height 44 px for .mark-btn, .toast-close and nav links (padding, not larger type)."
+  "fix": "Min-height 44 px for .mark-btn, .toast-close and nav links (padding, not larger type).",
+  "status": "closed",
+  "commit": "df8ab54",
+  "recheck": "28 Dec 2026, fake-data copy, 1440 px: Up/Down/Publish under a tile 110x44, large-view thumbs 105x44, header links and More 44 tall, New run 82x44, toast close 44x44. Panel buttons in the large view (Publish, Remix, More: 34 px) go with H-005."
  },
  {
   "id": "F-005",
