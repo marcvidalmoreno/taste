@@ -84,11 +84,12 @@ export function openNewStyle({ onCreated } = {}) {
     h('header', {}, h('hgroup', {}, h('h3', {}, 'New style from images'),
       h('p', {}, 'Images that share a look you like: Codex writes the look in words, you check it, then make images in it'))),
     body, foot));
-  dlg.addEventListener('close', () => dlg.remove());
+  let ctrl;   // the Propose request while it is out: Cancel, Esc or × drop it
+  dlg.addEventListener('close', () => { ctrl?.abort(); dlg.remove(); });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && mainBtn && !mainBtn.disabled) { e.preventDefault(); mainBtn.click(); } });
   dlg.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
-    if (files.length && st.step === 1) { e.preventDefault(); add(files); }
+    if (files.length && st.step === 1 && !st.busy) { e.preventDefault(); add(files); }
   });
   document.body.append(dlg);
   dlg.showModal();
@@ -115,27 +116,49 @@ export function openNewStyle({ onCreated } = {}) {
 
   // ------------------------------------------------------------ step 1: the references
 
+  // The wait (UX review H-004 / F-003, 28 Dec 2026): Codex gives no progress signal, so the bar runs on a timer
+  // (towards 90 % by ~45 s, then it holds) with the elapsed seconds and the usual time beside it. What was sent can't
+  // change during the wait, so the fields are locked; Cancel is in the footer.
+  let wait;
+  function waitPanel() {
+    wait = { bar: h('i', {}), secs: h('span', { class: 'muted small' }) };
+    const panel = h('section', { class: 'ns-wait' },
+      h('p', { role: 'status' }, h('strong', {}, 'Codex is reading the images and writing the look')),
+      h('div', { class: 'ns-wait-bar', 'aria-hidden': 'true' }, wait.bar), wait.secs);
+    queueMicrotask(drawWait);
+    return panel;
+  }
+
+  function drawWait() {
+    if (!wait || !st.busy) return;
+    const t = st.busy;
+    wait.bar.style.width = `${Math.round(90 * (1 - Math.exp(-t / 20)))}%`;
+    wait.secs.textContent = t > 75 ? `${t} s · longer than usual, still working` : `${t} s · usually 30–60 s`;
+  }
+
   function stepOne() {
+    const busy = !!st.busy;
     const input = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true,
       onChange: (e) => { add(e.target.files); e.target.value = ''; } });
     const zone = h('div', { class: 'drop-zone' + (st.images.length ? ' has-images' : ''),
-      onDragover: (e) => { e.preventDefault(); zone.classList.add('is-over'); },
+      onDragover: (e) => { e.preventDefault(); if (!busy) zone.classList.add('is-over'); },
       onDragleave: () => zone.classList.remove('is-over'),
-      onDrop: (e) => { e.preventDefault(); zone.classList.remove('is-over'); add(e.dataTransfer.files); } },
+      onDrop: (e) => { e.preventDefault(); zone.classList.remove('is-over'); if (!busy) add(e.dataTransfer.files); } },
       st.images.map((src, i) => h('figure', { class: 'ref-tile' }, h('img', { src, alt: `Reference ${i + 1}` }),
-        h('button', { type: 'button', class: 'ref-remove', 'aria-label': `Remove reference ${i + 1}`,
+        h('button', { type: 'button', class: 'ref-remove', 'aria-label': `Remove reference ${i + 1}`, disabled: busy,
           onClick: () => { st.images.splice(i, 1); draw(); } }, '×'))),
-      st.images.length < MAX && h('button', { type: 'button', class: 'drop-add', onClick: () => input.click() },
+      st.images.length < MAX && h('button', { type: 'button', class: 'drop-add', disabled: busy, onClick: () => input.click() },
         h('strong', {}, st.images.length ? '+ Add another' : 'Choose images'),
         h('span', { class: 'muted small' }, st.images.length ? `up to ${MAX}` : `or drop them here, or paste a copied image · 1 to ${MAX}`)),
       input);
     return [
+      busy && waitPanel(),
       zone,
       h('p', { class: 'muted small' }, 'Two to eight images with one look in common work best: Codex keeps what they share. They stay on this laptop.'),
       h('label', { class: 'nr-label', for: 'ns-name' }, 'Name (optional: Codex suggests one)'),
-      h('input', { id: 'ns-name', maxlength: 60, value: st.name, placeholder: 'e.g. Twilight tales', onInput: (e) => { st.name = e.target.value; } }),
+      h('input', { id: 'ns-name', maxlength: 60, value: st.name, disabled: busy, placeholder: 'e.g. Twilight tales', onInput: (e) => { st.name = e.target.value; } }),
       h('label', { class: 'nr-label', for: 'ns-notes' }, 'What draws you to them? (optional)'),
-      h('textarea', { id: 'ns-notes', rows: 2, maxlength: 400, placeholder: 'e.g. the muted dusk colours, flat shapes, one small figure in a big space',
+      h('textarea', { id: 'ns-notes', rows: 2, maxlength: 400, disabled: busy, placeholder: 'e.g. the muted dusk colours, flat shapes, one small figure in a big space',
         onInput: (e) => { st.notes = e.target.value; } }, st.notes),
       isLocalOnly() && h('p', { class: 'notice small local-note' }, LOCAL_NOTE, ' ', h('a', { href: '#/models' }, 'Models page')),
     ];
@@ -145,7 +168,8 @@ export function openNewStyle({ onCreated } = {}) {
     mainBtn = h('button', { onClick: propose });
     queueMicrotask(drawFoot);
     const error = st.error && h('p', { class: 'ns-error', role: 'alert' }, h('span', { class: 'ns-error-icon', 'aria-hidden': 'true' }, '!'), h('span', {}, st.error));
-    return [error || h('span', { class: 'spacer' }), mainBtn];
+    const cancel = st.busy && h('button', { id: 'ns-cancel', class: 'secondary', onClick: () => ctrl?.abort() }, 'Cancel');
+    return [error || h('span', { class: 'spacer' }), cancel, mainBtn];
   }
 
   function drawFoot() {
@@ -153,26 +177,29 @@ export function openNewStyle({ onCreated } = {}) {
     mainBtn.disabled = !st.images.length || !!st.busy || isLocalOnly();
     mainBtn.title = isLocalOnly() ? LOCAL_NOTE : '';
     mainBtn.setAttribute('aria-busy', st.busy ? 'true' : 'false');
-    mainBtn.textContent = st.busy ? `Codex is looking at the images… ${st.busy} s` : st.error ? 'Try again' : 'Propose the style';
+    mainBtn.textContent = st.busy ? 'Proposing…' : st.error ? 'Try again' : 'Propose the style';
   }
 
   async function propose() {
     const t0 = Date.now();
     st.busy = 1;
     st.error = '';
-    foot.querySelector('.ns-error')?.replaceWith(h('span', { class: 'spacer' }));
-    drawFoot();
-    const tick = setInterval(() => { st.busy = Math.max(1, Math.round((Date.now() - t0) / 1000)); drawFoot(); }, 1000);
+    ctrl = new AbortController();
+    draw('#ns-cancel');
+    const tick = setInterval(() => { st.busy = Math.max(1, Math.round((Date.now() - t0) / 1000)); drawWait(); }, 1000);
     try {
-      st.proposal = await api('style/new/propose', { method: 'POST', body: { images: st.images, name: st.name, notes: st.notes } });
+      st.proposal = await api('style/new/propose', { method: 'POST', body: { images: st.images, name: st.name, notes: st.notes }, signal: ctrl.signal });
       st.style = structuredClone(st.proposal.style);
       st.step = 2;
     } catch (err) {
-      st.error = plainError(err);
+      // Cancel: back to the form as it was. Codex may still finish on the laptop; its answer is dropped.
+      if (err.name !== 'AbortError') st.error = plainError(err);
     } finally {
       clearInterval(tick);
+      ctrl = null;
       st.busy = 0;
-      draw(st.step === 2 ? '#ns-final-name' : null);
+      wait = null;
+      if (dlg.open) draw(st.step === 2 ? '#ns-final-name' : 'footer button:last-child');
     }
   }
 

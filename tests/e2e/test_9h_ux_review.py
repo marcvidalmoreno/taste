@@ -83,3 +83,35 @@ def test_new_style_error_stays_beside_try_again(page, watch, tmp_path):
     assert page.locator('dialog[open] .ns-error').count() == 0
     watch.problems = [p for p in watch.problems if 'style/new/propose' not in p]
     watch.assert_clean('new style error')
+
+
+def test_new_style_wait_shows_a_bar_locks_the_form_and_cancels(page, watch, tmp_path):
+    """H-004 / F-003: while Propose waits, the body shows a bar with seconds and "usually 30–60 s", the images, name
+    and notes are locked, and Cancel goes back to the form as it was; a second Propose that Codex answers reaches step 2."""
+    held = []
+    page.route('**/api/style/new/propose', lambda r: held.append(r))
+    _open_new_style_with_an_image(page, tmp_path)
+    page.click('dialog[open] footer button:not(.secondary)')
+    page.wait_for_selector('dialog[open] .ns-wait')
+    assert page.inner_text('dialog[open] .ns-wait p') == 'Codex is reading the images and writing the look'
+    page.wait_for_function("() => /^[2-9] s · usually 30–60 s$/.test(document.querySelector('dialog[open] .ns-wait .muted').textContent)", timeout=5000)
+    assert page.evaluate("() => document.querySelector('.ns-wait-bar i').getBoundingClientRect().width > 0")
+    locked = page.evaluate("() => ['#ns-name', '#ns-notes', '.ref-remove', '.drop-add'].map(s => document.querySelector('dialog[open] ' + s).disabled)")
+    assert locked == [True, True, True, True], locked
+    assert page.evaluate("() => document.activeElement.id") == 'ns-cancel'
+    page.click('#ns-cancel')
+    page.wait_for_selector('dialog[open] .ns-wait', state='detached')
+    assert page.locator('dialog[open] .ns-error').count() == 0
+    assert page.inner_text('dialog[open] footer button:not(.secondary)') == 'Propose the style'
+    assert not page.is_disabled('#ns-notes') and page.input_value('#ns-notes') == 'the dusk light'
+    for r in held:
+        try:
+            r.abort()
+        except Exception:
+            pass   # the page already dropped it
+    held.clear()
+    page.unroute('**/api/style/new/propose')
+    page.click('dialog[open] footer button:not(.secondary)')
+    page.wait_for_selector('#ns-final-name')
+    watch.problems = [p for p in watch.problems if 'style/new/propose' not in p]   # the cancelled request
+    watch.assert_clean('new style wait')
