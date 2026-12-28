@@ -115,3 +115,15 @@ def test_new_style_wait_shows_a_bar_locks_the_form_and_cancels(page, watch, tmp_
     page.wait_for_selector('#ns-final-name')
     watch.problems = [p for p in watch.problems if 'style/new/propose' not in p]   # the cancelled request
     watch.assert_clean('new style wait')
+
+
+def test_up_down_span_the_panel(page, watch):
+    """H-005 / F-005: in both large views Up and Down share the panel's whole width, the one prominent pair;
+    Publish, Remix and More follow (test_9i_panel_buttons checks their 44 px)."""
+    for address in (f'/b/{B1}/quiet-meadow-4', f'/gallery/{B1}/quiet-meadow-4'):
+        go(page, address, wait='dialog[open] .marks .mark-btn')
+        got = page.evaluate("""() => { const g = document.querySelector('dialog[open] .marks').getBoundingClientRect();
+          const b = [...document.querySelectorAll('dialog[open] .marks .mark-btn')].map(e => e.getBoundingClientRect());
+          return [b.length, Math.round(b[0].left - g.left), Math.round(g.right - b[b.length - 1].right), Math.abs(b[0].width - b[1].width) <= 1]; }""")
+        assert got == [2, 0, 0, True], f'{address}: {got}'
+    watch.assert_clean('up down width')

@@ -237,7 +237,9 @@ button.ghost[aria-pressed=true] { color: var(--text); background: var(--surface-
 .panel-head .num { color: var(--pico-muted-color); font-variant-numeric: tabular-nums; }
 .panel-head h2 { font-size: 1.05rem; margin: 0; flex: 1 1 calc(100% - 3rem); min-width: 0; }
 .panel-head .kind { margin-left: 0; max-width: 100%; }
-.marks { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-bottom: .6rem; }
+/* One equal column per thumb (UX review H-005, 28 Dec 2026): Up and Down span the whole panel, the one prominent pair
+   (three columns were left from Almost, so two buttons filled two thirds). */
+.marks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: .6rem; }
 .mark-btn { margin: 0; padding: .55rem .3rem; font-size: .92rem; background: var(--surface); color: var(--text);
             border: 1px solid #3a3a3a; display: flex; gap: .45rem; align-items: center; justify-content: center; }
 .mark-btn:hover { background: var(--surface-2); border-color: #555; }
