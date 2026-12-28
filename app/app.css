@@ -1060,6 +1060,9 @@ dialog.remix .rx-move img, dialog.remix .rx-move .rx-move-blank { display: block
 .style-edit .se-pics .ref-tile img { height: 5rem; }
 .style-edit .se-pics .drop-add { flex: 1 1 8rem; min-width: 0; }
 .style-edit .se-use { display: flex; align-items: center; gap: .5rem; margin: .25rem 0 .5rem; }
+.style-edit .se-mode { margin: .75rem 0 .5rem; }
+.style-edit .se-mode .rseg-btn { min-height: 44px; }
+.style-edit .se-line { padding: .3rem 0; margin: 0; }
 .style-edit .se-use img { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: 4px; }
 .style-edit .ref-strip img { height: 3.6rem; width: 3.6rem; max-width: 100%; }
 .pal-diff { display: grid; gap: .5rem; }

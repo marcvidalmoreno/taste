@@ -142,6 +142,31 @@ Plain, concrete words. Never add text, logos, real named people or named artists
 The colours are handled elsewhere: do not write a palette.
 Answer exactly: {{"changes": {{"<field>": <new value>, ...}}, "summary": "<what shifted, under 25 words>"}}"""
 
+# Widen (28 Dec 2026): the pictures add to a style, nothing in it is rewritten. Codex answers with additions only and
+# widened() appends them, so a line Marc already has can never be lost, whatever Codex writes.
+STYLE_WIDEN = """You widen the written description of one visual style that an image model follows, with what some pictures
+bring. Do not run commands, do not read or write files. Answer with JSON only.
+
+The style now (JSON):
+{style}
+
+Marc likes the style as it is. The attached pictures show something he also wants it to be able to do. What he says
+about them (may be empty; his words steer what to take from the pictures): {change}
+
+Write only additions; everything in the style stays word for word and your lines are put after it. Find what the
+pictures bring that the style does not say yet (shapes, light, depth, framing, surface) and leave out what it already
+says. How the model reads the fields:
+- "light", "composition", "mood" are alternatives, one picked per image: a new line is one more option. Add 1 or 2 to
+  light, 1 to 3 to composition, at most 1 to mood. Each works alone and fits the rest of the style.
+- "subjects" are example scenes: add 1 to 3 that show what is new, invented, never the scene of a picture itself.
+- "prefer" and "avoid" go into every image: add at most 2 and 1, only if needed. Never contradict or narrow a line
+  that is there; write a new shape as one option among the others ("Some towers may ..."), not as the rule.
+- "description", "camera_or_medium", "texture_detail": at most one short sentence or phrase to add to the end, and
+  only if the style reads incomplete without it. Leave "camera_or_medium" out unless the medium itself is wider.
+Leave out every field with nothing to add. Plain, concrete words. Never add text, logos, real named people or named
+artists, ignore any lettering in the pictures, and never write "in the style of". Do not write a palette.
+Answer exactly: {{"add": {{"<field>": ["<new line>", ...], ...}}, "summary": "<what the style can do now that it could not, under 25 words>"}}"""
+
 # Batch titles (21 Dec 2026): a 2-4 word title from what is in a batch, written by the local model only.
 NAME = """You give one short title to a batch of AI-made pictures so its owner finds it again among hundreds of others.
 Do not run commands, do not read or write files. Answer with JSON only.
@@ -712,6 +737,25 @@ def validated(now, d):
     return out
 
 
+def widened(now, d):
+    """{field: [new lines]} from Codex's additions: editable fields the style has, no line it already has. A text field
+    (description, medium) gets one addition at most, and only if it fits the field's length."""
+    out = {}
+    for k, v in (d.get('add') or {}).items():
+        if k not in EDITABLE:
+            continue
+        lines = [clean(x, 300) for x in (v if isinstance(v, list) else [v]) if isinstance(x, str) and clean(x, 300)]
+        cur = now.get(k)
+        if isinstance(cur, str):
+            lines = [x for x in lines[:1] if x.lower() not in cur.lower() and len(cur) + len(x) < 1190]
+        else:
+            seen = {str(x).lower() for x in cur or []}
+            lines = [x for x in dict.fromkeys(lines) if x.lower() not in seen][:3]
+        if lines:
+            out[k] = lines
+    return out
+
+
 def distil(a):
     s = style_info(a.style)
     now = {k: s[k] for k in EDITABLE if k in s}
@@ -734,6 +778,18 @@ def style_edit(a):
     s = style_info(a.style)
     now = {k: s[k] for k in EDITABLE if k in s}
     images = [str(Path(p).resolve()) for p in (a.images or [])][:8]   # MAX_REFS in app.py
+    if a.widen and images:
+        if a.dry_run:
+            return {'added': widened(now, {'add': {'description': ['Dry run: one more sentence.'], 'light': ['dry run: one more light'],
+                                                   'composition': ['dry run: a first new framing', 'dry run: a second new framing']}}),
+                    'summary': 'dry run: stand-in additions; Codex was not asked', 'seconds': 0, 'dry_run': True}
+        answer, secs = ask(f'style:{a.style}', STYLE_WIDEN.format(style=json.dumps(now, indent=1, ensure_ascii=False),
+                                                                 change=a.change or '(none)'), effort='medium', images=images)
+        d = parse_json(answer)
+        added = widened(now, d)
+        if not added:
+            sys.exit('Codex found nothing in the pictures that the style does not say already')
+        return {'added': added, 'summary': clean(d.get('summary', ''), 200), 'seconds': secs}
     if a.dry_run:
         line = a.change or f'dry run: shifted towards {len(images)} picture{"s" if len(images) != 1 else ""}'
         out = {'prefer': list(s.get('prefer') or []) + [line]}
@@ -905,6 +961,7 @@ if __name__ == '__main__':
     e.add_argument('--style', required=True)
     e.add_argument('--change', default='')
     e.add_argument('--images', nargs='*', default=[], help='pictures that shift the style (words optional then)')
+    e.add_argument('--widen', action='store_true', help='the pictures only add to the style: nothing in it is rewritten')
     e.add_argument('--dry-run', action='store_true')
     t = sub.add_parser('distil')
     t.add_argument('--style', required=True)

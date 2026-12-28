@@ -6,6 +6,8 @@
 // Pictures (20 Dec 2026): add 1-8 pictures (choose, drop, paste, or "Use this image" when opened from an image) and
 // Codex shifts the style's words towards them in one clear step, the palette moves ~60% towards their colours; the
 // pictures join the style's reference images. Words are optional then. Undo takes the pictures out again.
+// Widen (28 Dec 2026, the default with pictures): nothing in the style is rewritten, Codex only adds lines, each with its
+// own tick; the palette stays. "Move it towards them" is the shift above.
 import { api, styles, archivedStyles, refreshStyles } from './api.js';
 import { shrink } from './newstyle.js';
 import { wordDiff } from './remix.js';
@@ -28,7 +30,8 @@ export async function openStyleEdit(ctx) {
     const off = (await archivedStyles())[ctx.style];
     return showError(new Error(off ? `${off.name} is switched off. Switch it on in Styles to change it.` : 'This image has no style on record.'));
   }
-  const st = { step: 1, change: '', busy: 0, proposal: null, how: 'codex', words: 'prefer', skip: new Set(), images: [], useThis: false, shown: [] };
+  const st = { step: 1, change: '', busy: 0, proposal: null, how: 'codex', words: 'prefer', skip: new Set(), images: [], useThis: false, shown: [],
+    mode: 'widen', skipLines: new Set() };
   const body = h('div');
   const foot = h('footer');
   let mainBtn;
@@ -67,7 +70,13 @@ export async function openStyleEdit(ctx) {
       h('div', { class: 'quick', 'aria-label': 'Quick picks: add to the change' }, QUICK.map((q) => h('button', { type: 'button', class: 'chip-btn',
         onClick: () => { st.change = st.change.trim() ? `${st.change.trim().replace(/[,.]$/, '')}, ${q}` : q; draw('#se-change'); } }, '+ ', q))),
       picturesArea(),
-      h('p', { class: 'muted small' }, count() ? 'Codex looks at the pictures and shifts the style clearly towards them: words and colours. You see it before anything changes; the pictures then stay with the style as its references.'
+      count() > 0 && h('div', { class: 'se-mode' }, h('span', { class: 'nr-label' }, 'What the pictures do to the style'),
+        h('div', { class: 'rseg', role: 'group', 'aria-label': 'What the pictures do to the style' },
+          [['widen', 'Widen it'], ['shift', 'Move it towards them']].map(([k, label]) => h('button', { type: 'button', class: 'rseg-btn', 'data-mode': k,
+            'aria-pressed': String(st.mode === k), onClick: () => { st.mode = k; draw(`[data-mode="${k}"]`); } }, label)))),
+      h('p', { class: 'muted small' }, count() ? (st.mode === 'widen'
+        ? 'Everything in the style stays, colours too. Codex adds what the pictures bring as new options, and you keep or drop each line. The pictures then stay with the style as its references.'
+        : 'Codex rewrites the style towards the pictures: words and colours, so some of today\'s look goes. You see it before anything changes; the pictures then stay with the style as its references.')
         : 'Codex reads the whole style and proposes the smallest edit that makes this felt in every image. You see it before anything changes.'),
       isLocalOnly() && h('p', { class: 'notice small local-note' }, LOCAL_NOTE, ' ', h('a', { href: '#/models' }, 'Models page')),
       h('details', { class: 'small current' }, h('summary', {}, 'How the style reads now'), currentFacts()),
@@ -146,10 +155,11 @@ export async function openStyleEdit(ctx) {
     const tick = setInterval(() => { st.busy = Math.max(1, Math.round((Date.now() - t0) / 1000)); drawFoot(); }, 1000);
     try {
       const images = [...(st.useThis ? [await thisImage()] : []), ...st.images];
-      st.proposal = await api('style/propose', { method: 'POST', body: { style: ctx.style, change: st.change, ...(images.length ? { images } : {}) } });
+      st.proposal = await api('style/propose', { method: 'POST', body: { style: ctx.style, change: st.change, ...(images.length ? { images, mode: st.mode } : {}) } });
       st.how = st.proposal.draft ? 'pictures' : 'codex';
       st.shown = images;
       st.skip = new Set();
+      st.skipLines = new Set();
       st.step = 2;
     } catch (err) {
       showError(err);
@@ -173,6 +183,13 @@ export async function openStyleEdit(ctx) {
       const k = st.words;
       return { [k]: [...(s[k] || []), st.change.trim()] };
     }
+    if (st.proposal.added) {   // widen: today's value first, then the ticked lines
+      return Object.fromEntries(Object.entries(st.proposal.added).map(([k, lines]) => {
+        const keep = lines.filter((_, i) => !st.skipLines.has(`${k}:${i}`));
+        const now = st.proposal.before[k];
+        return [k, keep, typeof now === 'string' ? joinText(now, keep) : [...(now || []), ...keep]];
+      }).filter(([, keep]) => keep.length).map(([k, , v]) => [k, v]));
+    }
     return Object.fromEntries(Object.entries(st.proposal.changes).filter(([k]) => !st.skip.has(k)));
   }
 
@@ -193,9 +210,26 @@ export async function openStyleEdit(ctx) {
       st.how === 'pictures' && h('div', { class: 'ref-strip', 'aria-label': 'Your pictures' }, st.shown.map((src) => h('img', { src, alt: '' }))),
       st.how === 'pictures' && h('p', { class: 'muted small' }, `${plural(st.shown.length, 'picture')} will join ${s.name}'s reference images. Undo takes them out again.`),
       p.summary && h('p', { class: 'remix-summary' }, h('strong', {}, 'Codex: '), p.summary, p.dry_run ? '' : h('span', { class: 'muted' }, ` · ${p.seconds} s`)),
-      h('p', { class: 'muted small' }, 'Added words marked, removed ones struck through. Untick a field to leave it as it is.'),
-      ...Object.entries(p.changes).map(([k, v]) => fieldDiff(k, p.before[k], v, true)),
+      h('p', { class: 'muted small' }, p.added ? 'Nothing is removed. Untick a line you don\'t want.'
+        : 'Added words marked, removed ones struck through. Untick a field to leave it as it is.'),
+      ...(p.added ? Object.entries(p.added).map(([k, lines]) => fieldAdds(k, p.before[k], lines)) : []),
+      ...Object.entries(p.changes || {}).map(([k, v]) => fieldDiff(k, p.before[k], v, true)),
     ];
+  }
+
+  // Widen: only the new lines, each with its tick; what stays is one folded line, so the eye goes to what is new.
+  function fieldAdds(k, before, lines) {
+    const kept = typeof before === 'string' ? [before] : before || [];
+    return h('section', { class: 'field-diff' },
+      h('div', { class: 'field-head' }, h('strong', {}, fieldLabel(k))),
+      kept.length > 0 && h('details', { class: 'small muted' },
+        h('summary', {}, typeof before === 'string' ? 'Today\'s text stays, this is added to its end' : `${plural(kept.length, 'line')} ${kept.length === 1 ? 'stays' : 'stay'} as today`),
+        h('ul', {}, kept.map((x) => h('li', {}, x)))),
+      lines.map((x, i) => {
+        const id = `${k}:${i}`;
+        return h('label', { class: 'nr-check se-line' }, h('input', { type: 'checkbox', checked: !st.skipLines.has(id), 'data-line': id,
+          onChange: (e) => { e.target.checked ? st.skipLines.delete(id) : st.skipLines.add(id); mainBtn.disabled = !Object.keys(changes()).length; } }), h('span', {}, x));
+      }));
   }
 
   function fieldDiff(k, before, after, tickable) {
@@ -232,6 +266,12 @@ export async function openStyleEdit(ctx) {
       showError(err);
     }
   }
+}
+
+// One more sentence (or phrase) at the end of a text field.
+function joinText(now, lines) {
+  const t = now.trim();
+  return `${t}${/[.!?]$/.test(t) ? ' ' : /^[A-Z]/.test(lines[0] || '') ? '. ' : ', '}${lines.join(' ')}`;
 }
 
 export async function undoEdit(rec, after) {

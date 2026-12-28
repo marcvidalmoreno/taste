@@ -50,6 +50,7 @@ def test_pictures_shift_a_style_from_a_taste_card_then_undo(page, watch, tmp_pat
     page.wait_for_function("() => document.querySelectorAll('dialog[open] .se-pics .ref-tile').length === 2")
     assert page.locator('#se-propose').is_enabled()                 # pictures alone are enough
     assert page.locator('dialog[open] footer .secondary.outline').is_disabled()   # "words as they are" is words only
+    page.click('dialog[open] [data-mode="shift"]')                  # the rewrite; Widen it is the default
     page.click('#se-propose')
     page.wait_for_selector('dialog[open] .pal-diff', timeout=30000)
     text = page.inner_text('dialog[open]')
@@ -99,6 +100,7 @@ def test_use_this_image_and_unticking_the_palette(page, watch, tmp_path):
     page.set_input_files('dialog.style-edit[open] #se-pics', pictures(tmp_path, 1, hue=0.55))
     page.wait_for_function("() => document.querySelectorAll('dialog.style-edit[open] .se-pics .ref-tile').length === 1")
     page.fill('#se-change', 'take the cool light, not the subject')
+    page.click('dialog.style-edit[open] [data-mode="shift"]')
     page.click('#se-propose')
     page.wait_for_selector('dialog.style-edit[open] .pal-diff', timeout=30000)
     assert '2 pictures will join' in page.inner_text('dialog.style-edit[open]')
@@ -113,6 +115,50 @@ def test_use_this_image_and_unticking_the_palette(page, watch, tmp_path):
     page.wait_for_function("() => /Style edit undone/.test(document.body.innerText)", timeout=10000)
     assert style_json(MEADOW) == original and not [f for f in refs(MEADOW) if f in rec['fed']]
     watch.assert_clean('use this image')
+
+
+def test_widen_only_adds_lines_and_each_can_be_dropped(page, watch, tmp_path):
+    """Widen it (28 Dec 2026): the default with pictures. Every line and colour of today stays; an unticked line is left out."""
+    original = style_json(TIN)
+    go(page, '/taste')
+    page.locator(f'#style-{TIN}').locator('button', has_text='Change this style…').click()
+    page.wait_for_selector('dialog[open] .se-pics')
+    assert page.locator('dialog[open] .se-mode').count() == 0       # no pictures yet: nothing to choose
+    page.set_input_files('dialog[open] #se-pics', pictures(tmp_path, 1))
+    page.wait_for_selector('dialog[open] [data-mode="widen"][aria-pressed="true"]')
+    page.click('#se-propose')
+    page.wait_for_selector('dialog[open] [data-line]', timeout=30000)
+    assert page.locator('dialog[open] .pal-diff, dialog[open] del').count() == 0   # no colours moved, nothing struck through
+    for i in range(page.locator('dialog[open] [data-line]').count()):
+        page.locator('dialog[open] [data-line]').nth(i).uncheck()
+    apply = page.locator('dialog[open] footer button:has-text("Apply to the style")')
+    assert apply.is_disabled()                                      # nothing ticked, nothing to apply
+    for line in ('description:0', 'light:0', 'composition:1'):
+        page.check(f'dialog[open] [data-line="{line}"]')
+    apply.click()
+    page.wait_for_selector('#toasts button:has-text("Undo")', timeout=15000)
+    now = style_json(TIN)
+    assert now['light'] == original['light'] + ['dry run: one more light']
+    assert now['composition'] == original['composition'] + ['dry run: a second new framing']
+    assert now['description'].startswith(original['description']) and now['description'].endswith('one more sentence.')
+    assert {k: v for k, v in now.items() if k not in ('light', 'composition', 'description')} \
+        == {k: v for k, v in original.items() if k not in ('light', 'composition', 'description')}
+    rec = next(e for e in reversed(json.loads((BASE / 'style-edits.json').read_text(encoding='utf-8'))) if e['style'] == TIN)
+    assert rec['how'] == 'pictures' and len(rec['fed']) == 1, rec
+    page.click('#toasts button:has-text("Undo")')
+    page.wait_for_function("() => /Style edit undone/.test(document.body.innerText)", timeout=10000)
+    assert style_json(TIN) == original and not [f for f in refs(TIN) if f in rec['fed']]
+    watch.assert_clean('widen a style')
+
+
+def test_widen_drops_what_the_style_already_says():
+    """The guarantee is in the code: a repeated line, an unknown field or a second text addition never gets through."""
+    import sys
+    sys.path.insert(0, str(COPY / 'scripts'))
+    import codex_text
+    now = {'description': 'A grey harbour.', 'light': ['soft dusk'], 'mood': ['calm']}
+    got = codex_text.widened(now, {'add': {'light': ['Soft dusk', 'hard noon'], 'description': ['Fog too.', 'More.'], 'palette': ['#000000'], 'mood': ['calm']}})
+    assert got == {'light': ['hard noon'], 'description': ['Fog too.']}, got
 
 
 def test_the_palette_only_changes_for_edits_from_pictures(page):

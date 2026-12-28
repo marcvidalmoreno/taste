@@ -4152,7 +4152,8 @@ class Handler(BaseHTTPRequestHandler):
     def post_style_propose(self):
         """Codex proposes an edit to one style: {style, change?, images?}. Read-only, ~15 s (30-60 s with pictures);
         nothing is written. With pictures (1-8 data URLs, saved as a draft) it is a clear shift towards them: the words
-        are optional, and the palette comes back moved ~60% towards the colours measured from them."""
+        are optional, and the palette comes back moved ~60% towards the colours measured from them.
+        mode: 'widen' (28 Dec 2026) only adds: `added` = {field: [new lines]}, nothing rewritten, palette untouched."""
         body = self.read_body(limit=24_000_000)   # up to 8 images of ~1-2 MB as data URLs
         style, change = str(body.get('style', '')), clean(body.get('change'), 400)
         now = style_file(style)
@@ -4166,6 +4167,9 @@ class Handler(BaseHTTPRequestHandler):
         args = ['style', '--style', style, '--images', *map(str, paths)]
         if change:
             args += ['--change', change]
+        if body.get('mode') == 'widen':
+            r = text_job(*args, '--widen')
+            return {**r, 'draft': draft, 'fed': len(paths), 'before': {k: now.get(k) for k in r['added']}}
         r = text_job(*args)
         cur = [c for c in now.get('palette') or [] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(c))]
         measured = measured_palette(paths, max(5, len(cur)))
