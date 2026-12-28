@@ -76,8 +76,8 @@
   "why": "With equal visual weight the eye has no ranking (Hick); the core loop (look → thumb → next) competes with seven rarer actions every time.",
   "fix": "Keep Up / Down as the one prominent pair; group the rare actions under a quieter \"More\" row or menu, with their shortcuts kept.",
   "status": "closed",
-  "commit": "f5c7d09",
-  "recheck": "28 Dec 2026, fake-data copy, 1440 px, batch large view: Up/Down 110x44 lead the panel; Publish, Remix and More follow; Change the style, Note for Claude and Remove sit in More (rows 44 tall); Keep as example and Ignore are gone. Publish, Remix and More were 34-35 px tall with an outline (#a8a8a8) brighter than a thumb's (#3a3a3a); since a3f004a all three are 44 px tall with a #333 outline, label contrast above 4.5:1, measured in the batch and the Gallery large view at 1440 and 390 px."
+  "commit": "f5c7d09, a3f004a, d818040",
+  "recheck": "28 Dec 2026, fake-data copy, 1440 px, batch large view: Up/Down 110x44 lead the panel; Publish, Remix and More follow; Change the style, Note for Claude and Remove sit in More (rows 44 tall); Keep as example and Ignore are gone. Publish, Remix and More were 34-35 px tall with an outline (#a8a8a8) brighter than a thumb's (#3a3a3a); since a3f004a all three are 44 px tall with a #333 outline, label contrast above 4.5:1, measured in the batch and the Gallery large view at 1440 and 390 px. Since d818040 Up and Down span the whole panel (168 + 169 px of 342 at 1440, 173 + 174 of 353 at 390; they filled two thirds, a column left from Almost); no sideways scroll. Publish and Remix stay visible beside More (Marc, 22 Dec; TO-CHAT C-003)."
  },
  {
   "id": "F-006",
