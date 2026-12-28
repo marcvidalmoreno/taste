@@ -10,7 +10,10 @@
   "screen": "screens/land-batches-fold-390.png",
   "location": "app/app.css:815",
   "why": "The product's main action is invisible on a phone, and every page is either zoomed out to 75 % (12.5 px text reads as 9.4 px) or scrolls sideways; WCAG 1.4.10 Reflow fails.",
-  "fix": "Below ~760 px collapse the nav into a menu (or a scrollable strip) and pin New run; let `.topbar nav a` wrap."
+  "fix": "Below ~760 px collapse the nav into a menu (or a scrollable strip) and pin New run; let `.topbar nav a` wrap.",
+  "status": "closed",
+  "commit": "345156c",
+  "recheck": "28 Dec 2026, fake-data copy, 390 px: scrollWidth 390 on all 10 pages (was 519; on 28 Dec before the fix the header already fitted thanks to the 22 Dec More menu, but Batches 419, Gallery 407 and Styles 521 still overflowed). Header: taste, menu button naming the page (44 px), New run 44 px pinned right. Width check now runs at 390 in tests/e2e/test_4_widths.py."
  },
  {
   "id": "F-002",
