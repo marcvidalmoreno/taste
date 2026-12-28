@@ -42,7 +42,10 @@
   "screen": "screens/extract-3-in-progress-12s-1440.png",
   "location": "app/js/newstyle.js:144",
   "why": "Past 10 s attention leaves without a sense of how long is left; an open-ended counter makes the wait feel longer than a stepped indicator with an estimate, and edits that silently don't count break trust.",
-  "fix": "Move progress into the dialog body: steps (reading images → writing the look → measuring the palette), \"usually 30–60 s\", Cancel; lock the fields during the wait."
+  "fix": "Move progress into the dialog body: steps (reading images → writing the look → measuring the palette), \"usually 30–60 s\", Cancel; lock the fields during the wait.",
+  "status": "closed",
+  "commit": "94f4a3c",
+  "recheck": "28 Dec 2026, fake-data copy, 1440 and 390 px, Propose held 12 s: a panel at the top of the body reads \"Codex is reading the images and writing the look\", one bar at 41 %, \"12 s · usually 30–60 s\"; images, name, notes, × and Add another locked; Cancel focused in the footer, the button reads Proposing…. Cancel returns to the form as it was. Board B, on a timer: the server sends no progress, so A's named steps were not built (TO-CHAT C-002). No sideways scroll at 390 px."
  },
  {
   "id": "F-004",
