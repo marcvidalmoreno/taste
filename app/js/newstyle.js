@@ -4,7 +4,7 @@
 //    Every field can be edited before anything is written.
 // 3. Create style: taste/styles/<key>.json is written, the style is on the Taste page, a first run is one click away.
 // The images stay on this laptop (generated/codex/references/, git-ignored): they are other people's work.
-import { api, refreshStyles } from './api.js';
+import { api, refreshStyles, OFFLINE } from './api.js';
 import { undoEdit, diffValue } from './styleedit.js';
 import { h, toast, showError, plural } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
@@ -64,8 +64,19 @@ export function createdBlock(s, line) {
     h('div', {}, h('p', {}, h('strong', {}, s.name), ' is on the Taste page.'), h('p', { class: 'muted small' }, line)));
 }
 
+// Why Propose failed, in plain words with the next step (UX review H-002 / F-002, 28 Dec 2026). It stays in the dialog
+// footer next to the button until the next try: a toast at the bottom of the screen was missed, then gone.
+const KEPT = 'Your images and notes are kept.';
+export function plainError(err) {
+  const msg = String(err?.message || err || '');
+  if (err?.status === 0) return OFFLINE.replace('Try again', `${KEPT} Try again`);
+  if (err?.status === 413) return `The images are too large to send together. ${KEPT} Remove one or two, or use smaller ones, then try again.`;
+  if (err?.status === 502) return /usage limit/i.test(msg) ? `${msg} ${KEPT}` : `Codex is busy right now. ${KEPT} Try again in a minute.`;
+  return `That didn't work: ${msg.replace(/\.$/, '')}. ${KEPT}`;
+}
+
 export function openNewStyle({ onCreated } = {}) {
-  const st = { step: 1, images: [], name: '', notes: '', busy: 0, proposal: null, style: null, rec: null, key: '' };
+  const st = { step: 1, images: [], name: '', notes: '', busy: 0, error: '', proposal: null, style: null, rec: null, key: '' };
   const body = h('div');
   const foot = h('footer');
   let mainBtn;
@@ -133,7 +144,8 @@ export function openNewStyle({ onCreated } = {}) {
   function footOne() {
     mainBtn = h('button', { onClick: propose });
     queueMicrotask(drawFoot);
-    return [h('span', { class: 'spacer' }), mainBtn];
+    const error = st.error && h('p', { class: 'ns-error', role: 'alert' }, h('span', { class: 'ns-error-icon', 'aria-hidden': 'true' }, '!'), h('span', {}, st.error));
+    return [error || h('span', { class: 'spacer' }), mainBtn];
   }
 
   function drawFoot() {
@@ -141,12 +153,14 @@ export function openNewStyle({ onCreated } = {}) {
     mainBtn.disabled = !st.images.length || !!st.busy || isLocalOnly();
     mainBtn.title = isLocalOnly() ? LOCAL_NOTE : '';
     mainBtn.setAttribute('aria-busy', st.busy ? 'true' : 'false');
-    mainBtn.textContent = st.busy ? `Codex is looking at the images… ${st.busy} s` : 'Propose the style';
+    mainBtn.textContent = st.busy ? `Codex is looking at the images… ${st.busy} s` : st.error ? 'Try again' : 'Propose the style';
   }
 
   async function propose() {
     const t0 = Date.now();
     st.busy = 1;
+    st.error = '';
+    foot.querySelector('.ns-error')?.replaceWith(h('span', { class: 'spacer' }));
     drawFoot();
     const tick = setInterval(() => { st.busy = Math.max(1, Math.round((Date.now() - t0) / 1000)); drawFoot(); }, 1000);
     try {
@@ -154,7 +168,7 @@ export function openNewStyle({ onCreated } = {}) {
       st.style = structuredClone(st.proposal.style);
       st.step = 2;
     } catch (err) {
-      showError(err);
+      st.error = plainError(err);
     } finally {
       clearInterval(tick);
       st.busy = 0;

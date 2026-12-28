@@ -36,3 +36,50 @@ def test_phone_header_is_a_menu_and_new_run(page, watch):
     links = page.eval_on_selector_all('#nav-more-list a', "els => els.filter(e => e.checkVisibility()).map(e => e.textContent)")
     assert links == ['Overview', 'Models', 'Guide', 'About'], links
     watch.assert_clean('phone header')
+
+
+def _open_new_style_with_an_image(page, tmp_path):
+    from PIL import Image
+    ref = tmp_path / 'ref.png'
+    Image.new('RGB', (64, 48), (90, 120, 160)).save(ref)
+    go(page, '/styles')
+    page.click('button:has-text("New style from images")')
+    page.wait_for_selector('dialog[open] .drop-zone')
+    page.set_input_files('dialog[open] .drop-zone input[type=file]', [str(ref)])
+    page.wait_for_selector('dialog[open] .ref-tile')
+    page.fill('#ns-notes', 'the dusk light')
+
+
+def test_new_style_error_stays_beside_try_again(page, watch, tmp_path):
+    """H-002 / F-002: a failed Propose says why in the dialog footer, in plain words, until the next click; the button
+    reads Try again; no toast; images and notes stay. 502, 413 and offline each get their own words."""
+    watch.strict = False   # the forced 502 and 413 are the point of this test
+    answers = [(502, 'codex: the model is busy, try again later'), (413, 'request too large')]
+    page.route('**/api/style/new/propose', lambda r: r.abort() if not answers else r.fulfill(status=answers[0][0], json={'error': answers.pop(0)[1]}))
+    _open_new_style_with_an_image(page, tmp_path)
+    btn = 'dialog[open] footer button:not(.secondary)'
+    page.click(btn)
+    page.wait_for_selector('dialog[open] footer .ns-error')
+    said = page.inner_text('dialog[open] footer .ns-error')
+    assert 'Codex is busy right now' in said and 'kept' in said and 'try again later' not in said, said
+    assert page.inner_text(btn) == 'Try again'
+    assert page.locator('.toast').count() == 0, 'a toast as well'
+    assert page.locator('dialog[open] .ref-tile').count() == 1 and page.input_value('#ns-notes') == 'the dusk light'
+    box = page.evaluate("() => { const e = document.querySelector('dialog[open] footer .ns-error').getBoundingClientRect(), "
+                        "b = document.querySelector('dialog[open] footer button:not(.secondary)').getBoundingClientRect(); "
+                        "return [e.right <= b.left + 1, Math.abs((e.top + e.bottom) / 2 - (b.top + b.bottom) / 2) < 30]; }")
+    assert box == [True, True], f'error not beside the button: {box}'
+    page.click('dialog[open] .ref-tile .ref-remove')   # a redraw keeps the line
+    assert 'Codex is busy' in page.inner_text('dialog[open] footer')
+    page.set_input_files('dialog[open] .drop-zone input[type=file]', [str(tmp_path / 'ref.png')])
+    page.click(btn)
+    page.wait_for_function("() => /too large/.test(document.querySelector('dialog[open] footer .ns-error')?.textContent || '')")
+    assert 'Remove one or two' in page.inner_text('dialog[open] footer .ns-error')
+    page.click(btn)
+    page.wait_for_function("() => /isn't answering/.test(document.querySelector('dialog[open] footer .ns-error')?.textContent || '')")
+    page.unroute('**/api/style/new/propose')
+    page.click(btn)
+    page.wait_for_selector('#ns-final-name')   # the dry run answers: on to step 2, no line left behind
+    assert page.locator('dialog[open] .ns-error').count() == 0
+    watch.problems = [p for p in watch.problems if 'style/new/propose' not in p]
+    watch.assert_clean('new style error')
