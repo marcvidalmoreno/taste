@@ -68,7 +68,10 @@
   "screen": "screens/rate-2-viewer-1440.png",
   "location": "app/js/viewer.js:187",
   "why": "With equal visual weight the eye has no ranking (Hick); the core loop (look → thumb → next) competes with seven rarer actions every time.",
-  "fix": "Keep Up / Down as the one prominent pair; group the rare actions under a quieter \"More\" row or menu, with their shortcuts kept."
+  "fix": "Keep Up / Down as the one prominent pair; group the rare actions under a quieter \"More\" row or menu, with their shortcuts kept.",
+  "status": "closed",
+  "commit": "f5c7d09",
+  "recheck": "28 Dec 2026, fake-data copy, 1440 px, batch large view: Up/Down 110x44 lead the panel; Publish, Remix and More follow; Change the style, Note for Claude and Remove sit in More (rows 44 tall); Keep as example and Ignore are gone. Left as is: Publish, Remix and More are 34-35 px tall, under the 44 px target."
  },
  {
   "id": "F-006",
