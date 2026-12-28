@@ -52,7 +52,8 @@ async function route() {
   for (const a of document.querySelectorAll('[data-nav]')) {
     a.toggleAttribute('aria-current', a.dataset.nav === here);
   }
-  navMore.toggleAttribute('data-here', !!document.querySelector('#nav-more-list [aria-current]'));   // the page on screen is under More
+  navMore.toggleAttribute('data-here', !!document.querySelector('#nav-more-list [aria-current]:not(.nav-narrow)'));   // the page on screen is under More
+  document.getElementById('nav-here-name').textContent = document.querySelector(`#nav-more-list [data-nav="${here}"]`)?.textContent || 'Menu';   // the phone's menu button names the page
   if (page !== 'batch' && closeViewer({ refocus: false })) window.scrollTo(0, 0);   // left the large view for another page
   if (page !== 'gallery') closeGalleryLarge();
   if (page === 'batch' && parts[1]) return renderBatch(view, parts[1], query.get('show'), parts[2], query.get('at'));

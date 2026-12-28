@@ -27,7 +27,7 @@ export function wireMenu(btn, list) {
     if (!list.matches(':popover-open') || !(step || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))) return;
     e.preventDefault();
     e.stopPropagation();
-    const all = [...list.querySelectorAll('a, button')], at = all.indexOf(document.activeElement);
+    const all = [...list.querySelectorAll('a, button')].filter((e) => e.checkVisibility()), at = all.indexOf(document.activeElement);
     if (step) all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length].focus();
   };
   btn.addEventListener('keydown', onArrow);

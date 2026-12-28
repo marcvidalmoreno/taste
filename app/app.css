@@ -1101,3 +1101,24 @@ body[data-page="batches"] .topbar .job-strip { display: none; }
 .topbar nav a, .topbar .more-btn { min-height: 44px; display: inline-flex; align-items: center; margin-block: 0; }
 .topbar a.nav-new { padding-block: 0; }
 .more-list a, .more-list button, .topbar .more-list a[data-nav] { min-height: 44px; }
+
+/* Phone width (28 Dec 2026, UX review H-001 / F-001): under 760 px the header is taste, a menu button that names the
+   page on screen, and New run, pinned at the right; the menu holds all eight pages. No page scrolls sideways at 390 px. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nav-here, .topbar .more-list a.nav-narrow[data-nav] { display: none; }
+@media (max-width: 760px) {
+  .topbar nav li.nav-wide { display: none; }
+  .topbar .more-btn .more-word { display: none; }
+  .topbar .more-btn .nav-here { display: inline; color: var(--text); }
+  .topbar .more-btn[data-here] { text-decoration: none; }
+  .topbar a.nav-new { padding-inline: .6rem; }
+  .topbar .more-list a.nav-narrow[data-nav] { display: flex; }
+  .topbar .more-list a.nav-narrow[data-nav]:nth-child(4) { margin-bottom: .3rem; box-shadow: 0 1px 0 var(--line); }   /* main pages, then the rest */
+  .topbar nav > ul:last-child { flex-wrap: nowrap; min-width: 0; }
+  .qrow { grid-template-columns: 1.1rem minmax(0, 1fr); grid-template-areas: "dot text" ". ctl" ". prog"; }
+  .ctl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tag { max-width: 100%; white-space: normal; text-align: left; }
+  .style-line { grid-template-columns: 3rem minmax(0, 1fr) 5.5rem 5.5rem; }
+  .style-line .cell { display: none; }
+  .style-line > .cell:nth-child(5) { display: inline; }   /* the thumbs-up rate stays; images, examples and dates are on the style's page */
+}
