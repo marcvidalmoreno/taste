@@ -39,9 +39,20 @@ messages. Images stay local (`generated/`, `taste/data/`), backed up by Google D
   (parked options 2 and 3: the "taste – distil automation" doc).
 - "Process my app notes": `scripts/notes.py` lists the notes Marc left in the web app; look at what each points
   at, propose the style edits as one set, apply after his OK, then answer each with `notes.py done <id> "..."`.
-- "UX review of my usage": run `scripts/ux_report.py --json` (add `--days N` if Marc names a period), link
-  `generated/ux/report.html`, and propose app changes from its top findings; the log is local only (15 Dec 2026).
 - Files are the hand-off: images, `generated/codex/runs.csv`, `generated/codex/ratings.csv` (all git-ignored).
+
+## UX review (Marc, 28 Dec 2026)
+"UX review" (or "UX review of my usage") in a Claude Code session here is the one start. Marc's part: say it, and
+pick A or B on a board. A friction he feels goes in the app as a Note for Claude, not a session.
+1. **Open work first:** build the open entries in `ux-audit/handoff/TO-CODE.md` (chosen designs) before new evidence.
+2. **Evidence:** `scripts/ux_report.py --json` (`--days N` if Marc names a period; link `generated/ux/report.html`)
+   and his app notes (`scripts/notes.py`); name in chat the 1–3 flows worth a look.
+3. **Findings:** the `ux-audit` skill on those flows only, on a fake-data copy: `ux-audit/findings.json`, top-5
+   screenshots, an entry in `TO-CHAT.md`.
+4. **Design options:** Claude chat (Cowork or Design) makes the boards, Marc picks there, the chat answers in `TO-CODE.md`.
+5. **Build:** the `new-feature` skill, one finding per run; set its mailbox entry to `done` with the commit.
+6. **Verify:** `new-feature`'s checks plus `ux-audit` again on that flow; add `"status": "closed"` and the commit to
+   the finding in `findings.json`.
 
 ## Codex runs
 - One attempt and one recovery per failure, then stop and report. Don't view each image: one contact sheet
