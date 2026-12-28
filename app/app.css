@@ -1105,6 +1105,13 @@ body[data-page="batches"] .topbar .job-strip { display: none; }
 .topbar a.nav-new { padding-block: 0; }
 .more-list a, .more-list button, .topbar .more-list a[data-nav] { min-height: 44px; }
 
+/* The row under the thumbs in both large views (28 Dec 2026, after F-005): Publish, Remix… and More (and Redo with its
+   Run now, after a thumbs down) are 44 px tall, and their outline is darker than an unpressed thumb's #3a3a3a, so before
+   a rating Up / Down is the strongest pair. The label keeps its grey (7:1); hover and an open More light the outline.
+   .outline keeps the rows inside the More list out of this. */
+.actions .outline { min-height: 44px; border-color: #333; }
+.actions .outline:hover, .actions .outline[aria-expanded=true] { background: var(--surface-2); border-color: #555; }
+
 /* Phone width (28 Dec 2026, UX review H-001 / F-001): under 760 px the header is taste, a menu button that names the
    page on screen, and New run, pinned at the right; the menu holds all eight pages. No page scrolls sideways at 390 px. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
