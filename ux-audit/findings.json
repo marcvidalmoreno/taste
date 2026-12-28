@@ -26,7 +26,10 @@
   "screen": "screens/extract-err-502-1440.png",
   "location": "app/js/newstyle.js:156",
   "why": "Attention is on the button that was just pressed; an error outside that spot is missed, and once it's gone the person thinks nothing happened or that it's still working.",
-  "fix": "Show the error inline next to the button, in plain words with the next step, kept until the next try; add Retry."
+  "fix": "Show the error inline next to the button, in plain words with the next step, kept until the next try; add Retry.",
+  "status": "closed",
+  "commit": "3e4d2b6",
+  "recheck": "28 Dec 2026, fake-data copy, 1440 and 390 px, Propose forced to 502: the reason sits in the dialog footer left of the button (\"Codex is busy right now. Your images and notes are kept. Try again in a minute.\"), amber icon, button reads Try again, no toast; the line survives a redraw and goes at the next click. 413 and offline have their own words (test_new_style_error_stays_beside_try_again). No sideways scroll at 390 px; on a phone the line wraps above the button."
  },
  {
   "id": "F-003",
