@@ -49,3 +49,12 @@ def test_panel_buttons_are_44_px_and_quieter_than_the_thumbs(page, watch, addres
     page.wait_for_selector('dialog[open] .actions .run-now', state='detached')
     page.unroute_all(behavior='ignoreErrors')
     watch.assert_clean('panel buttons')
+
+
+def test_style_card_buttons_are_one_height(page, watch):
+    """29 Dec 2026: New run on a Taste card is a link, and was shorter than the buttons beside it."""
+    go(page, '/taste/quiet-meadow', wait='.style-title .outline')
+    row = page.eval_on_selector_all('#style-quiet-meadow .style-title .outline', "els => els.map(e => [e.textContent, e.getBoundingClientRect().height, getComputedStyle(e).fontSize])")
+    assert [r[0] for r in row] == ['New run', 'Change this style…', 'Fork…', 'Merge…'], row
+    assert len({(r[1], r[2]) for r in row}) == 1, f'uneven row: {row}'
+    watch.assert_clean('style card buttons')
