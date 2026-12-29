@@ -35,7 +35,7 @@ The taste stays with Claude Code: these jobs read taste/styles/*.json and taste/
 One fresh `codex exec` per job, read-only sandbox, in an empty folder (generated/codex/.text/), low reasoning:
 about 10-30 s. One line per job goes to generated/codex/text-runs.csv (git-ignored).
 """
-import argparse, csv, datetime, json, os, random, re, shutil, subprocess, sys, time
+import argparse, csv, datetime, json, os, random, re, shutil, subprocess, sys, time, uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -299,7 +299,7 @@ def ask(task, text, effort='', images=(), role='style'):
             sys.exit('looking at an image uses ChatGPT tokens – turn off Local only')
         return ask_local(task, text)
     WORK.mkdir(parents=True, exist_ok=True)
-    out = WORK / f'answer-{int(time.time() * 1000)}.txt'
+    out = WORK / f'answer-{uuid.uuid4().hex}.txt'   # never shared: two calls can start in the same millisecond
     model, normal = codex_models.ROLES[role]
     cmd = codex_models.command(shutil.which('codex') or 'codex', model, effort or normal)
     cmd += ['-s', 'read-only', '-o', str(out)]
