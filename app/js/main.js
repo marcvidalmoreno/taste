@@ -29,6 +29,7 @@ import { api } from './api.js';
 import { setTitles } from './ui.js';
 import { closeViewer } from './viewer.js';
 import './job.js';   // picks up a run that may already be going
+import './backup.js';   // the chip that says style changes can't reach their backup
 import './e2e.js';   // the chip that says the regression check found a break
 
 const view = document.getElementById('view');

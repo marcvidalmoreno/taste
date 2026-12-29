@@ -103,7 +103,8 @@ def start_server(copy, port):
     """The app in dry-run mode inside the copy, with a fake home folder (so ~/.taste, ~/.codex are not the real ones)."""
     home = copy / 'home'
     home.mkdir(exist_ok=True)
-    env = {**os.environ, 'USERPROFILE': str(home), 'HOME': str(home), 'PYTHONDONTWRITEBYTECODE': '1'}
+    env = {**os.environ, 'USERPROFILE': str(home), 'HOME': str(home), 'PYTHONDONTWRITEBYTECODE': '1',
+           'TASTE_STYLE_SAVE': 'test'}   # style changes are committed and sent, only to a repo made inside the copy (test_9l)
     env.pop('TASTE_APP_PARENT', None)
     out = open(copy / 'server.log', 'w', encoding='utf-8')
     proc = subprocess.Popen([sys.executable, '-I', str(copy / 'scripts' / 'app.py'), '--dry-run', '--no-browser', '--port', str(port)],

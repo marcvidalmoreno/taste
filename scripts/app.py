@@ -37,6 +37,8 @@ Files this server reads or writes (all in generated/codex/)
   distil-run.json      the current distil round: Codex's proposal per style and what Marc decided (written)
   style-edits.json     style edits made here: before / after of each, for Undo (written; the style file itself is
                        taste/styles/<style>.json, rewritten in the repo's format, then build_taste.py)
+  style-saves.json     style changes not yet in the private repo, and why if one is stuck (scripts/style_save.py;
+                       style-saves.dry.json in the regression check)
   references/<style>/  reference images a style was started from in the page (written; other people's work,
                        so it stays here, git-ignored). references/.drafts/ holds them until "Create style"
   removed-styles/      a new style whose creation was undone (its file and references move here, never deleted)
@@ -63,6 +65,7 @@ import rate  # noqa: E402  (shared paths and the one writer of ratings.csv)
 import examples  # noqa: E402  (which images go along as examples of a style, and whose turn is next)
 import cf_run  # noqa: E402  (the Cloudflare route: FLUX on the free daily allowance, docs/cloudflare-route.md)
 import image_day  # noqa: E402  (Codex's daily image limit: images in this window, about how many fit)
+import style_save  # noqa: E402  (each style change: a commit in taste/, joined with the online copy and pushed, in the background)
 import codex_models  # noqa: E402  (which Codex model each job uses, and what it costs)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
 
@@ -78,6 +81,7 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.md': 'text/plain; charset=utf-8'}
 LOCK_SIMILAR = threading.Lock()  # one measuring pass at a time (scripts/similar.py)
 LOCK = threading.Lock()  # one writer at a time for the small JSON files and thumbnails
+SAVER = None              # style_save.Saver, made in main(); None in a dry run: nothing of taste/ is committed or sent
 
 
 # ---------------------------------------------------------------- small file helpers
@@ -2629,6 +2633,13 @@ def check_changes(style, changes, pictures=False):
     return now, out
 
 
+def backup_style(rec):
+    """Note a style change for the private repo (29 Dec 2026): called inside LOCK, after the files and taste.json are
+    written. The commit and the push happen in the background (scripts/style_save.py)."""
+    if SAVER:
+        SAVER.record(rec['style'], rec['how'], rec['undone'])
+
+
 def write_style(style, data):
     """Same format as the files in the repo (2 spaces, ASCII escapes, Windows line ends), then rebuild taste.json."""
     import subprocess
@@ -2698,6 +2709,7 @@ def apply_style_edit(style, changes, change_text, summary, source, how, draft=No
                'before': before, 'after': changes, 'source': source, 'undone': False, **({'fed': fed} if pictures else {})}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
+        backup_style(rec)
     return rec
 
 
@@ -2711,6 +2723,7 @@ def undo_style_edit(eid):
             undo_new_style(rec, edits)
             rec['undone'] = True
             write_json(STYLE_EDITS, edits)
+            backup_style(rec)
             return rec
         now = style_file(rec['style'])
         moved = [k for k, v in rec['after'].items() if now.get(k) != v]
@@ -2736,6 +2749,7 @@ def undo_style_edit(eid):
                     os.replace(src, aside / n)
         rec['undone'] = True
         write_json(STYLE_EDITS, edits)
+        backup_style(rec)
     return rec
 
 
@@ -2792,6 +2806,7 @@ def restore_style_version(style, eid):
                'order': list(now), 'undone': False}
         edits_all.append(rec)
         write_json(STYLE_EDITS, edits_all)
+        backup_style(rec)
     return rec
 
 
@@ -2908,6 +2923,7 @@ def create_style(draft, st, notes, summary):
                'source': {'refs': dest.name}, 'undone': False}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
+        backup_style(rec)
     return rec
 
 
@@ -3010,6 +3026,7 @@ def create_fork(parent_key, st, change, summary, version=''):
                'undone': False}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
+        backup_style(rec)
     return rec
 
 
@@ -3059,6 +3076,7 @@ def create_merge(keys, st, note, summary):
                'undone': False}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
+        backup_style(rec)
     return rec
 
 
@@ -3298,6 +3316,7 @@ def set_archived(key, off):
                'before': {}, 'after': {}, 'source': None, 'undone': False}
         edits.append(rec)
         write_json(STYLE_EDITS, edits)
+        backup_style(rec)
     return rec
 
 
@@ -3365,6 +3384,8 @@ def git_events(key):
             lines = []
         for line in lines:
             iso, _, subject = line.partition('|')
+            if subject.startswith(style_save.MARK):   # made by the app itself: the edit log above says it better
+                continue
             out.append({'at': iso[:16].replace('T', ' '), 'iso': iso, 'kind': 'commit', 'title': subject, 'private': repo != ROOT})
     # the move to the private repo only re-adds the file: when the public history says more, leave that commit out
     if any(not e['private'] for e in out) and private_root:
@@ -3550,6 +3571,7 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/similar'): 'get_similar',
         ('GET', 'api/history'): 'get_history',
         ('GET', 'api/e2e'): 'get_e2e',
+        ('GET', 'api/style-backup'): 'get_style_backup',
         ('GET', 'api/models'): 'get_models',
         ('GET', 'api/models/style'): 'get_models_style',
         ('POST', 'api/models/default'): 'post_models_default',
@@ -4496,6 +4518,15 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- Models page (25 Nov 2026): compare the models, set a default per style, Local only
 
+    def get_style_backup(self):
+        """Whether style changes have been waiting too long to reach the private repo (scripts/style_save.py): the header
+        chip shows only then. {stuck, why: save|online|conflict, names: [style names], since}."""
+        s = SAVER.status() if SAVER else {'stuck': False}
+        if not s['stuck']:
+            return s
+        name = lambda k: next((n for d in (STYLES_DIR, ARCHIVED) if (n := read_json(d / f'{k}.json', {}).get('name'))), k)  # noqa: E731
+        return {'stuck': True, 'why': s['why'], 'since': s['since'], 'names': [name(k) for k in s['styles']]}
+
     def get_e2e(self):
         """The regression check's last result (26 Nov 2026): scripts/e2e.py --hook writes generated/e2e/last.json after
         a commit. The page shows a calm chip while it says 'fail'; nothing else here, the details are in that file."""
@@ -4768,6 +4799,12 @@ def main():
         sys.exit(f'no free port between {a.port} and {a.port + 9}')
     migrate_drafts()
     sweep_removing()
+    global SAVER
+    testing = os.environ.get('TASTE_STYLE_SAVE') == 'test'   # set by scripts/e2e.py: a throwaway repo inside the copy
+    if not DRY_RUN or testing:
+        SAVER = style_save.Saver(ROOT, BASE / ('style-saves.dry.json' if DRY_RUN else 'style-saves.json'), LOCK, test=DRY_RUN,
+                                 log=lambda m: print(m, flush=True))
+        SAVER.start()   # sends what an earlier run could not
     global QUEUE_FILE, DISTIL_RUN, PAUSE_FILE
     if DRY_RUN:   # its own queue and distil round: a dry-run item must never become real after a restart
         QUEUE_FILE = BASE / 'app-queue.dry.json'
@@ -4794,6 +4831,8 @@ def main():
         return
     while ACTIVE[0]:                     # a request that slipped in just before the stop
         time.sleep(0.2)
+    if SAVER:
+        SAVER.wait(15)                   # a style change being saved; what is left waits in style-saves.json
     httpd.server_close()
     sys.exit(RESTART)
 

@@ -178,7 +178,7 @@ def git_style_dates():
                 if '/' not in key:
                     out[key].add(day)
     scan(ROOT, 'taste/styles', 'taste/styles/', ('Move styles to a private repo', 'Untrack generated'))
-    scan(ROOT / 'taste', 'styles', 'styles/', ('moved from the public taste repo',))
+    scan(ROOT / 'taste', 'styles', 'styles/', ('moved from the public taste repo', 'App: '))   # App: = the app's own commits; edit_dates() has those
     return out
 
 
