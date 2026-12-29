@@ -31,9 +31,11 @@ messages. Images stay local (`generated/`, `taste/data/`), backed up by Google D
   taste files and never reads the notes for Claude.
 - Marc can change a style from the web app ("Change the style", Marc, 21 Nov 2026): Codex proposes (read-only),
   Marc applies in the page; that apply is his OK. The app rewrites the style file, runs `build_taste.py` and logs
-  before / after in `generated/codex/style-edits.json`, but never commits. When Marc says "commit my style edits":
-  review `git -C taste status` and `diff` (a fork from the app is a new file, `how: fork` in the log), add an entry to `taste/README.md`'s changelog from that log, commit and push in
-  `taste/`; the public README gets at most one generic line ("style edits committed"), no style text.
+  before / after in `generated/codex/style-edits.json` and commits, merges and pushes
+  each change to `taste/` by itself (`scripts/style_save.py`; Marc, 29 Dec 2026), with a generic message
+  ("App: <style> – changed") and no style text. Never commit those edits by hand. `taste/README.md`'s changelog is for
+  edits Claude makes or reviews. If the header says "Style backup needs Claude": join the two versions in `taste/`,
+  asking Marc which words win. The public README gets no style text.
 - Distil runs in the web app too (Codex proposes per style, Marc applies; 21 Nov 2026). "Distil my ratings" in chat
   still works the old way, and when Codex proposals miss what the images show, that is the moment to offer it
   (parked options 2 and 3: the "taste – distil automation" doc).
