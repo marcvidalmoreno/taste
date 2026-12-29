@@ -7,12 +7,14 @@
 // when the image was made (created, your edits, distils), the image's place in that line, and what changed since,
 // with a link to the full history on the Styles page. Reads api/styles/history, the same data as that page.
 import { api, allStyles } from './api.js';
+import { onStyled } from './setstyle.js';
 import { h, thumbUrl, batchTitle, styleLink, batchLink, shortDate, plural, RATING_LABELS } from './ui.js';
 import { KIND } from './job.js';
 import { openLarge } from './gallery.js';
 import { SETTLE_MS } from './similar.js';
 
 const cache = new Map();   // "batch/name" -> steps
+onStyled(() => cache.clear());   // what is kept here names styles
 // Like "More like this" (19 Dec 2026): ask only once the image stays on screen a moment, and drop the request of the
 // image left behind, so flicking through the large view never waits on this list.
 let inFlight = null;

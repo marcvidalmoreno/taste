@@ -140,6 +140,8 @@ BADGES = {'codex': 'GPT Image', 'cloudflare': 'FLUX', 'klein': 'FLUX local', 'zi
 def model_badge(run):
     """Which model made a runs.csv row, as its badge text (as app.py's model_of; 'Local' for the blind test)."""
     route = run.get('route') or 'codex'
+    if route == 'own':   # a picture Marc added: no model made it
+        return ''
     if route == 'local':
         return BADGES.get((run.get('session') or '')[6:], 'Local')
     return BADGES.get(route, 'GPT Image')

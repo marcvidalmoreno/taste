@@ -283,6 +283,8 @@ STYLE_MODELS = BASE / 'style-models.json'    # {style: model}: the model New run
 def model_of(row):
     """Which of MODELS made a runs.csv row ('local' for the hidden blind test)."""
     route = (row or {}).get('route') or 'codex'
+    if route == 'own':   # a picture Marc added, in the log only for its style (set_style)
+        return ''
     if route == 'local':
         m = (row.get('session') or '')[6:]
         return m if m in MODELS else 'local'
@@ -430,6 +432,53 @@ def list_batches():
     shared = (all_runs(), saved, kept_set(), publish_set(), blind_copies(saved))
     out = [summary(b, batch_images(b, shared)) for b in names]
     return sorted(out, key=lambda s: s['newest'], reverse=True)
+
+
+# Set style… (29 Dec 2026): a style for images that have none, picked in the large view.
+_STYLED = {}                  # id -> {batch, names, style}: what Undo can take back (the last 20)
+
+
+def set_style(batch, names, style):
+    """Give these images of a batch the style, those that have none only: on their runs.csv rows (a picture of Marc's
+    own gets one) and on their ratings, so past thumbs count for it. An image rated Up joins the style's examples, as
+    an Up on a styled image does (put_mark). Returns {id, batch, names, style, kept}."""
+    with LOCK:
+        runs, have = batch_runs(batch), set(image_names(batch))
+        names = [n for n in dict.fromkeys(names) if n in have and not runs.get(n, {}).get('style')]
+        if not names:
+            raise ApiError(409, 'these images already have a style')
+        rate.restyle(rate.RATINGS, batch, names, '', style)
+        try:
+            rate.restyle(rate.RUNS, batch, names, '', style)
+        except OSError:   # both files or neither
+            rate.restyle(rate.RATINGS, batch, names, style, '')
+            raise ApiError(503, 'the run log is being written to: try again in a moment')
+        for n in names:
+            if n not in runs:
+                write_missing_row(batch, n, style, {'mode': 'picture'}, route='own')
+        marks = saved_ratings()
+        kept = [n for n in names if marks.get((batch, n), {}).get('rating') == 'keep']
+        for n in kept:
+            examples.set_example(batch, n, style, True)
+        done = {'id': str(time.time_ns()), 'batch': batch, 'names': names, 'style': style}
+        _STYLED[done['id']] = done
+        while len(_STYLED) > 20:
+            _STYLED.pop(next(iter(_STYLED)))
+    return {**done, 'kept': kept}
+
+
+def undo_set_style(sid):
+    """Take a Set style… back: the same images have no style again and leave its examples."""
+    with LOCK:
+        d = _STYLED.get(sid)
+        if not d:
+            raise ApiError(404, 'too late to undo here: the app restarted since')
+        for path in (rate.RATINGS, rate.RUNS):
+            rate.restyle(path, d['batch'], d['names'], d['style'], '')
+        for n in d['names']:
+            examples.set_example(d['batch'], n, d['style'], False)
+        del _STYLED[sid]
+    return d
 
 
 def thumbnail(batch, file):
@@ -3440,6 +3489,8 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/styles/switch'): 'post_style_switch',
         ('PUT', 'api/mark'): 'put_mark',
         ('POST', 'api/keep'): 'post_keep',
+        ('POST', 'api/image/style'): 'post_image_style',
+        ('POST', 'api/image/style/undo'): 'post_image_style_undo',
         ('GET', 'api/kept'): 'get_kept',
         ('POST', 'api/publish'): 'post_publish',
         ('GET', 'api/leaning'): 'get_leaning',
@@ -3702,6 +3753,21 @@ class Handler(BaseHTTPRequestHandler):
         from leaning import matched_axes
         return {'ok': True, 'style': run.get('style', ''), 'kept': (batch, name) in kept_set(), 'moves': matched_axes(run.get('style', ''), run.get('prompt', '')),
                 'since_last': len(rate.since_last()), 'due': rate.DUE}
+
+    def post_image_style(self):
+        """Set style… in the large view: {batch, names, style}. Only images with no style change: see set_style."""
+        body = self.read_body()
+        batch, style, names = str(body.get('batch', '')), str(body.get('style', '')), body.get('names')
+        if not is_batch(batch):
+            raise ApiError(404, f'no batch "{batch}"')
+        if not re.fullmatch(r'[\w-]+', style) or not (STYLES_DIR / f'{style}.json').is_file():
+            raise ApiError(400, f'no style "{style}" is switched on')
+        if not isinstance(names, list) or not set(map(str, names)) & set(image_names(batch)):
+            raise ApiError(404, 'no such image in this batch')
+        return set_style(batch, [str(n) for n in names], style)
+
+    def post_image_style_undo(self):
+        return {'ok': True, 'names': undo_set_style(str(self.read_body().get('id', '')))['names']}
 
     def post_keep(self):
         """The star on a Taste card: put one image in its style's examples or take it out, its rating untouched:

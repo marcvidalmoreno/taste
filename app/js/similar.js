@@ -2,10 +2,12 @@
 // A row under "How it got here" in both large views. A click opens the neighbour in the Gallery large view, stepping
 // through the row with the arrows; that view has its own row, so a look can be followed from image to image.
 import { api } from './api.js';
+import { onStyled } from './setstyle.js';
 import { h, thumbUrl, showError } from './ui.js';
 import { openLarge } from './gallery.js';
 
 const cache = new Map();   // "batch/name/mode" -> items
+onStyled(() => cache.clear());   // what is kept here names styles
 let sameStyle = false;     // the chip: remembered while the page is open
 // Flicking through the large view (19 Dec 2026): each step asked the server to measure, 5–40 s each while a batch
 // ran, and the open requests held up the next picture, so Next seemed dead. Now the row waits until the image

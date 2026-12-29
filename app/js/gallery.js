@@ -22,6 +22,7 @@ import { setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './ma
 import { openRemix } from './remix.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { openNote, noteBox } from './notes.js';
+import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
@@ -485,7 +486,7 @@ function draw() {
       h('button', { class: 'nav next', 'aria-label': 'Next image', onClick: () => step(1), disabled: index === stepList.length - 1 }, '›')),
     h('aside', { class: 'panel', 'aria-label': 'Details and rating' },
       h('header', { class: 'panel-head' },
-        im.number && h('span', { class: 'num' }, im.number), h('h2', {}, styleLink(im.style, styleMap)),
+        im.number && h('span', { class: 'num' }, im.number), h('h2', {}, im.style ? styleLink(im.style, styleMap) : setStyleButton(() => setStyleOf(im))),
         h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
       markBox = h('section', { class: 'mark-box' }),
       h('section', { class: 'actions' },
@@ -544,7 +545,21 @@ async function reread() {
 const label = (im) => `${batchTitle(im.batch)}${im.number ? ' #' + im.number : ''}`;
 const remixOf = (im) => openRemix({ batch: im.batch, file: im.file, label: label(im), style: im.style, prompt: im.prompt });
 const styleOf = (im) => im.style && openStyleEdit({ style: im.style, batch: im.batch, name: im.name, file: im.file, label: label(im) });
+const setStyleOf = (im) => openSetStyle({ batch: im.batch, name: im.name, file: im.file, label: label(im) });
 const noteOn = (im) => openNote({ batch: im.batch, name: im.name, file: im.file, label: label(im), style: im.style, onSaved: () => dlg?.querySelector('.note-box')?.redraw() });
+
+// A style was set (or taken back): every copy of those images follows, the tiles in place, like a mark.
+onStyled(({ batch, names, style, kept }) => {
+  const hit = new Set(names);
+  for (const im of new Set([...all, ...stepList, ...trail.flatMap((t) => t.list)])) {
+    if (im.batch !== batch || !hit.has(im.name)) continue;
+    touch(im);
+    im.style = style;
+    im.kept = kept.includes(im.name);
+    refreshTile(im);
+  }
+  if (dlg?.open && stepList[index]?.batch === batch && hit.has(stepList[index].name)) draw();
+});
 
 function details(im, st) {
   const rows = [

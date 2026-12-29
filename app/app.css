@@ -237,6 +237,12 @@ button.ghost[aria-pressed=true] { color: var(--text); background: var(--surface-
 .panel-head .num { color: var(--pico-muted-color); font-variant-numeric: tabular-nums; }
 .panel-head h2 { font-size: 1.05rem; margin: 0; flex: 1 1 calc(100% - 3rem); min-width: 0; }
 .panel-head .kind { margin-left: 0; max-width: 100%; }
+.panel-head .set-style { width: auto; min-height: 44px; margin: 0; padding: .3rem .9rem; font-size: .92rem; border-color: #3a3a3a; }   /* no brighter than the thumbs */
+.panel-head .set-style:hover, .panel-head .set-style:focus-visible { border-color: #555; }
+dialog.set-style-dialog article { max-width: 40rem; }
+.set-style-dialog .whole-batch { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.set-style-dialog .whole-batch input { margin: 0; }
+.set-style-dialog input[type=search] { margin-bottom: .25rem; }
 /* One equal column per thumb (UX review H-005, 28 Dec 2026): Up and Down span the whole panel, the one prominent pair
    (three columns were left from Almost, so two buttons filled two thirds). */
 .marks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: .6rem; }

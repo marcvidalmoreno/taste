@@ -11,7 +11,7 @@ The web app (scripts/app.py) writes through the same function, `append_ratings`,
 writer and one format whichever way Marc rates. An Up also makes the image an example of its style, a Down or a
 take-back takes it out (scripts/examples.py, 22 Dec 2026).
 """
-import csv, datetime, json, glob, os, sys
+import csv, datetime, json, glob, os, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,6 +86,41 @@ def append_ratings(batch, marks, allow_clear=False):
         examples.follow_mark(batch, r[3], r[4], before.get(r[3], 'cleared'), r[7])
         before[r[3]] = r[7]
     return rows
+
+
+def restyle(path, batch, names, old, new):
+    """Change the style `old` to `new` on these images' rows of runs.csv or ratings.csv, in place (29 Dec 2026, Set style…).
+    ratings.csv otherwise only grows; here the row keeps its date, why and place, so no thumb looks newer than it is and
+    the distil count stays right. A run may append at any moment: the new file is written aside and swapped in only if
+    nothing was added since it was read, else it starts over (Windows also refuses the swap while a writer has the file open)."""
+    if not path.exists():
+        return 0
+    names = set(names)
+    tmp = path.with_name(f'{path.stem}.{os.getpid()}.{time.time_ns()}.tmp')
+    try:
+        for wait in (0.05, 0.1, 0.2, 0.4, 0.8, 1.5, 3):
+            seen = path.stat()
+            with open(path, encoding='utf-8', newline='') as fh:
+                rows = list(csv.reader(fh))
+            b, n, s = (rows[0].index(k) for k in ('batch', 'name', 'style'))
+            hit = [r for r in rows[1:] if len(r) > max(b, n, s) and r[b] == batch and r[n] in names and r[s] == old]
+            if not hit:
+                return 0
+            for r in hit:
+                r[s] = new
+            with open(tmp, 'w', encoding='utf-8', newline='') as fh:
+                csv.writer(fh).writerows(rows)
+            now = path.stat()
+            if (now.st_mtime_ns, now.st_size) == (seen.st_mtime_ns, seen.st_size):
+                try:
+                    os.replace(tmp, path)
+                    return len(hit)
+                except PermissionError:
+                    pass
+            time.sleep(wait)
+        raise PermissionError(f'{path.name} is being written to: try again in a moment')
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def main():

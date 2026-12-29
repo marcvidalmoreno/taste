@@ -6,6 +6,7 @@ import { moreMenu } from './menu.js';
 import { openRemix } from './remix.js';
 import { openNote, noteBox } from './notes.js';
 import { openStyleEdit } from './styleedit.js';
+import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { modelName, modelTag, modelBadge } from './cost.js';
@@ -139,7 +140,7 @@ function draw() {
 function drawPanel(im) {
   panel.replaceChildren(
     h('header', { class: 'panel-head' },
-      h('span', { class: 'num' }, im.number), h('h2', {}, styleLink(im.style, store.styles)),
+      h('span', { class: 'num' }, im.number), h('h2', {}, im.style ? styleLink(im.style, store.styles) : setStyleButton(() => setStyleOf(im))),
       h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
     markSection(im),
     actions(im),
@@ -215,6 +216,7 @@ async function redoOf(im, btn, now = false) {
   }
 }
 const styleOf = (im) => im.style && openStyleEdit({ style: im.style, batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}` });
+const setStyleOf = (im) => openSetStyle({ batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}` });
 const noteOn = (im) => openNote({ batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}`, style: im.style, onSaved: () => document.querySelector('dialog.viewer .note-box')?.redraw() });
 
 // Batches made from this image (variations, remixes), newest last: where its "children" went.
@@ -259,6 +261,19 @@ onChange((name, kind) => {
   drawPanel(current());
   mark.set(markBadge(current()));
   badge.set(badgesOf(current()));   // Publish puts the ◉ on the picture
+});
+
+// A style was set (or taken back) here or in the Gallery's large view: the panel, the badge and the tiles follow.
+onStyled(({ batch, names, style, kept }) => {
+  if (store.data?.batch !== batch) return;
+  for (const name of names) {
+    const im = item(name);
+    if (!im) continue;
+    im.style = style;
+    im.kept = kept.includes(name);
+    changed(name, 'mark');
+  }
+  if (dlg?.open && current()) img.alt = `${current().number}. ${styleName(current().style)}, ${kindOf(current())}`;
 });
 
 // ------------------------------------------------------------------ actions and keys
