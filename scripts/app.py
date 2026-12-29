@@ -2185,6 +2185,10 @@ REMIX_MOVES = {
                 'there, still light and an eerie nostalgia'),
     'double': ('Double exposure', 'Double exposure: one large silhouette of the main subject, filled with another '
                'scene such as a landscape, a forest or a city'),
+    # One break only, small and unexplained: a second one, or a loud one, reads as chaos instead of a story.
+    'dissonant': ('Dissonant figure', 'Add a dissonant figure: the whole scene shares one clear rhythm and one single '
+                  'figure or object quietly breaks it (everyone runs and one person stands still, every window is dark '
+                  'and one is lit), small in the frame, believable and left unexplained'),
 }
 
 

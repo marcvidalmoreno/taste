@@ -53,6 +53,27 @@ def test_remix_with_a_move(page, watch):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def test_the_dissonant_figure_move(page, watch):
+    """29 Dec 2026: one element breaks the rhythm the rest of the scene shares. Its card is in the row, and its
+    sentence reaches the prompt, after which the changes and your words still count."""
+    status, plan = post(page, 'remix/plan', {'batch': B1, 'file': 'quiet-meadow-4.png', 'close': 'balanced', 'move': 'dissonant',
+                                             'changes': ['light'], 'extra': 'more fog', 'n': 1})
+    assert status == 200, plan
+    prompt = plan['kinds'][0]['prompt']
+    assert 'one single figure or object quietly breaks it' in prompt and 'more fog' in prompt and 'the light' in prompt, prompt
+
+    go(page, f'/b/{B1}/quiet-meadow-4')
+    page.wait_for_selector('dialog[open]')
+    page.keyboard.press('r')
+    page.wait_for_selector(f'{DLG} button.make')
+    card = f'{DLG} button.rx-move[data-focus="move-dissonant"]'
+    assert 'Dissonant figure' in page.inner_text(card)
+    page.click(card)
+    assert page.get_attribute(card, 'aria-pressed') == 'true'
+    assert 'Dissonant figure' in page.inner_text(f'{DLG} .rx-will')
+    watch.assert_clean('the dissonant figure move')
+
+
 def test_a_remix_without_the_original_does_not_point_at_a_seed(page):
     """23 Dec 2026: Loose and Wild send no image, so the earlier prompt's "keep the seed" sentences go; the change
     they asked for stays. Close sends the image and is not touched."""
