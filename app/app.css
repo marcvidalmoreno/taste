@@ -493,6 +493,7 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 /* Guide: same reading column; tables and keys stay compact so a section fits one screen. */
 .guide table { font-size: .9rem; }
 .guide td, .guide th { vertical-align: top; }
+.guide td code { overflow-wrap: anywhere; }   /* a long path must not push the table past a phone screen */
 .guide kbd { font-size: .8rem; padding: .1rem .35rem; }
 .guide ol ul, .guide li > ul { margin-top: .3rem; }
 .timeline { padding-left: 1.2rem; }

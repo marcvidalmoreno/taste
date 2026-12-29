@@ -2,3 +2,5 @@
 pytest
 pytest-playwright==0.10.0
 playwright==1.64.1
+# scripts/features.py needs it to measure a palette from pictures; without it three tests fail.
+matplotlib
