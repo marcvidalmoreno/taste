@@ -4,7 +4,7 @@ import { store, item, styleName, kindOf, onChange, changed, visible } from './st
 import { toggleMark, setWhy, flushWhy, removeImage, markButtons, setPublished, publishButton } from './marks.js';
 import { moreMenu } from './menu.js';
 import { openRemix } from './remix.js';
-import { openNote } from './notes.js';
+import { openNote, noteBox } from './notes.js';
 import { openStyleEdit } from './styleedit.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
@@ -143,6 +143,7 @@ function drawPanel(im) {
       h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
     markSection(im),
     actions(im),
+    noteBox(store.data.batch, im.name),
     historySection(im, store.data.batch),
     similarRow(im, store.data.batch, !!im.style),
     details(im),
@@ -214,7 +215,7 @@ async function redoOf(im, btn, now = false) {
   }
 }
 const styleOf = (im) => im.style && openStyleEdit({ style: im.style, batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}` });
-const noteOn = (im) => openNote({ batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}`, style: im.style });
+const noteOn = (im) => openNote({ batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}`, style: im.style, onSaved: () => document.querySelector('dialog.viewer .note-box')?.redraw() });
 
 // Batches made from this image (variations, remixes), newest last: where its "children" went.
 function madeFromThis(im) {

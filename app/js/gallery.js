@@ -21,7 +21,7 @@ import { openStyleEdit } from './styleedit.js';
 import { setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
 import { openRemix } from './remix.js';
 import { enqueueRun, runNowButton } from './job.js';
-import { openNote } from './notes.js';
+import { openNote, noteBox } from './notes.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
@@ -496,6 +496,7 @@ function draw() {
           h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
           h('button', { type: 'button', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. The message offers Undo.' }, 'Remove ', h('kbd', {}, 'Del'))),
         redoBox = h('span', { class: 'keep-box' })),   // after More, so nothing moves when Down brings it up
+      noteBox(im.batch, im.name),
       historySection(im, im.batch),
       similarRow(im, im.batch, !!im.style),
       details(im, st),
@@ -543,7 +544,7 @@ async function reread() {
 const label = (im) => `${batchTitle(im.batch)}${im.number ? ' #' + im.number : ''}`;
 const remixOf = (im) => openRemix({ batch: im.batch, file: im.file, label: label(im), style: im.style, prompt: im.prompt });
 const styleOf = (im) => im.style && openStyleEdit({ style: im.style, batch: im.batch, name: im.name, file: im.file, label: label(im) });
-const noteOn = (im) => openNote({ batch: im.batch, name: im.name, file: im.file, label: label(im), style: im.style });
+const noteOn = (im) => openNote({ batch: im.batch, name: im.name, file: im.file, label: label(im), style: im.style, onSaved: () => dlg?.querySelector('.note-box')?.redraw() });
 
 function details(im, st) {
   const rows = [

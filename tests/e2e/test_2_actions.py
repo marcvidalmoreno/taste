@@ -409,7 +409,37 @@ def test_leave_a_note(page, watch):
     page.fill('dialog.note-dialog textarea', 'e2e check: a note about this image')
     page.click('dialog.note-dialog button:has-text("Leave the note")')
     wait_until(lambda: any('e2e check' in n['text'] for n in soft_api(page, 'notes').get('notes', [])), 'the note to be saved')
+    box = page.locator('dialog.viewer .note-box')
+    wait_until(lambda: box.is_visible() and 'Waiting for Claude' in box.inner_text(), 'the note to show under the image')
     watch.assert_clean('note')
+
+
+def test_note_and_answer_show_on_the_image(page, watch):   # 29 Dec 2026
+    """Claude's answer shows under the image where the note was left, in both large views; an image without a note
+    shows nothing there; the note dialog no longer tells Marc to say a phrase."""
+    import json
+    f = BASE / 'claude-notes.json'
+    old = f.read_text(encoding='utf-8') if f.exists() else None
+    try:
+        f.write_text(json.dumps({'notes': [{'id': 'e2e-answered', 'created': '2026-12-29 10:00', 'status': 'done',
+            'text': 'e2e: too pink', 'style': '', 'batch': B1, 'name': 'quiet-meadow-3',
+            'answer': 'e2e: softened the palette', 'answered': '2026-12-29 11:00'}]}), encoding='utf-8')
+        go(page, f'/b/{B1}/quiet-meadow-3')
+        page.wait_for_selector('dialog.viewer .note-box:not([hidden])')
+        assert 'e2e: softened the palette' in page.inner_text('dialog.viewer .note-box')
+        go(page, f'/b/{B1}/quiet-meadow-4')
+        page.wait_for_selector('dialog.viewer')
+        wait_until(lambda: page.locator('dialog.viewer .note-box').count() == 1, 'the box to exist')
+        assert not page.is_visible('dialog.viewer .note-box'), 'an image with no note shows nothing'
+        page.click('dialog.viewer .actions .more-btn')
+        page.click('dialog.viewer .more-list button:has-text("Note for Claude")')
+        assert 'process my app notes' not in page.inner_text('dialog.note-dialog')
+        watch.assert_clean('note answer')
+    finally:
+        if old is None:
+            f.unlink(missing_ok=True)
+        else:
+            f.write_text(old, encoding='utf-8')
 
 
 def test_character_counter_and_cut_paste(page, watch):

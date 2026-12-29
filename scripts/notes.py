@@ -3,6 +3,7 @@
 Usage (from the project root):
   .venv/Scripts/python -I scripts/notes.py              # open notes, oldest first, with what they point at
   .venv/Scripts/python -I scripts/notes.py --all        # answered ones too
+  .venv/Scripts/python -I scripts/notes.py --status     # SessionStart hook: one line, silent when none are open
   .venv/Scripts/python -I scripts/notes.py done <id> "<answer>"   # mark answered; the app shows the answer
 
 When Marc says "process my app notes": read the open notes, look at the images they point at, propose the
@@ -43,6 +44,13 @@ if __name__ == '__main__':
         note.update(status='done', answer=' '.join(args[2:]).strip(), answered=time.strftime('%Y-%m-%d %H:%M'))
         save(d)
         print(f'answered {args[1]}')
+        sys.exit(0)
+    if '--status' in args:   # SessionStart hook: silent at zero, else one line that leads Claude to offer once
+        n = sum(1 for x in d['notes'] if x['status'] == 'open')
+        if n:
+            s = '' if n == 1 else 's'
+            print(f'Marc has {n} open app note{s} for Claude. Early in this session, when it fits, offer ONCE in one line: '
+                  f'"{n} open note{s}, shall I go through them?" Never process them unasked, and do not get in the way of what he came to do.')
         sys.exit(0)
     show = d['notes'] if '--all' in args else [n for n in d['notes'] if n['status'] == 'open']
     if not show:

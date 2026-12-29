@@ -1,6 +1,7 @@
 // Notes for Claude Code: feedback on an image or a style, left here instead of typed in chat.
-// They wait in generated/codex/claude-notes.json; in chat, "process my app notes" makes Claude read them
-// (scripts/notes.py), propose the style edits as one set for Marc's OK, and answer each note here.
+// They wait in generated/codex/claude-notes.json. A Claude Code session in this project offers to go through them
+// at its start (scripts/notes.py --status), proposes the style edits as one set for Marc's OK, and answers each
+// note; the answer shows on the image (noteBox) and on Overview. "process my app notes" in chat still works.
 // Codex never reads them: the taste stays with Claude (CLAUDE.md, "Who owns what").
 import { api, allStyles } from './api.js';
 import { h, thumbUrl, shortDate, plural, toast, showError } from './ui.js';
@@ -20,14 +21,14 @@ export async function openNote(ctx) {
     h('header', { class: 'var-head' },
       ctx.file && h('img', { src: thumbUrl(ctx.batch, ctx.file), alt: '' }),
       h('hgroup', {}, h('h3', {}, 'Note for Claude'),
-        h('p', {}, 'Claude reads it when you say “process my app notes” in chat'))),
+        h('p', {}, 'Claude brings it up the next time you start a session in this project'))),
     ctx.name && ctx.style && h('div', { class: 'rseg about', role: 'group', 'aria-label': 'About' },
       [['image', `This image (${ctx.label})`], ['style', `The style: ${styleName}`]].map(([k, label]) => h('button', {
         type: 'button', class: 'rseg-btn', 'aria-pressed': String(st.about === k),
         onClick: (e) => { st.about = k; e.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); } }, label))),
     !ctx.name && h('p', { class: 'small' }, ctx.style ? `About the style: ${styleName}` : 'A general note, not about one style or image'),
     area,
-    h('p', { class: 'muted small' }, 'Claude looks at what the note points at, proposes style edits as one set for your OK, then answers here (Overview page).'),
+    h('p', { class: 'muted small' }, 'Claude looks at what the note points at, proposes style edits as one set for your OK, then answers on this image (or on Overview).'),
     h('footer', {}, h('span', { class: 'spacer' }), btn)));
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !btn.disabled) { e.preventDefault(); send(); } });
@@ -43,7 +44,7 @@ export async function openNote(ctx) {
       await api('notes', { method: 'POST', body: { text: st.text, style: ctx.style || '', batch: image ? ctx.batch : '', name: image ? ctx.name : '' } });
       dlg.close();
       ctx.onSaved?.();
-      toast('Note saved. In chat: “process my app notes”.', { action: 'Copy that', onAction: () => navigator.clipboard.writeText('process my app notes'), timeout: 8000 });
+      toast('Note saved. Claude brings it up in your next session.', { timeout: 6000 });
     } catch (err) {
       btn.disabled = false;
       btn.removeAttribute('aria-busy');
@@ -65,8 +66,7 @@ export async function notesCard() {
     box.replaceChildren(...[
       h('h2', {}, 'Notes for Claude'),
       h('p', { class: 'big' }, open.length ? plural(open.length, 'open note') : 'No open notes'),
-      open.length > 0 && h('p', { class: 'muted small' }, 'Say “process my app notes” in chat. ',
-        h('button', { class: 'ghost small', onClick: () => navigator.clipboard.writeText('process my app notes').then(() => toast('Copied', { timeout: 1500 })) }, 'Copy')),
+      open.length > 0 && h('p', { class: 'muted small' }, 'Claude brings them up when you next start a session in this project.'),
       h('ul', { class: 'plain note-list' },
         open.map((n) => h('li', {},
           n.batch && n.name && h('img', { src: thumbUrl(n.batch, n.name + '.png'), alt: '' }),
@@ -81,5 +81,24 @@ export async function notesCard() {
       h('button', { class: 'secondary outline', onClick: () => openNote({ onSaved: draw }) }, 'General note…')].filter(Boolean));
   };
   draw();
+  return box;
+}
+
+// The notes left on one image, with Claude's answers: in the large view and the batch viewer (29 Dec 2026).
+// Empty (and no space taken) when the image has no note. Call box.redraw() after a note is saved.
+export function noteBox(batch, name) {
+  const box = h('section', { class: 'note-box', hidden: true });
+  box.redraw = async () => {
+    let notes;
+    try { ({ notes } = await api('notes')); } catch { return; }
+    const mine = notes.filter((n) => n.batch === batch && n.name === name).reverse();
+    box.hidden = !mine.length;
+    box.replaceChildren(...mine.map((n) => h('div', { class: 'note-item' },
+      h('p', {}, h('strong', {}, 'Your note: '), n.text),
+      n.status === 'open'
+        ? h('p', { class: 'muted small' }, 'Waiting for Claude')
+        : h('p', { class: 'answer' }, h('strong', {}, 'Claude: '), n.answer || 'done'))));
+  };
+  box.redraw();
   return box;
 }

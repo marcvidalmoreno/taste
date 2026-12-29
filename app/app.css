@@ -661,6 +661,11 @@ dialog.note-dialog article { max-width: 36rem; }
 .note-list p { margin: 0 0 .15rem; }
 .note-list img { width: 72px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 3px; flex: none; }
 .note-list .answered { opacity: .8; }
+.note-box { margin: .6rem 0; padding: .5rem .7rem; border-left: 3px solid var(--pico-muted-border-color); font-size: .9rem; }
+.note-box[hidden] { display: none; }
+.note-box p { margin: 0 0 .15rem; }
+.note-box .note-item + .note-item { margin-top: .5rem; }
+.note-box .answer { color: var(--pico-muted-color); }
 .note-list .answer { color: var(--pico-muted-color); }
 .style-title { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .4rem; }
 .style-title h2 { margin: 0; }
