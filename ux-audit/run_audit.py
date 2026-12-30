@@ -117,7 +117,7 @@ def land_slow(page, w):
 
 
 def open_new_style(page):
-    go(page, '/taste')
+    go(page, '/styles')
     click(page, 'button:has-text("New style from images")')
     page.wait_for_selector('dialog.new-style[open]')
     page.wait_for_timeout(300)
@@ -256,7 +256,7 @@ def newrun(page, w):
 @flow
 def sweep(page, w):
     for name, hash_ in (('overview', '/overview'), ('gallery', '/gallery'), ('styles', '/styles'),
-                        ('taste', '/taste'), ('models', '/models'), ('guide', '/guide'), ('about', '/about')):
+                        ('style', '/styles/quiet-meadow'), ('models', '/models'), ('guide', '/guide'), ('about', '/about')):
         go(page, hash_)
         page.wait_for_timeout(500)
         a.capture(page, 'page', name, w, full_page=False)

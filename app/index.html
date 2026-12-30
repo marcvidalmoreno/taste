@@ -25,14 +25,12 @@
         <li class="nav-wide"><a href="#/" data-nav="batches">Batches</a></li>
         <li class="nav-wide"><a href="#/gallery" data-nav="gallery">Gallery</a></li>
         <li class="nav-wide"><a href="#/styles" data-nav="styles">Styles</a></li>
-        <li class="nav-wide"><a href="#/taste" data-nav="taste">Taste</a></li>
         <li class="more-menu"><button type="button" class="more-btn" id="nav-more" popovertarget="nav-more-list"><span class="more-word">More</span><span class="nav-here"><span class="sr-only">Menu, on </span><span id="nav-here-name">Batches</span></span><span class="more-caret" aria-hidden="true"></span></button>
           <div id="nav-more-list" class="more-list" popover="auto">
-            <!-- On a phone (under 760 px, 28 Dec 2026) the four main links move in here and the button names the page. -->
+            <!-- On a phone (under 760 px, 28 Dec 2026) the three main links move in here and the button names the page. -->
             <a href="#/" data-nav="batches" class="nav-narrow">Batches</a>
             <a href="#/gallery" data-nav="gallery" class="nav-narrow">Gallery</a>
             <a href="#/styles" data-nav="styles" class="nav-narrow">Styles</a>
-            <a href="#/taste" data-nav="taste" class="nav-narrow">Taste</a>
             <a href="#/overview" data-nav="overview">Overview</a>
             <a href="#/models" data-nav="models">Models</a>
             <a href="#/guide" data-nav="guide">Guide</a>
@@ -46,7 +44,7 @@
     <div id="job-chip" class="job-strip container-fluid" hidden></div>
   </header>
 
-  <!-- Each view (batches, one batch, overview, gallery, taste, guide, about) renders into #view. -->
+  <!-- Each view (batches, one batch, overview, gallery, styles, guide, about) renders into #view. -->
   <main id="view" class="container-fluid" tabindex="-1"></main>
 
   <!-- Short confirmations and errors. aria-live so screen readers hear them too. -->

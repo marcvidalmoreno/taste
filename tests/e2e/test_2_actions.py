@@ -383,12 +383,12 @@ def test_full_screen_shows_the_thumb_on_the_picture(page, watch):   # 23 Dec 202
     watch.assert_clean('the thumb in full screen')
 
 
-def test_star_on_taste_takes_an_example_out_and_leaves_the_up(page, watch):   # 22 Dec 2026
+def test_star_on_the_style_page_takes_an_example_out_and_leaves_the_up(page, watch):   # 22 Dec 2026
     name = 'paper-lanterns-1'
     assert post_mark(page, B2, name, 'keep') == 200
     try:
         assert item(page, B2, name)['kept']
-        go(page, '/taste/paper-lanterns', wait='#style-paper-lanterns .star-btn[aria-pressed=true]')
+        go(page, '/styles/paper-lanterns', wait='#style-paper-lanterns .star-btn[aria-pressed=true]')
         n = page.locator('#style-paper-lanterns .star-btn[aria-pressed=true]').count()
         page.locator(f'#style-paper-lanterns .ex-fig:has(img[src*="{name}."]) .star-btn[aria-pressed=true]').click()
         wait_until(lambda: not item(page, B2, name).get('kept'), 'the star to take it out')
@@ -396,7 +396,7 @@ def test_star_on_taste_takes_an_example_out_and_leaves_the_up(page, watch):   # 
         assert [r for r in ratings_rows() if r['name'] == name][-1]['rating'] == 'keep', 'the Up must stay'
         assert post_mark(page, B2, name, 'keep', 'a why typed later') == 200
         assert not item(page, B2, name).get('kept'), 'a why must not bring it back'
-        watch.assert_clean('star on Taste')
+        watch.assert_clean('star on the style page')
     finally:
         post_mark(page, B2, name, None)
 
@@ -519,11 +519,11 @@ def test_names_in_the_large_view_open_their_page(page, watch):   # 23 Dec 2026
     steps = [step(old, B1, kind='batch'), step(old, B1, kind='batch', style='gone-style', missing=True, file='x.png', name='x'),
              step(me, B2, kind='remix', asked='warmer light')]
     names = {k: v['name'] for k, v in api(page, 'styles')['styles'].items()}
-    story = {'name': names[me['style']], 'events': [{'at': '2026-01-01 08:00', 'kind': 'merge', 'id': 'a', 'title': '', 'detail': '',
+    story = {**api(page, f"styles/history/{me['style']}"), 'events': [{'at': '2026-01-01 08:00', 'kind': 'merge', 'id': 'a', 'title': '', 'detail': '',
              'undone': False, 'of': f"{names[old['style']]} + A style long gone"}]}
     page.route('**/api/history/**', lambda r: r.fulfill(json={'steps': steps}))
     page.route(f"**/api/styles/history/{me['style']}", lambda r: r.fulfill(json=story))
-    taste, other = f"#/taste/{me['style']}", f"#/taste/{old['style']}"
+    taste, other = f"#/styles/{me['style']}", f"#/styles/{old['style']}"
     for address in (f'/b/{B2}/paper-lanterns-1', f'/gallery/{B2}/paper-lanterns-1'):
         def open_it(address=address):
             page.goto('about:blank')
@@ -633,8 +633,8 @@ def test_new_run_has_no_one_image_left(page, watch):
     assert page.locator('text=One image').count() == 0
     assert page.locator('select[aria-label="Style"]').count() == 0
     assert_no_bad_text(page, 'new run after one image')
-    go(page, '/taste')
-    page.wait_for_selector('.style-card')
+    go(page, '/styles/quiet-meadow')
+    page.wait_for_selector('.sp-actions a[href*="mode=batch"]')
     assert page.locator('a[href*="mode=one"]').count() == 0
     watch.assert_clean('no one image')
 

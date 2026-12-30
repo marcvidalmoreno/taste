@@ -86,7 +86,7 @@ function lastRound() {
     h('h2', {}, `Last look, ${shortDate(l.started.slice(0, 10))}`),
     h('p', {}, applied.length ? `${plural(applied.length, 'style')} changed: ${applied.map(([k]) => all[k]?.name || k).join(', ')}.` : 'No style changed.',
       fine ? ` ${plural(fine, 'style')} fine as they are.` : ''),
-    applied.length > 0 && h('p', { class: 'small' }, 'Each change can be undone from its style on the ', h('a', { href: '#/taste' }, 'Taste page'), '.'));
+    applied.length > 0 && h('p', { class: 'small' }, 'Each change can be undone under Versions on its style\'s page, in ', h('a', { href: '#/styles' }, 'Styles'), '.'));
 }
 
 function card(k, c) {
@@ -122,7 +122,7 @@ function card(k, c) {
       c.status === 'skipped' && h('span', { class: 'small muted' }, 'Skipped.'),
       c.status === 'applied' && [h('span', { class: 'small' }, 'Applied: the next images in this style use it. '),
         h('button', { class: 'ghost small', onClick: () => undoEdit({ id: c.edit }, async () => { await refreshStyles(); toast('Undone; the proposal is gone, the style is as before.'); }) }, 'Undo')],
-      h('a', { class: 'small', href: '#/taste/' + encodeURIComponent(k) }, 'The style on the Taste page')));
+      h('a', { class: 'small', href: '#/styles/' + encodeURIComponent(k) }, 'The style\'s page')));
 }
 
 async function ask() {

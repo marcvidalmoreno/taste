@@ -119,7 +119,7 @@ export async function removeImage(name) {
   });
 }
 
-// The star on a Taste card: take an image out of its style's examples, or put it back, its rating untouched. An Up
+// The star on a style's page: take an image out of its style's examples, or put it back, its rating untouched. An Up
 // makes the image an example by itself (22 Dec 2026: Up and Keep are one button). New runs send up to 2 with each image.
 export async function setKept(im, batch, kept) {
   const before = im.kept;

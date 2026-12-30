@@ -38,7 +38,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
 }
 
 // Styles change rarely: load them once and share.
-// styles() is the ones that are on (the picker, Taste, edits); allStyles() adds the ones switched off, for labels
+// styles() is the ones that are on (the picker, edits); allStyles() adds the ones switched off, for labels
 // (a switched-off style still names its images in the Gallery and the Overview).
 let stylesPromise;
 const load = () => (stylesPromise ??= api('styles').catch(() => { stylesPromise = null; return { styles: {}, archived: {} }; }));   // a failed read is not kept

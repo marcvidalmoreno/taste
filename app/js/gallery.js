@@ -329,7 +329,7 @@ function redraw(im) {
 // ------------------------------------------------------------------ large view
 // Same layout, actions and keys as the batch large view (viewer.js, 23 Nov 2026): image on a stage with 1 : 1, full screen,
 // the panel with thumbs, Publish, Remix, Variations, Change the style, Note for Claude, More like this and the details.
-// It steps through the gallery's own list (or the Taste / "More like this" list it was opened from).
+// It steps through the gallery's own list (or a style's page / "More like this" list it was opened from).
 // Not here: Hold S (images come from many batches).
 
 // What each variation type keeps and changes (scripts/variations.py).
@@ -395,7 +395,7 @@ export function openLarge(i, list) {
     trail = [];
     urlSync = location.hash.startsWith('#/gallery');
   }
-  stepList = list || shown;   // the grid's list, or another one (Taste, "More like this"): the grid keeps its own
+  stepList = list || shown;   // the grid's list, or another one (a style's page, "More like this"): the grid keeps its own
   ensureDialog();
   index = i;
   if (urlSync && !dlg.open) history.pushState({ glarge: true }, '', galleryHref(curF, stepList[i]));   // Back closes the view

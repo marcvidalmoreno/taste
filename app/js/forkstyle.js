@@ -1,4 +1,4 @@
-// Fork a style (24 Nov 2026): a new style made from an existing one, opened from a Taste card ("Fork…") or from
+// Fork a style (24 Nov 2026): a new style made from an existing one, opened from its page ("Fork…") or from
 // "Change the style" ("As a new style…", with the typed change carried over).
 // 1. A name and what should be different. "Propose the fork": Codex writes the variant (read-only, ~30 s);
 //    "Copy as it is": the parent as it is, no Codex.
@@ -24,8 +24,9 @@ export async function openFork(ctx) {
   const body = h('div');
   const foot = h('footer');
   let mainBtn, hint;
-  const done = (key) => (ctx.onCreated ? ctx.onCreated(key) : key ? (location.hash = '#/taste/' + encodeURIComponent(key))
-    : window.dispatchEvent(new HashChangeEvent('hashchange')));
+  const cameFrom = location.hash;   // Undo goes back there: the new style's own page is gone with it
+  const done = (key) => (ctx.onCreated ? ctx.onCreated(key) : location.hash !== (key ? '#/styles/' + encodeURIComponent(key) : cameFrom)
+    ? (location.hash = key ? '#/styles/' + encodeURIComponent(key) : cameFrom) : window.dispatchEvent(new HashChangeEvent('hashchange')));
   const dlg = h('dialog', { class: 'variations style-edit new-style' }, h('article', {},
     h('header', { class: 'var-head' },
       h('span', { class: 'swatches big', 'aria-hidden': 'true' }, (parent.palette || []).slice(0, 5).map((c) => h('i', { style: { background: c } }))),

@@ -5,7 +5,7 @@
 // differently from "feature missing".
 // The style's part of the story (25 Nov 2026): under the versions, how the image's style came to be what it was
 // when the image was made (created, your edits, distils), the image's place in that line, and what changed since,
-// with a link to the full history on the Styles page. Reads api/styles/history, the same data as that page.
+// with a link to the full history on the style's page. Reads api/styles/history, the same data as that page.
 import { api, allStyles } from './api.js';
 import { onStyled } from './setstyle.js';
 import { h, thumbUrl, batchTitle, styleLink, batchLink, shortDate, plural, RATING_LABELS } from './ui.js';

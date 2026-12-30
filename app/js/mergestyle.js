@@ -1,4 +1,4 @@
-// Merge styles (20 Dec 2026): a new style made from 2-4 existing ones, opened from a Taste card ("Merge…").
+// Merge styles (20 Dec 2026): a new style made from 2-4 existing ones, opened from a style's page ("Merge…").
 // 1. The clicked style is preselected; pick 1-3 more (only styles that are on) and, if you like, say what to take from each.
 //    "Propose the merge": Codex writes one style from them (read-only, ~30 s, nothing is made yet).
 // 2. Every field can be edited. The new style has every field any of them has; the palette can be taken from any source.
@@ -20,8 +20,9 @@ export async function openMerge(ctx) {
   const body = h('div');
   const foot = h('footer');
   let mainBtn, hint;
-  const done = (key) => (ctx.onCreated ? ctx.onCreated(key) : key ? (location.hash = '#/taste/' + encodeURIComponent(key))
-    : window.dispatchEvent(new HashChangeEvent('hashchange')));
+  const cameFrom = location.hash;   // Undo goes back there: the new style's own page is gone with it
+  const done = (key) => (ctx.onCreated ? ctx.onCreated(key) : location.hash !== (key ? '#/styles/' + encodeURIComponent(key) : cameFrom)
+    ? (location.hash = key ? '#/styles/' + encodeURIComponent(key) : cameFrom) : window.dispatchEvent(new HashChangeEvent('hashchange')));
   const dlg = h('dialog', { class: 'variations style-edit new-style' }, h('article', {},
     h('header', { class: 'var-head' },
       h('hgroup', {}, h('h3', {}, `Merge styles: ${all[ctx.style].name} + …`),

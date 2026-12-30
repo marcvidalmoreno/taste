@@ -63,7 +63,7 @@ const sw = (c) => h('span', { class: 'sw', 'aria-hidden': 'true' }, c.map((x) =>
 // src: {batch, file, label, style, prompt}
 // A picture of yours (20 Dec 2026): Remix needs an image in a batch, so the picture is first saved as one
 // (generated/codex/<today>-my-pictures/picture-N.png), then the usual dialog opens on it. remixRef: a picture a
-// style started from (its Taste card); remixFile: one chosen, dropped or pasted (Batches).
+// style started from (its page); remixFile: one chosen, dropped or pasted (Batches).
 export async function remixRef(style, ref) {
   try {
     const r = await api('picture', { method: 'POST', body: { style, ref } });

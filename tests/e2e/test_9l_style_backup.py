@@ -153,7 +153,7 @@ def test_the_header_speaks_only_when_a_backup_is_stuck_and_in_plain_words(page, 
             if api(page, 'style-backup')['stuck']:
                 break
             time.sleep(.1)
-        go(page, '/taste')
+        go(page, '/styles')
         page.reload()
         chip = page.locator('#backup-chip a')
         chip.wait_for(state='visible', timeout=8000)

@@ -5,8 +5,8 @@
 //   #/overview                  ratings per style
 //   #/gallery?style=&rating=&batch=   every image; the large view has the thumbs
 //   #/gallery/<batch>/<image>?...     the same, with the large view open on one image
-//   #/styles[/<style>]          every style, on / off, its history, runs and 👍 rate
-//   #/taste[/<style>]           the styles with my images as examples
+//   #/styles                    every style, on / off, with its 👍 rate
+//   #/styles/<style>            one style: images, recipe, versions, runs (old #/taste links land here, 31 Dec 2026)
 //   #/models[/<style>]          the models side by side, Local only, each style's default model
 //   #/guide[/<section>]         how to use the app, page by page, and use cases
 //   #/about[/<section>]         why the project exists
@@ -18,7 +18,6 @@ import { renderBatches } from './batches.js';
 import { renderBatch } from './grid.js';
 import { renderOverview } from './overview.js';
 import { renderGallery, closeGalleryLarge } from './gallery.js';
-import { renderTaste } from './taste.js';
 import { renderStyles } from './styles.js';
 import { renderAbout, renderGuide } from './about.js';
 import { renderNewRun } from './newrun.js';
@@ -44,9 +43,10 @@ const navMore = document.getElementById('nav-more');
 wireMenu(navMore, document.getElementById('nav-more-list'));
 
 async function route() {
+  if (/^#\/taste(?=[/?]|$)/.test(location.hash)) history.replaceState(null, '', location.hash.replace('#/taste', '#/styles'));   // the Taste page is gone: its links open the style
   await api('titles').then((d) => setTitles(d.titles || {})).catch(() => {});   // batch titles first: every page names batches by them
   const { parts, query } = parseHash();
-  const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', styles: 'styles', taste: 'taste', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
+  const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', styles: 'styles', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
   const page = pages[parts[0]] || 'batches';
   const here = page === 'batch' ? 'batches' : page;   // a batch lives under Batches
   document.body.dataset.page = page;   // the run strip hides on the Batches list (app.css)
@@ -62,7 +62,6 @@ async function route() {
   if (page === 'overview') return renderOverview(view);
   if (page === 'gallery') return renderGallery(view, query, parts[1] && parts[2] ? `${parts[1]}/${parts[2]}` : '');
   if (page === 'styles') return renderStyles(view, parts[1]);
-  if (page === 'taste') return renderTaste(view, parts[1]);
   if (page === 'models') return renderModels(view, parts[1]);
   if (page === 'about') return renderAbout(view, parts[1]);
   if (page === 'guide') return renderGuide(view, parts[1]);
@@ -95,6 +94,7 @@ document.addEventListener('click', (e) => {
 // its Back. The same element moves to the top of the open large view and back to the page when it closes, so
 // the chips stay live. The Gallery's view rebuilds its content on every image, hence the watch on its children.
 const header = document.querySelector('.topbar');
+new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${header.offsetHeight}px`)).observe(header);   // a run's status adds a row; sticky parts sit under it
 const closeLarge = (d) => (d.classList.contains('glarge') ? d.close() : closeViewer({ refocus: false }));
 let largeViews = [];   // open large views, newest last (the Gallery's can open over a batch's)
 new MutationObserver(() => {

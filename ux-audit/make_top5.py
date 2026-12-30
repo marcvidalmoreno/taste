@@ -42,7 +42,7 @@ def shoot(page, n, slug, boxes, fid):
 
 
 def open_new_style(page, files):
-    go(page, '/taste')
+    go(page, '/styles')
     page.click('button:has-text("New style from images")')
     page.wait_for_selector('dialog.new-style[open]')
     page.set_input_files('dialog.new-style input[type=file]', [str(IMG / f) for f in files])

@@ -1,6 +1,6 @@
 // New run: make images with my styles from the page instead of from chat.
 //   #/new                     a batch: one or more styles, N images each, fresh subjects
-//   #/new?style=a,b           start with exactly these styles picked (from the Taste page or a batch)
+//   #/new?style=a,b           start with exactly these styles picked (from a style's page or a batch)
 //   One image and Palette only were removed (21 Dec 2026): a batch of one style covers them.
 //   Experimental (23 Nov 2026): a batch switch for bolder subjects, new palettes and a wildcard on all but the first image
 // The form survives leaving the page (sessionStorage), so a look at another batch never loses a half-made run.
@@ -27,7 +27,7 @@ export async function renderNewRun(el, query) {
   all = await styles();
   try { state = { ...fresh(), ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch { state = fresh(); }
   delete state.mode; delete state.one;   // left in a form saved before One image was removed
-  // Coming from a style ("New run" on Taste, a batch, a new style): start with exactly those styles, in view.
+  // Coming from a style ("New run" on its page, a batch, a new style): start with exactly those styles, in view.
   // A key the cached list doesn't know yet means the list is stale: read it again once.
   let pre = (query.get('style') || '').split(',').filter(Boolean);
   if (pre.some((k) => !all[k])) all = await refreshStyles();

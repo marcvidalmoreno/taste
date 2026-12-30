@@ -1,4 +1,4 @@
-"""Merge styles (20 Dec 2026): a new style made from 2-4 existing ones, from a Taste card ("Merge…"). Codex is never
+"""Merge styles (20 Dec 2026): a new style made from 2-4 existing ones, from a style's page ("Merge…"). Codex is never
 asked here (the check's app runs with --dry-run, which gives a stand-in blend); the sources must not change."""
 import hashlib, json
 
@@ -12,16 +12,15 @@ def sha(key):
     return hashlib.sha256((COPY / 'taste' / 'styles' / f'{key}.json').read_bytes()).hexdigest()
 
 
-def test_merge_two_styles_from_a_taste_card(page, watch):
+def test_merge_two_styles_from_the_style_page(page, watch):
     status, edit = post(page, 'style/apply', {'style': A, 'changes': {'prefer': ['a field only one source has']},
                                               'change': 'merge test: one source has a field the other lacks', 'how': 'words'})
     assert status == 200, edit
     rec = None
     try:
         before = {A: sha(A), B: sha(B), C: sha(C)}
-        go(page, '/taste')
-        card = page.locator(f'#style-{A}')
-        card.locator('button', has_text='Merge…').click()
+        go(page, f'/styles/{A}')
+        page.locator(f'#style-{A}').locator('button', has_text='Merge…').click()
         page.wait_for_selector('dialog[open] #mg-propose')
         boxes = page.locator('dialog[open] .mg-pick')
         assert boxes.count() == 3, 'only styles that are on can be picked (the archived one is not listed)'
@@ -55,12 +54,12 @@ def test_merge_two_styles_from_a_taste_card(page, watch):
         assert not [e for e in api(page, f'styles/history/{C}')['events'] if e['kind'] == 'merge-out']
 
         page.keyboard.press('Escape')
-        go(page, f'/styles/{NEW}')
+        go(page, f'/styles/{NEW}', wait='.timeline li')
         assert 'Made from Quiet meadow + Paper lanterns' in page.inner_text('.timeline')
-        go(page, f'/styles/{B}')
+        go(page, f'/styles/{B}', wait='.timeline li')
         assert 'Merged into Merge test blend' in page.inner_text('.timeline')
-        go(page, f'/taste/{NEW}')
-        assert 'Made from' in page.inner_text(f'#style-{NEW}')
+        go(page, f'/styles/{NEW}', wait='.sp-origin')
+        assert page.inner_text('.sp-origin') == 'Made from Quiet meadow + Paper lanterns'
         for where in ('/styles', '/guide'):
             go(page, where)
             assert_no_bad_text(page, where)

@@ -37,14 +37,14 @@ def refs(key):
     return sorted(p.name for p in folder.glob('ref-*.jpg')) if folder.is_dir() else []
 
 
-def test_pictures_shift_a_style_from_a_taste_card_then_undo(page, watch, tmp_path):
+def test_pictures_shift_a_style_from_its_page_then_undo(page, watch, tmp_path):
     original = style_json(TIN)
     files = pictures(tmp_path, 2)
     refs_before = refs(TIN)
-    go(page, '/taste')
+    go(page, f'/styles/{TIN}')
     page.locator(f'#style-{TIN}').locator('button', has_text='Change this style…').click()
     page.wait_for_selector('dialog[open] .se-pics')
-    assert page.locator('dialog[open] #se-use-this').count() == 0   # opened from a card: no image to use
+    assert page.locator('dialog[open] #se-use-this').count() == 0   # opened from the style's page: no image to use
     assert page.locator('#se-propose').is_disabled()                # no words and no pictures
     page.set_input_files('dialog[open] #se-pics', files)
     page.wait_for_function("() => document.querySelectorAll('dialog[open] .se-pics .ref-tile').length === 2")
@@ -66,16 +66,16 @@ def test_pictures_shift_a_style_from_a_taste_card_then_undo(page, watch, tmp_pat
     assert rec['how'] == 'pictures' and len(rec['fed']) == 2 and 'palette' in rec['before'] and 'palette' in rec['after'], rec
     assert refs(TIN) == sorted(refs_before + rec['fed']) and all(f.startswith('ref-') for f in rec['fed'])
 
-    go(page, f'/styles/{TIN}')
+    go(page, f'/styles/{TIN}', wait='.timeline li')
     tl = page.inner_text('.timeline')
     assert 'Fed 2 pictures' in tl, tl
     assert page.locator('.timeline .fed-strip img').count() == 2
-    assert page.locator('.doc-refs img').count() == len(refs(TIN))   # the style page's references include the fed ones
+    assert page.locator('.sp-started img').count() == len(refs(TIN))   # the style page's references include the fed ones
     assert_no_bad_text(page, 'style page after pictures')
 
     page.locator('.timeline li', has_text='Fed 2 pictures').locator('button', has_text='View').click()   # a version: the palette of that step
     page.wait_for_selector('.viewing')
-    watch.assert_clean('pictures: card to style page')
+    watch.assert_clean('pictures: change to version')
 
     status, undone = post(page, 'style/undo', {'id': rec['id']})
     assert status == 200 and undone['undone'], undone
@@ -120,7 +120,7 @@ def test_use_this_image_and_unticking_the_palette(page, watch, tmp_path):
 def test_widen_only_adds_lines_and_each_can_be_dropped(page, watch, tmp_path):
     """Widen it (28 Dec 2026): the default with pictures. Every line and colour of today stays; an unticked line is left out."""
     original = style_json(TIN)
-    go(page, '/taste')
+    go(page, f'/styles/{TIN}')
     page.locator(f'#style-{TIN}').locator('button', has_text='Change this style…').click()
     page.wait_for_selector('dialog[open] .se-pics')
     assert page.locator('dialog[open] .se-mode').count() == 0       # no pictures yet: nothing to choose
@@ -192,7 +192,7 @@ DROP_JS = """([kind, n, sel]) => {
 
 def test_drop_and_paste_add_pictures_and_a_ninth_is_refused_kindly_at_768(page):
     page.set_viewport_size({'width': 768, 'height': 1024})
-    go(page, '/taste')
+    go(page, f'/styles/{TIN}')
     page.locator(f'#style-{TIN}').locator('button', has_text='Change this style…').click()
     page.wait_for_selector('dialog[open] .se-pics')
     tiles = "() => document.querySelectorAll('dialog[open] .se-pics .ref-tile').length"

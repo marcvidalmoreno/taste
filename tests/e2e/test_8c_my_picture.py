@@ -59,7 +59,7 @@ def test_remix_a_picture_of_yours(page, watch, tmp_path):
 
 
 def test_remix_from_a_started_from_picture(page, watch, tmp_path):
-    """Taste card: each "Started from" picture has its own Remix…; the fake data has no style made from pictures,
+    """The style's page: each "Started from" picture has its own Remix…; the fake data has no style made from pictures,
     so one reference is put in for quiet-meadow and taken out after."""
     import shutil
     from PIL import Image
@@ -68,8 +68,8 @@ def test_remix_from_a_started_from_picture(page, watch, tmp_path):
     folder.mkdir(parents=True, exist_ok=True)
     Image.open(portrait(tmp_path)).convert('RGB').save(folder / 'ref-1.jpg')
     try:
-        go(page, '/taste/quiet-meadow')
-        btn = page.locator('#style-quiet-meadow .ref-strip .ref-remix').first
+        go(page, '/styles/quiet-meadow')
+        btn = page.locator('#style-quiet-meadow .sp-started .ref-remix').first
         btn.wait_for()
         btn.click()
         page.wait_for_selector('dialog.remix[open] button.make')

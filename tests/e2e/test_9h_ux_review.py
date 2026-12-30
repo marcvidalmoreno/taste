@@ -19,7 +19,7 @@ def test_targets_are_at_least_44_px(page, watch):
 
 
 def test_phone_header_is_a_menu_and_new_run(page, watch):
-    """H-001 / F-001: under 760 px the header is taste, a menu button naming the page, and New run; the menu has all 8 pages."""
+    """H-001 / F-001: under 760 px the header is taste, a menu button naming the page, and New run; the menu has all 7 pages."""
     page.set_viewport_size({'width': 390, 'height': 844})
     go(page, '/styles')
     seen = page.eval_on_selector_all('.topbar nav a, .topbar nav button', "els => els.filter(e => e.checkVisibility()).map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
@@ -28,10 +28,10 @@ def test_phone_header_is_a_menu_and_new_run(page, watch):
     page.click('#nav-more')
     page.wait_for_function("() => !!document.querySelector('.more-list:popover-open')")
     links = page.eval_on_selector_all('#nav-more-list a', "els => els.filter(e => e.checkVisibility()).map(e => e.textContent)")
-    assert links == ['Batches', 'Gallery', 'Styles', 'Taste', 'Overview', 'Models', 'Guide', 'About'], links
+    assert links == ['Batches', 'Gallery', 'Styles', 'Overview', 'Models', 'Guide', 'About'], links
     page.click('#nav-more-list a.nav-narrow[data-nav="gallery"]')
     page.wait_for_function("() => location.hash === '#/gallery' && document.getElementById('nav-here-name').textContent === 'Gallery'")
-    page.set_viewport_size({'width': 1280, 'height': 800})   # wide again: the four links are back in the row, not in the menu
+    page.set_viewport_size({'width': 1280, 'height': 800})   # wide again: the three links are back in the row, not in the menu
     page.click('#nav-more')
     links = page.eval_on_selector_all('#nav-more-list a', "els => els.filter(e => e.checkVisibility()).map(e => e.textContent)")
     assert links == ['Overview', 'Models', 'Guide', 'About'], links

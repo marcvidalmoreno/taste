@@ -1,7 +1,7 @@
 """The examples of each style: the images Marc rated Up, sent along as references (22 Dec 2026).
 
 One Up does both jobs since 22 Dec 2026: it rates the image and makes it an example of its style. Taking the Up back,
-or changing it to Down, takes the image out again. The star on a Taste card takes an image out (or puts it in) without
+or changing it to Down, takes the image out again. The star on a style's page takes an image out (or puts it in) without
 touching its rating. Ups given before that day joined only if Marc had pressed Keep.
 
 Shuffled turns, like a deck of cards: mixed order, and none goes along again until every example of the style has had

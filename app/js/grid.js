@@ -160,7 +160,7 @@ function batchMeta(d) {
             h('span', { class: 'muted' }, plural(c.images, 'image')))))))));
 }
 
-// The batch's styles, each a link to its page on Taste; a style started from your own images shows them,
+// The batch's styles, each a link to its page; a style started from your own images shows them,
 // small, each opening full size (24 Nov 2026: "where are the images I made this style from?").
 function styleSources(keys) {
   return h('div', { class: 'meta-row style-sources' },
@@ -168,7 +168,7 @@ function styleSources(keys) {
     keys.map((k) => {
       const refs = store.styles[k]?.refs || [];
       return h('span', { class: 'style-source' },
-        h('a', { class: 'small', href: '#/taste/' + encodeURIComponent(k), title: 'Open this style on Taste' }, styleName(k)),
+        h('a', { class: 'small', href: '#/styles/' + encodeURIComponent(k), title: 'Open this style' }, styleName(k)),
         refs.length > 0 && h('span', { class: 'ref-strip small-refs', role: 'list', 'aria-label': `${styleName(k)} started from these images` },
           h('span', { class: 'muted small' }, 'started from'),
           refs.map((f, i) => h('a', { role: 'listitem', href: `/ref/${encodeURIComponent(k)}/${encodeURIComponent(f)}`, target: '_blank', rel: 'noopener',

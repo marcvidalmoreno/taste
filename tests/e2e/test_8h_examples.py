@@ -169,7 +169,7 @@ def test_weights_follow_the_share_of_ups():
     assert all(0.25 <= x <= 4 for x in w([(0, 40), (400, 0), (3, 1)]))
 
 
-def test_taste_card_shows_all_examples_on_request(page, watch):
+def test_the_style_page_shows_all_examples_on_request(page, watch):
     """The star is the only way to take one out, so every example must be within reach, not only the first 8."""
     def many(route):
         d = route.fetch().json()
@@ -178,7 +178,7 @@ def test_taste_card_shows_all_examples_on_request(page, watch):
         route.fulfill(json=d)
     page.route('**/api/gallery', many)
     card = f'#style-{STYLE}'
-    go(page, f'/taste/{STYLE}', wait=f'{card} .ex-all')
+    go(page, f'/styles/{STYLE}', wait=f'{card} .ex-all')
     assert page.locator(f'{card} .ex-fig').count() == 8
     page.click(f'{card} .ex-all')
     page.wait_for_selector(f'{card} .ex-all[aria-expanded=true]')

@@ -3454,9 +3454,11 @@ def style_history(key):
     cache_key = tuple(stamp(p) for p in (path, rate.RUNS, rate.RATINGS, STYLE_EDITS, KEPT, ROOT / '.git' / 'logs' / 'HEAD',
                                          ROOT / 'taste' / '.git' / 'logs' / 'HEAD')) \
         + (len([p for p in BASE.iterdir() if p.is_dir()]) if BASE.exists() else 0,)
+    # never kept with the answer: a run can start, or a picture be added, without any of those files changing
+    live = lambda ans: {**ans, 'refs': style_refs(key), 'busy': style_busy(key) if on else ''}  # noqa: E731
     hit = _hist.get(key)
     if hit and hit[0] == cache_key:
-        return hit[1]
+        return live(hit[1])
     batches = style_runs().get(key, [])
     edits = [e for e in read_json(STYLE_EDITS, []) if e.get('style') == key]
     kinds = {'new': 'created', 'fork': 'fork', 'merge': 'merge', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'pictures': 'pictures', 'archive': 'off', 'unarchive': 'on'}
@@ -3489,13 +3491,13 @@ def style_history(key):
     events += [{k: v for k, v in c.items() if k not in ('iso', 'private')} | {'undone': False} for c in commits]
     events.sort(key=lambda e: (e['at'], e.get('id') or ''))
     imgs = sorted((i for b in batches for i in b['imgs']), key=lambda i: i[0])   # by time only: marks can be None
-    live = [e for e in events if not e['undone'] and e['kind'] not in ('fork-out', 'merge-out')]   # forking or merging out changes nothing here
-    cuts = [e['at'] for e in live]
+    steps = [e for e in events if not e['undone'] and e['kind'] not in ('fork-out', 'merge-out')]   # forking or merging out changes nothing here
+    cuts = [e['at'] for e in steps]
 
     def segment(lo, hi):   # images made from lo (included) to hi (excluded): the thumbs-up rate and n
         sel = [m for at, m in imgs if (lo is None or at >= lo) and (hi is None or at < hi)]
         return {**rate_of(sel.count('keep'), sel.count('no')), 'images': len(sel)}
-    for i, e in enumerate(live):
+    for i, e in enumerate(steps):
         e['before'] = segment(cuts[i - 1] if i else None, e['at'])
         e['after'] = segment(e['at'], cuts[i + 1] if i + 1 < len(cuts) else None)
     for e in events:
@@ -3508,7 +3510,7 @@ def style_history(key):
            'recipe': {k: cur[k] for k in EDITABLE if k in cur}, 'events': events, 'batches': rows,
            'total': {'images': sum(b['images'] for b in batches), 'kept': sum(b['kept'] for b in batches), **rate_of(up, down)}}
     _hist[key] = (cache_key, ans)
-    return {**ans, 'refs': style_refs(key)}
+    return live(ans)
 
 
 def style_refs(key):
@@ -3846,7 +3848,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'ok': True, 'names': undo_set_style(str(self.read_body().get('id', '')))['names']}
 
     def post_keep(self):
-        """The star on a Taste card: put one image in its style's examples or take it out, its rating untouched:
+        """The star on a style's page: put one image in its style's examples or take it out, its rating untouched:
         {batch, name, kept: true|false}. An Up does the first by itself (put_mark)."""
         body = self.read_body()
         batch, name = str(body.get('batch', '')), str(body.get('name', ''))
@@ -4527,7 +4529,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_styles(self):
         """The styles that are on, whole: name, palette, description, light, composition, medium, mood, detail,
-        avoid, subjects and uses (the picker and labels use the first three, the Taste page all of it).
+        avoid, subjects and uses (the picker and labels use the first three, a style's page all of it).
         'archived' holds the ones switched off (23 Nov 2026), so labels still find their names."""
         out, off = {}, {}
         for folder, into in ((STYLES_DIR, out), (ARCHIVED, off)):
@@ -4570,7 +4572,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'items': [{**imgs[k], 'distance': round(d, 2)} for k, d in nearest(vectors, me, 8, allowed)]}
 
     def get_gallery(self):
-        """Every image of every batch, newest first. The Gallery and Taste pages show
+        """Every image of every batch, newest first. The Gallery and the style pages show
         these; the Gallery's large view can mark them too (PUT /api/mark, 21 Nov 2026). Seeds are left out
         (rate.batch_images skips them), so wallpapers by other people never show here."""
         return {'images': self.gallery_images()}

@@ -1,4 +1,4 @@
-// Change a style from where you are looking at its images (viewer, gallery, Taste page, batch).
+// Change a style from where you are looking at its images (viewer, gallery, the style's page, batch).
 // Say what should change ("fewer elements, less repetition"); Codex proposes an edit to the style's fields (read-only,
 // ~15 s), shown field by field with the changed words marked; untick what you don't want, then apply. Or skip
 // Codex and add your words as they are, as a "lean towards" or an "avoid" line. Applying rewrites
@@ -279,7 +279,7 @@ export async function undoEdit(rec, after) {
     await api('style/undo', { method: 'POST', body: { id: rec.id } });
     await refreshStyles();
     after?.();
-    toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is off the Taste page'
+    toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is no longer in Styles'
       : rec.how === 'pictures' ? 'Style edit undone: its pictures are out of the references' : 'Style edit undone');
   } catch (err) { showError(err); }
 }

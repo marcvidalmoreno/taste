@@ -1,8 +1,8 @@
-// A new style from reference images (21 Nov 2026), opened from the Taste page.
+// A new style from reference images (21 Nov 2026), opened from Styles.
 // 1. Add 1-8 images that share a look (choose, drop or paste a copied image), a name and what draws you to them.
 // 2. Codex looks at them and writes the style in words (~30-60 s); the palette is measured from the pixels.
 //    Every field can be edited before anything is written.
-// 3. Create style: taste/styles/<key>.json is written, the style is on the Taste page, a first run is one click away.
+// 3. Create style: taste/styles/<key>.json is written, the style is in Styles, a first run is one click away.
 // The images stay on this laptop (generated/codex/references/, git-ignored): they are other people's work.
 import { api, refreshStyles, OFFLINE } from './api.js';
 import { undoEdit, diffValue } from './styleedit.js';
@@ -61,7 +61,7 @@ export function missingFields(s) {
 export function createdBlock(s, line) {
   return h('div', { class: 'ns-done' },
     h('span', { class: 'swatches big', 'aria-hidden': 'true' }, s.palette.slice(0, 5).map((c) => h('i', { style: { background: c } }))),
-    h('div', {}, h('p', {}, h('strong', {}, s.name), ' is on the Taste page.'), h('p', { class: 'muted small' }, line)));
+    h('div', {}, h('p', {}, h('strong', {}, s.name), ' is in Styles.'), h('p', { class: 'muted small' }, line)));
 }
 
 // Why Propose failed, in plain words with the next step (UX review H-002 / F-002, 28 Dec 2026). It stays in the dialog
