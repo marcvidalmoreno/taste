@@ -19,6 +19,7 @@ import { moreMenu } from './menu.js';
 import { api, styles, archivedStyles, allStyles } from './api.js';
 import { openStyleEdit } from './styleedit.js';
 import { setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
+import { siteStatus } from './sitestatus.js';
 import { openRemix } from './remix.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { openNote, noteBox } from './notes.js';
@@ -117,6 +118,7 @@ async function drawGallery(view, query, fresh) {
   draw();
   pageKey = galleryHref(f);
   view.replaceChildren(h('hgroup', { class: 'page-head' }, h('h1', {}, 'Gallery'), count),
+    f.pub ? siteStatus() : '',
     filters(f, onFind, sizeControl(grid)), styleTags(f, picked), modelTags(f, pickedModels), grid);
   if (fresh) window.scrollTo(0, y);
 }

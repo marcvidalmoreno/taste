@@ -4,21 +4,21 @@
   .venv/Scripts/python -I scripts/publish.py --sync             # write images + JSON into the gallery repo's docs/
   .venv/Scripts/python -I scripts/publish.py --sync --picks f.json --out some/folder   # a sample, elsewhere
 
-Only the picks are exported (generated/codex/publish.json, written by the app). Public text per picture: style name,
-date and the subject line. Never style text (styles are private in taste-private), never prompts, ratings' "why",
+Only the picks are exported (generated/codex/publish.json, written by the app): the Gallery and Evolution show
+nothing Marc did not publish (30 Dec 2026). Public text per picture: style name, date and the subject line; a subject
+that quotes style text is left out. Never style text (styles are private in taste-private), never prompts, ratings' "why",
 paths or names. Besides the pictures it writes aggregate evolution data: per style the dates of style edits
 (dates only, plus a fixed label for how: distilled, feedback in the app, with Claude), runs and ratings per day for each
 style and for all styles together, and the public README changelog (first sentences).
 
 Every run ends with a privacy check on everything it would write; if it finds a local path, 'refs/', 'taste/data',
-a name or a piece of style text in a subject, it stops before writing anything (exit 2).
+a name or a piece of style text outside a subject, it stops before writing anything (exit 2).
 
 Output (OUT = ../taste-gallery/docs by default):
   OUT/data/images.json      one row per pick: id, style, date, subject, mode, w, h, group, rating
   OUT/data/styles.json      style key -> display name (names only)
   OUT/data/data.js          the three files above as one script (the site opens by double-click, where fetch() is blocked)
-  OUT/data/evolution.json   per style: first date, edit dates and kinds, daily runs and ratings; totals; the changelog;
-                            'examples': up to 3 thumbs-up pictures per style version (styles with a pick only)
+  OUT/data/evolution.json   per style: first date, edit dates and kinds, daily runs and ratings; totals; the changelog
   OUT/img/<id>.webp         about 1600 px on the long side;  OUT/img/t/<id>.webp  about 800 px
 Ids are a short hash of batch/name: folder names never go public.
 """
@@ -31,7 +31,6 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / 'generated' / 'codex'
 STYLES = ROOT / 'taste' / 'styles'
 DEFAULT_OUT = ROOT.parent / 'taste-gallery' / 'docs'
-EXAMPLES = 3               # thumbs-up examples per style version on the Evolution page
 LARGE, THUMB = 1600, 800   # thumbs fill a grid tile, often 600+ px wide on a high-DPI screen
 NAME_BLOCKLIST = ['marc', 'mvidal', 'vidal', 'manara']   # lower-case words that must never appear in the output
 STYLE_FIELDS = ('description', 'light', 'composition', 'camera_or_medium', 'mood', 'texture_detail', 'avoid', 'prefer')
@@ -196,7 +195,8 @@ def edit_dates():
 
 def changelog():
     """Public README changelog: date and the first sentence of each entry."""
-    txt = (ROOT / 'README.md').read_text(encoding='utf-8')
+    readme = ROOT / 'README.md'
+    txt = readme.read_text(encoding='utf-8') if readme.exists() else ''
     body = txt.split('## Changelog', 1)[-1]
     out = []
     for m in re.finditer(r'^- \*\*(\d{1,2} \w{3} \d{4})\*\* – (.+?)(?=^- \*\*|\Z)', body, re.S | re.M):
@@ -265,32 +265,21 @@ def build(picks, styles, runs, ratings):
               'down': sum(r['down'] for r in days), 'styles': len({s for r in every.values() for s in r['styles']}),
               'edits': n_edits, 'days': days}
 
-    # Evolution examples (Marc, 24 Nov 2026): besides the picks, up to EXAMPLES thumbs-up pictures per style version,
-    # spread over the version's days, so each column shows what that version made. Only for styles that have a pick
-    # (a style Marc never published stays off the site), never a picture already picked. Evolution page only.
-    picked = {i['id'] for i in images}
-    pool = defaultdict(list)
-    for key, r in runs.items():
-        st = r.get('style', '')
-        if st in evo and r.get('ok', 'yes') == 'yes' and ratings.get(key) == 'keep' and image_id(*key) not in picked and r.get('date'):
-            src = BASE / key[0] / f'{key[1]}.png'
-            if src.is_file():
-                pool[st].append((r['date'], r.get('time', ''), key, r, src))
-    examples = []
-    for st, e in evo.items():
-        cuts = [''] + e['edits'] + ['9999']
-        cands = sorted(pool[st], key=lambda c: (c[0], c[1], c[2]))
-        for lo, hi in zip(cuts, cuts[1:]):
-            g = [c for c in cands if lo <= c[0] < hi]
-            n = min(EXAMPLES, len(g))
-            for j in range(n):
-                c = g[round(j * (len(g) - 1) / max(1, n - 1))] if n > 1 else g[len(g) // 2]
-                examples.append({**image_row(c[2], c[3], c[4]), 'example': True})
-    examples.sort(key=lambda i: (i['date'], i['id']))
-    return images, examples, {k: keys[k] for k in used if k in keys}, {'styles': evo, 'all': totals, 'changelog': changelog()}, skipped
+    return images, {k: keys[k] for k in used if k in keys}, {'styles': evo, 'all': totals, 'changelog': changelog()}, skipped
 
 
 # ------------------------------------------------------------------ privacy check
+
+def drop_style_captions(images, styles):
+    """A subject that quotes style text goes public without its caption (30 Dec 2026): one such image must not stop
+    the whole export. Returns the ids. Paths and names still stop everything (privacy_check)."""
+    frags, hit = style_fragments(styles), []
+    for i in images:
+        low = i['subject'].lower()
+        if any(f in low for f in frags):
+            i['subject'] = ''
+            hit.append(i['id'])
+    return hit
 
 def privacy_check(texts, styles):
     """texts: {label: string} of everything that would be written as text. Returns a list of problems."""
@@ -373,12 +362,15 @@ def main():
 
     picks = [k for k in read_json(a.picks, []) if isinstance(k, dict) and k.get('batch') and k.get('name')]
     styles, runs, ratings = load_styles(), read_runs(), latest_ratings()
-    images, examples, names, evo, skipped = build(picks, styles, runs, ratings)
-    problems, dropped = check_all(images + examples, names, evo, styles)
+    images, names, evo, skipped = build(picks, styles, runs, ratings)
+    uncaptioned = drop_style_captions(images, styles)
+    problems, dropped = check_all(images, names, evo, styles)
 
-    print(f'{len(picks)} picks, {len(images)} exportable, {len(examples)} evolution examples, {len(names)} styles, {len(evo["changelog"])} changelog entries')
+    print(f'{len(picks)} picks, {len(images)} exportable, {len(names)} styles, {len(evo["changelog"])} changelog entries')
     for s in skipped:
         print('  skipped:', s)
+    for i in uncaptioned:
+        print(f'  caption left out (it quotes style text): {i}')
     for c in dropped:
         print(f'  changelog entry left out (privacy check): {c["date"]}')
     if problems:
@@ -399,14 +391,13 @@ def main():
         return 0
 
     (out / 'data').mkdir(parents=True, exist_ok=True)
-    made = export(images + examples, out)
+    made = export(images, out)
     # remove pictures that are no longer picked
-    keep_ids = {i['id'] for i in images + examples}
+    keep_ids = {i['id'] for i in images}
     for p in list((out / 'img').glob('*.webp')) + list((out / 'img' / 't').glob('*.webp')):
         if p.stem not in keep_ids:
             p.unlink()
     rows = [{k: v for k, v in i.items() if k != '_src'} for i in images]
-    evo['examples'] = [{k: v for k, v in i.items() if k not in ('_src', 'example')} for i in examples]
     for fn, data in (('images.json', rows), ('styles.json', names), ('evolution.json', evo)):
         (out / 'data' / fn).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding='utf-8')
     # The site opens by double-click (file://), where fetch() of a JSON file is blocked: the same data as one script.

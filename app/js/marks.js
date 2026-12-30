@@ -143,8 +143,9 @@ export async function setPublished(im, batch, published) {
   im.published = published;
   try {
     const res = await api('publish', { method: 'POST', body: { batch, name: im.name, published } });
-    toast(published ? `Picked for the public gallery (${res.count} picked). Press the button again to take it back.` : 'Taken back from the public gallery.',
-      { timeout: 3500 });
+    const soon = res.live ? ' The site updates in about 5 minutes.' : '';
+    toast(published ? `Picked for the public gallery (${res.count} picked).${soon} Press the button again to take it back.` : `Taken back from the public gallery.${soon}`,
+      { timeout: res.live ? 5000 : 3500 });
     return res;
   } catch (err) {
     im.published = before;

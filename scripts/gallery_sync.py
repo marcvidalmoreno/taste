@@ -1,6 +1,7 @@
-"""Keep the public taste-gallery site in step: publish.py --sync, then commit and push taste-gallery.
+"""Keep the public taste-gallery site in step: publish.py --sync, commit and push taste-gallery, then update the live site.
 
   .venv/Scripts/python -I scripts/gallery_sync.py                 # sync now (the app calls this ~5 min after the last Publish toggle)
+  .venv/Scripts/python -I scripts/gallery_sync.py --switch on|off  # update the live site too, or only the local copy
   .venv/Scripts/python -I scripts/gallery_sync.py --hook <repo>   # from a post-commit hook: sync only after a major commit
   .venv/Scripts/python -I scripts/gallery_sync.py --install-hooks # (re)install the post-commit hooks in taste and taste/, and the
                                                                    # pre-commit coverage guard in taste (scripts/coverage_guard.py)
@@ -12,18 +13,44 @@ generated/kit-update-needed.md: the slimmed copies in taste-gallery/kit/ need th
 
 Does nothing while there are no picks (generated/codex/publish.json empty), so the sample site is never wiped.
 Commits only docs/data and docs/img in taste-gallery (other sessions may be editing the page files) and pushes only
-when an `origin` remote exists. Logs to generated/codex/gallery-sync.log. One run at a time (a lock file).
+when an `origin` remote exists. Logs to generated/codex/gallery-sync.log.
+
+Live site (30 Dec 2026): only while the switch is on (the file generated/codex/gallery-live.on; absent = off). After the
+local export: taste-gallery/scripts/build_public.py builds public/, every image in it is checked against the picks,
+`vercel deploy` sends it, and the live /data/images.json is read back: only matching ids count as "live". The result
+goes to generated/codex/gallery-live.json, which the app's Published view shows. A pick that is not in the public copy (no
+run record, or stopped by the gallery's filters) is not counted as live and is listed there as "held".
+
+One run at a time (a lock file), and no change is lost: every request first writes the marker .gallery-sync.pending;
+the run that holds the lock goes on until the marker it served is the newest one. The marker stays after a failure or a
+killed run, so the app picks it up again when it starts.
 """
-import datetime, json, os, subprocess, sys, time
+import datetime, hashlib, json, os, shutil, subprocess, sys, time, urllib.request, uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GALLERY = Path(os.environ.get('TASTE_GALLERY') or ROOT.parent / 'taste-gallery')   # env overrides: for tests
-LOG = ROOT / 'generated' / 'codex' / 'gallery-sync.log'
-LOCK = ROOT / 'generated' / 'codex' / '.gallery-sync.lock'
+CODEX = ROOT / 'generated' / 'codex'
+LOG = CODEX / 'gallery-sync.log'
+LOCK = CODEX / '.gallery-sync.lock'
+PENDING = CODEX / '.gallery-sync.pending'   # written by every request (the app writes it at each Publish)
+SWITCH = CODEX / 'gallery-live.on'          # present = update the live site too
+STATE = CODEX / 'gallery-live.json'         # {state: updating|live|failed, count, at, message, digest, held}
+LIVE_URL = os.environ.get('TASTE_GALLERY_URL') or 'https://taste-gallery-mu.vercel.app'
+PROJECT = 'taste-gallery'
+STALE = 900                                 # seconds without a sign of life before a lock counts as a crashed run
+READ_BACK = int(os.environ.get('TASTE_READ_BACK') or 90)   # how long the live site may take to show the new list
 PICKS = Path(os.environ.get('TASTE_PICKS') or ROOT / 'generated' / 'codex' / 'publish.json')
 KIT_NOTE = ROOT / 'generated' / 'kit-update-needed.md'
-PY = ROOT / '.venv' / 'Scripts' / 'python.exe'
+PY = sys.executable
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+# A git hook hands its own GIT_DIR and friends to everything it starts, which made `git -C <gallery>` work on the wrong
+# repo (29 Dec 2026). Git is only ever told where to work with -C.
+ENV = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+
+
+class Failed(Exception):
+    """An update that did not reach the site; the message is what Marc reads in the app."""
 HOOK = """#!/bin/sh
 # Installed by scripts/gallery_sync.py --install-hooks: keeps the public taste-gallery site in step after major commits.
 # Runs in the background so the commit returns at once; output goes to generated/codex/gallery-sync.log.
@@ -48,11 +75,19 @@ def log(msg):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG, 'a', encoding='utf-8') as fh:
         fh.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
-    print(msg)
+    try:
+        print(msg)
+    except (UnicodeError, OSError):   # a Windows console's code page, or no console at all
+        pass
+
+
+def run(cmd, cwd, timeout=600):
+    return subprocess.run([str(c) for c in cmd], cwd=cwd, env=ENV, capture_output=True, text=True, encoding='utf-8',
+                          errors='replace', timeout=timeout, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
 
 def git(repo, *args, check=True):
-    r = subprocess.run(['git', '-C', str(repo), *args], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    r = run(['git', '-C', str(repo), *args], None)
     if check and r.returncode:
         raise RuntimeError(f'git {" ".join(args)}: {r.stderr.strip()}')
     return r.stdout.strip()
@@ -86,24 +121,24 @@ def picks():
         return []
 
 
-def sync(reason):
-    if not picks():
-        log(f'{reason}: no picks yet, site left as it is')
-        return 0
+def export(reason):
+    """The local copy: publish.py --sync into taste-gallery/docs, committed there."""
     if not (GALLERY / '.git').exists():
         log(f'{reason}: {GALLERY} is not a git repo, stopped')
-        return 1
-    r = subprocess.run([str(PY), '-I', str(ROOT / 'scripts' / 'publish.py'), '--sync',
-                        '--picks', str(PICKS), '--out', str(GALLERY / 'docs')], cwd=ROOT,
-                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+        raise Failed("The gallery folder is missing on this laptop.")
+    r = run([PY, '-I', '-X', 'utf8', ROOT / 'scripts' / 'publish.py', '--sync', '--picks', PICKS, '--out', GALLERY / 'docs'], ROOT)
     if r.returncode:
         log(f'{reason}: publish.py failed (exit {r.returncode}), nothing committed:\n{(r.stdout + r.stderr)[-1500:]}')
-        return r.returncode
+        raise Failed('The privacy check stopped the pictures from being prepared.' if r.returncode == 2
+                     else 'The pictures could not be prepared.')
+    for line in r.stdout.splitlines():
+        if 'caption left out' in line:
+            log(f'{reason}: {line.strip()}')
     git(GALLERY, 'add', '-A', '--', 'docs/data', 'docs/img')
     staged = git(GALLERY, 'diff', '--cached', '--name-only', '--', 'docs/data', 'docs/img')
     if not staged:
         log(f'{reason}: site already up to date')
-        return 0
+        return
     n = len(picks())
     git(GALLERY, 'commit', '-q', '-m', f'site: sync {n} published pictures and evolution data', '--', 'docs/data', 'docs/img')
     if 'origin' in git(GALLERY, 'remote').split():
@@ -111,7 +146,202 @@ def sync(reason):
         log(f'{reason}: committed and pushed ({len(staged.splitlines())} files)')
     else:
         log(f'{reason}: committed locally ({len(staged.splitlines())} files); no origin remote yet, not pushed')
-    return 0
+
+
+def image_id(pick):   # as publish.py's image_id
+    return hashlib.sha1(f"{pick['batch']}/{pick['name']}".encode('utf-8')).hexdigest()[:10]
+
+
+def ids_of(images_json):
+    return {i['id'] for i in images_json}
+
+
+def vercel_command():
+    """The Vercel CLI; TASTE_VERCEL replaces it (tests: a fake that records its calls)."""
+    other = os.environ.get('TASTE_VERCEL')
+    if other:
+        return [PY, '-I', other] if other.endswith('.py') else [other]
+    found = shutil.which('vercel') or Path(os.environ.get('APPDATA', '')) / 'npm' / 'vercel.cmd'
+    if not Path(found).is_file():
+        raise Failed('The Vercel tool is not installed on this laptop.')
+    return [found]
+
+
+def build_public():
+    """public/ from docs/ through the gallery's own filters, then our check: nothing Marc did not publish."""
+    r = run([PY, '-I', '-X', 'utf8', GALLERY / 'scripts' / 'build_public.py'], GALLERY)
+    if r.returncode:
+        log(f'build_public.py failed (exit {r.returncode}):\n{(r.stdout + r.stderr)[-1500:]}')
+        raise Failed('The safety filter stopped the public copy.')
+    data = GALLERY / 'public' / 'data'
+    images = json.loads((data / 'images.json').read_text(encoding='utf-8'))
+    examples = json.loads((data / 'evolution.json').read_text(encoding='utf-8')).get('examples') or []
+    published = {image_id(k) for k in picks()}
+    stray = (ids_of(images) | ids_of(examples)) - published
+    if stray or not images:
+        log(f'public copy refused: {len(images)} images, not published by Marc: {sorted(stray)[:10]}')
+        raise Failed('The public copy did not match what you published, so nothing was sent.')
+    return ids_of(images) | ids_of(examples)
+
+
+def digest(folder):
+    h = hashlib.sha1()
+    for p in sorted(folder.rglob('*')):
+        if p.is_file() and '.vercel' not in p.parts:
+            h.update(p.relative_to(folder).as_posix().encode())
+            h.update(p.read_bytes() if p.suffix != '.webp' else str(p.stat().st_size).encode())
+    return h.hexdigest()
+
+
+def live_ids():
+    url = LIVE_URL.rstrip('/') + '/data/images.json'
+    if url.startswith('http'):
+        url += f'?t={int(time.time())}'   # not a cached copy
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return ids_of(json.loads(r.read().decode('utf-8')))
+
+
+def plain_reason(text):
+    low = text.lower()
+    if any(w in low for w in ('token', 'log in', 'login', 'not authorized', 'unauthorized', 'credentials')):
+        return 'Vercel needs you to sign in again.'
+    if any(w in low for w in ('enotfound', 'etimedout', 'econnreset', 'fetch failed', 'network')):
+        return 'Vercel could not be reached. Check the internet connection.'
+    if 'rate limit' in low or 'too many' in low or 'quota' in low:
+        return "Vercel's daily limit is used up. Try again tomorrow."
+    return 'Vercel did not accept the update.'
+
+
+def deploy(reason):
+    """Send public/ to Vercel and read the live site back."""
+    want = build_public()
+    mark = digest(GALLERY / 'public')
+    held = [f"{k['batch']}/{k['name']}" for k in picks() if image_id(k) not in want]
+    last = state()
+    if last.get('state') == 'live' and last.get('digest') == mark:
+        log(f'{reason}: live site already up to date ({last.get("count")} images)')
+        if last.get('held') != held:
+            set_state('live', held=held)
+        return
+    set_state('updating')
+    touch_lock()
+    try:
+        r = run([*vercel_command(), 'deploy', 'public', '--prod', '--yes', '--project', PROJECT], GALLERY, timeout=STALE - 100)
+    except subprocess.TimeoutExpired:
+        log(f'{reason}: vercel deploy did not finish in {STALE - 100} s')
+        raise Failed('Sending the pictures to Vercel took too long.')
+    if r.returncode:
+        log(f'{reason}: vercel deploy failed (exit {r.returncode}):\n{(r.stdout + r.stderr)[-1500:]}')
+        raise Failed(plain_reason(r.stdout + r.stderr))
+    touch_lock()
+    end = time.time() + READ_BACK
+    while True:
+        try:
+            have = live_ids()
+        except (OSError, ValueError, KeyError) as e:
+            have, why = None, str(e)
+        if have == want:
+            break
+        if time.time() >= end:
+            log(f'{reason}: deployed, but the live site does not match: ' +
+                (why if have is None else f'{len(want - have)} missing, {len(have - want)} extra'))
+            raise Failed('The update was sent, but the site does not show it yet.')
+        time.sleep(3)
+    set_state('live', count=len(want), digest=mark, held=held, at=f'{datetime.datetime.now():%Y-%m-%d %H:%M}')
+    log(f'{reason}: live: {len(want)} images confirmed on {LIVE_URL}')
+
+
+def state():
+    try:
+        return json.loads(STATE.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def set_state(name, **more):
+    """Keeps the last good count and time beside a newer "updating" or "failed", so the app can still say them."""
+    kept = {k: v for k, v in state().items() if k in ('count', 'at', 'digest', 'held')}
+    write_atomic(STATE, json.dumps({**kept, 'state': name, **more}, indent=1))
+
+
+def write_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    tmp.write_text(text, encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def update(reason):
+    """One pass: local copy, then the live site when the switch is on. True when it got there."""
+    if not picks():
+        log(f'{reason}: no picks yet, site left as it is')
+        return True
+    try:
+        export(reason)
+        if SWITCH.exists():
+            deploy(reason)
+        return True
+    except Exception as e:   # a hook must never fail loudly; say it in the log and in the app
+        if not isinstance(e, Failed):
+            log(f'{reason}: error: {e}')
+        if SWITCH.exists():
+            set_state('failed', message=str(e) if isinstance(e, Failed) else 'Something went wrong while updating the site.')
+        return False
+
+
+def request():
+    """Ask for an update: a new marker. Also called by the app at every Publish and take-back."""
+    write_atomic(PENDING, uuid.uuid4().hex)
+
+
+def wanted():
+    try:
+        return PENDING.read_text(encoding='utf-8')
+    except OSError:
+        return ''
+
+
+def touch_lock():
+    try:
+        os.utime(LOCK)
+    except OSError:
+        pass
+
+
+def take_lock():
+    CODEX.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        try:
+            os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - LOCK.stat().st_mtime < STALE:
+                    return False
+                LOCK.unlink()   # stale lock from a crashed run
+            except OSError:
+                pass
+    return False
+
+
+def sync(reason):
+    """Serve the marker until the newest one is served. 0: done or another run will do it; 1: the update failed."""
+    request()
+    ok, served = True, None
+    while wanted() not in ('', served):   # also a marker written just as the lock was let go
+        if not take_lock():
+            log(f'{reason}: another sync is running; it will take this change too')
+            return 0
+        try:
+            while wanted() not in ('', served):
+                served = wanted()
+                touch_lock()
+                ok = update(reason)
+                if ok and wanted() == served:
+                    PENDING.unlink(missing_ok=True)
+        finally:
+            LOCK.unlink(missing_ok=True)
+    return 0 if ok else 1
 
 
 def install_hooks():
@@ -139,15 +369,14 @@ def main():
     if '--install-hooks' in sys.argv:
         install_hooks()
         return 0
-    try:
-        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        if time.time() - LOCK.stat().st_mtime < 900:
-            log('another sync is running; skipped')
-            return 0
-        LOCK.unlink()   # stale lock from a crashed run
-        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    os.close(fd)
+    if '--switch' in sys.argv:
+        on = sys.argv[sys.argv.index('--switch') + 1] == 'on'
+        if on:
+            write_atomic(SWITCH, f'on since {datetime.datetime.now():%Y-%m-%d %H:%M}\n')
+        else:
+            SWITCH.unlink(missing_ok=True)
+        log(f'live updates switched {"on" if on else "off"}')
+        return 0
     try:
         if '--hook' in sys.argv:
             repo = Path(sys.argv[sys.argv.index('--hook') + 1])
@@ -161,8 +390,6 @@ def main():
     except Exception as e:   # a hook must never fail loudly; say it in the log
         log(f'error: {e}')
         return 1
-    finally:
-        LOCK.unlink(missing_ok=True)
 
 
 if __name__ == '__main__':

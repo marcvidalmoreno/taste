@@ -65,6 +65,7 @@ import rate  # noqa: E402  (shared paths and the one writer of ratings.csv)
 import examples  # noqa: E402  (which images go along as examples of a style, and whose turn is next)
 import cf_run  # noqa: E402  (the Cloudflare route: FLUX on the free daily allowance, docs/cloudflare-route.md)
 import image_day  # noqa: E402  (Codex's daily image limit: images in this window, about how many fit)
+import gallery_sync  # noqa: E402  (the public gallery: local export, then the live site when its switch is on)
 import style_save  # noqa: E402  (each style change: a commit in taste/, joined with the online copy and pushed, in the background)
 import codex_models  # noqa: E402  (which Codex model each job uses, and what it costs)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
@@ -229,25 +230,72 @@ def publish_set():
     return {(k['batch'], k['name']) for k in publish_list()}
 
 
-GALLERY_SYNC_DELAY = 300   # seconds after the last Publish toggle before the site is synced (scripts/gallery_sync.py)
+GALLERY_SYNC_DELAY = int(os.environ.get('TASTE_SYNC_DELAY') or 300)   # seconds after the last Publish toggle before the site is synced (scripts/gallery_sync.py)
+GALLERY_BUSY_WAIT = 180    # how much longer it waits for runs to end: a long queue must not hold the site back
 _gallery_timer = [None]
 
 
-def schedule_gallery_sync(delay=GALLERY_SYNC_DELAY):
-    """Debounced: every Publish toggle restarts the clock; when it runs out and no run is going, sync the site."""
+def gallery_on():
+    """A dry run never syncs or deploys for real: only the regression check, with its own gallery folder, fake Vercel
+    command and fake live address inside its copy."""
+    return not DRY_RUN or (os.environ.get('TASTE_GALLERY_SYNC') == 'test' and all(
+        os.environ.get(k) for k in ('TASTE_GALLERY', 'TASTE_VERCEL', 'TASTE_GALLERY_URL')))
+
+
+def run_gallery_sync(reason):
+    import subprocess
+    subprocess.Popen([PY, '-I', str(ROOT / 'scripts' / 'gallery_sync.py'), reason], cwd=ROOT, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+
+def schedule_gallery_sync(delay=None, waited=0):
+    """Debounced: every Publish toggle restarts the clock; when it runs out and no run is going, sync the site.
+    The change itself is kept on disk (gallery_sync's marker), so a restart before the clock runs out loses nothing."""
     def fire():
-        import subprocess
-        busy = CUR.get('running') or QUEUE or (chat_run() or {}).get('running')
-        if busy:
-            return schedule_gallery_sync(60)   # try again in a minute, once nothing runs
-        subprocess.Popen([PY, '-I', str(ROOT / 'scripts' / 'gallery_sync.py'), 'after Publish in the app'], cwd=ROOT,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        busy = CUR.get('running') or QUEUE or (not DRY_RUN and (chat_run() or {}).get('running'))
+        if busy and not DRY_RUN and waited < GALLERY_BUSY_WAIT:
+            return schedule_gallery_sync(60, waited + 60)
+        run_gallery_sync('after Publish in the app')
+    if not gallery_on():
+        return
     if _gallery_timer[0]:
         _gallery_timer[0].cancel()
-    t = threading.Timer(delay, fire)
+    t = threading.Timer(GALLERY_SYNC_DELAY if delay is None else delay, fire)
     t.daemon = True
     _gallery_timer[0] = t
     t.start()
+
+
+def resume_gallery_sync():
+    """At start: a change that had not reached the site (timer lost in a restart, a run cut short, a failure)."""
+    try:
+        age = time.time() - gallery_sync.PENDING.stat().st_mtime
+    except OSError:
+        return
+    schedule_gallery_sync(max(5, GALLERY_SYNC_DELAY - age))
+
+
+def gallery_site():
+    """What the Published view says about the live site."""
+    on, st = gallery_sync.SWITCH.exists(), gallery_sync.state()
+    try:
+        working = time.time() - gallery_sync.LOCK.stat().st_mtime < gallery_sync.STALE
+    except OSError:
+        working = False
+    t = _gallery_timer[0]
+    if working:
+        now = 'updating'
+    elif st.get('state') == 'failed':   # said until an update gets through, with Try again
+        now = 'failed'
+    elif (t and t.is_alive()) or gallery_sync.PENDING.exists():
+        now = 'waiting'
+    elif st.get('state') == 'live':
+        now = 'live'
+    else:   # "updating" left by a run that was killed, or never deployed yet
+        now = 'none'
+    return {'on': on, 'state': now, 'count': st.get('count'), 'at': st.get('at'), 'message': st.get('message', ''),
+            'held': [h for h in st.get('held') or [] if tuple(h.split('/', 1)) in publish_set()]}
 
 
 # ---------------------------------------------------------------- models (25 Nov 2026)
@@ -3518,6 +3566,8 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/image/style/undo'): 'post_image_style_undo',
         ('GET', 'api/kept'): 'get_kept',
         ('POST', 'api/publish'): 'post_publish',
+        ('GET', 'api/gallery-site'): 'get_gallery_site',
+        ('POST', 'api/gallery-site/retry'): 'post_gallery_retry',
         ('GET', 'api/leaning'): 'get_leaning',
         ('POST', 'api/remove'): 'post_remove',
         ('POST', 'api/remove/undo'): 'post_remove_undo',
@@ -3825,8 +3875,24 @@ class Handler(BaseHTTPRequestHandler):
                 import time
                 rest.append({'batch': batch, 'name': name, 'style': style, 'at': time.strftime('%Y-%m-%d %H:%M')})
             write_json(PUBLISH, rest)
+        if gallery_on():
+            gallery_sync.request()
         schedule_gallery_sync()
-        return {'ok': True, 'published': want, 'count': len(rest)}
+        return {'ok': True, 'published': want, 'count': len(rest), 'live': gallery_sync.SWITCH.exists()}
+
+    def get_gallery_site(self):
+        return gallery_site()
+
+    def post_gallery_retry(self):
+        """Try again after a failed update of the public site: now, not after the usual wait."""
+        self.read_body()
+        if not gallery_on():
+            raise ApiError(409, 'A dry run does not update the site.')
+        if _gallery_timer[0]:
+            _gallery_timer[0].cancel()
+        gallery_sync.request()
+        run_gallery_sync('Try again in the app')
+        return {'ok': True}
 
     def get_kept(self):
         """How many examples each style has (the New run page offers to send them along)."""
@@ -4817,6 +4883,7 @@ def main():
     QUEUE[:] = [q for q in read_json(QUEUE_FILE, []) if isinstance(q, dict) and q.get('id')]
     if PAUSE_FILE.is_file() and QUEUE:   # paused before the restart: stays paused until Resume
         hold_paused()
+    resume_gallery_sync()
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=subject_writer, daemon=True).start()
     threading.Thread(target=auto_resumer, daemon=True).start()

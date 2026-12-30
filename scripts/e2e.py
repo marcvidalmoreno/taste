@@ -99,12 +99,21 @@ def cut_local_models(copy):
         f.write_text(t.replace(old, old.split("'")[0] + "'http://127.0.0.1:9'"), encoding='utf-8')
 
 
+def gallery_env(copy):
+    """The public gallery, faked inside the copy (tests/e2e/test_9m_gallery_live.py): never the real taste-gallery, never
+    a real deployment. The long delay keeps a test's Publish click from syncing by itself."""
+    return {'TASTE_GALLERY_SYNC': 'test', 'TASTE_GALLERY': str(copy / 'gallery-site'), 'TASTE_PICKS': '',
+            'TASTE_VERCEL': str(copy / 'tests' / 'fixtures' / 'fake_vercel.py'), 'TASTE_GALLERY_URL': (copy / 'live').as_uri(),
+            'TASTE_SYNC_DELAY': '600', 'TASTE_READ_BACK': '2'}
+
+
 def start_server(copy, port):
     """The app in dry-run mode inside the copy, with a fake home folder (so ~/.taste, ~/.codex are not the real ones)."""
     home = copy / 'home'
     home.mkdir(exist_ok=True)
     env = {**os.environ, 'USERPROFILE': str(home), 'HOME': str(home), 'PYTHONDONTWRITEBYTECODE': '1',
-           'TASTE_STYLE_SAVE': 'test'}   # style changes are committed and sent, only to a repo made inside the copy (test_9l)
+           'TASTE_STYLE_SAVE': 'test',   # style changes are committed and sent, only to a repo made inside the copy (test_9l)
+           **gallery_env(copy)}
     env.pop('TASTE_APP_PARENT', None)
     out = open(copy / 'server.log', 'w', encoding='utf-8')
     proc = subprocess.Popen([sys.executable, '-I', str(copy / 'scripts' / 'app.py'), '--dry-run', '--no-browser', '--port', str(port)],
@@ -169,7 +178,7 @@ def run(working=False, sabotaged=False, fake=False, keep=False, pytest_args=(), 
         xml = outdir / 'junit.xml'
         cmd = [sys.executable, '-I', '-m', 'pytest', 'tests/e2e', '-q', '-p', 'no:cacheprovider', f'--junitxml={xml}',
                '--screenshot=only-on-failure', '--durations=10', f'--output={outdir / "screens"}', *pytest_args]
-        env = {**os.environ, 'TASTE_E2E_URL': url, 'TASTE_E2E_COPY': str(copy), 'TASTE_E2E_OUT': str(outdir), 'PYTHONDONTWRITEBYTECODE': '1'}
+        env = {**os.environ, **gallery_env(copy), 'TASTE_E2E_URL': url, 'TASTE_E2E_COPY': str(copy), 'TASTE_E2E_OUT': str(outdir), 'PYTHONDONTWRITEBYTECODE': '1'}
         r = subprocess.run(cmd, cwd=copy, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
         (outdir / 'pytest.txt').write_text(r.stdout + r.stderr, encoding='utf-8')
         failing, passed, total = [], 0, 0
