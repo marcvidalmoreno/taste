@@ -25,9 +25,9 @@ export function siteStatus() {
     const key = JSON.stringify(s);
     if (key === shown) return;   // unchanged: a screen reader is not told twice, a focused button stays
     shown = key;
-    const last = s.at ? `Live: ${plural(s.count, 'image')}, updated ${when(s.at)}${s.held.length ? '.' : ''}` : '';
+    const last = s.at ? `Live: ${plural(s.count, 'image')}, updated ${when(s.at)}` : '';
     const text = {
-      live: last,
+      live: last && last + (s.held.length ? '.' : ''),
       waiting: `Your changes go live in a few minutes.${last ? ' ' + last + '.' : ''}`,
       updating: `Updating the public site now…${last ? ' ' + last + '.' : ''}`,
       failed: `The public site did not update. ${s.message}${last ? ' ' + last + '.' : ''} `,

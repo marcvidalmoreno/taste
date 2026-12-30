@@ -175,6 +175,7 @@ def test_a_pick_that_cannot_go_up_is_said_not_counted(site, page, watch):
     assert live() == ids(ONE) and (state()['state'], state()['count'], state()['held']) == ('live', 1, [f'{B1}/no-record'])
     go(page, '/gallery?pub=1', wait='.site-status:not([hidden])')
     assert "1 published image can't go on the site: no-record." in page.inner_text('.site-status')
+    assert '..' not in page.inner_text('.site-status')
     watch.assert_clean('a held pick')
 
 
