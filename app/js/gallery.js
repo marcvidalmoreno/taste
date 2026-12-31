@@ -16,7 +16,8 @@
 // Model tags (25 Nov 2026): the same pattern for the model that made each image (model=a,b): ChatGPT, FLUX,
 // FLUX local, Z-Image, Playground, the SDXL fine-tunes (26 Nov 2026) and FLUX dev (24 Dec 2026).
 import { moreMenu } from './menu.js';
-import { api, styles, archivedStyles, allStyles } from './api.js';
+import { api, styles, archivedStyles, allStyles, stylesRead } from './api.js';
+import { matchesStyle, newestKeys, sortControl, sortStyles, styleChip } from './stylepicker.js';
 import { openStyleEdit } from './styleedit.js';
 import { setPublished, publishButton, removeWithUndo, PUBLISHED_MSG } from './marks.js';
 import { siteStatus } from './sitestatus.js';
@@ -41,6 +42,9 @@ let styleMap = {};
 allStyles().then((st) => { styleMap = st; });   // names for a large view opened from outside this page
 let dlg, index = 0;
 let curF = {};        // the filters on screen: kept in the address while the large view is open
+let drawnStyles = 0;  // the reading of the styles the grid was drawn with: a rename or a new style draws it again
+let styleFind = '', allShown = false;   // the style chips: the words in their filter field, and Show all
+const FIRST = 16;     // the newest styles shown before Show all (31 Dec 2026, Marc)
 let pageKey = null;   // which filters the grid on screen was drawn for (the large view opens without a redraw)
 let urlSync = false;  // the large view was opened on the Gallery page, so the address follows the image
 
@@ -62,7 +66,7 @@ export async function loadGallery() {
 export async function renderGallery(view, query, open = '') {
   const want = galleryHref(Object.fromEntries(['q', 'style', 'model', 'rating', 'batch', 'pub'].map((k) => [k, query.get(k) || ''])));
   onScreen = { view, query };
-  if (want !== pageKey || !view.querySelector('.jgrid')) await drawGallery(view, query);
+  if (want !== pageKey || drawnStyles !== stylesRead() || !view.querySelector('.jgrid')) await drawGallery(view, query);
   else if (Date.now() - loadedAt > 5000) syncMarks();   // the grid on screen was read a while ago
   if (open) openFromUrl(open);
   else if (urlSync && dlg?.open) dlg.close();   // Back from an image: the grid stays as it was
@@ -78,6 +82,7 @@ async function drawGallery(view, query, fresh) {
     try {
       ({ images: all, labels: styleMap } = await loadGallery());
       loadedAt = Date.now();
+      drawnStyles = stylesRead();
     } catch (err) {
       view.replaceChildren(h('p', {}, 'Could not load the gallery.'));
       return showError(err);
@@ -155,20 +160,38 @@ function filters(f, onFind, size) {
     size);
 }
 
-// One chip per style, with its palette and image count: press to show it, press again to take it away.
-// Several can be on; "All styles" clears them. Alphabetical, so a chip never moves when pressed.
+// The same chips as New run (stylepicker.js), with the image count: press to show a style, press again to take it
+// away. Several can be on; "All styles" clears them. The newest 16 and the picked ones show; Show all opens the
+// rest, and the filter field searches all of them (31 Dec 2026).
 function styleTags(f, picked) {
-  const keys = [...new Set(all.map((im) => im.style).filter(Boolean))]
-    .sort((a, b) => (styleMap[a]?.name || a).localeCompare(styleMap[b]?.name || b));
+  const counts = new Map();
+  for (const im of all) if (im.style) counts.set(im.style, (counts.get(im.style) || 0) + 1);
+  const keys = [...counts.keys()];
   if (keys.length < 2) return '';
   const go = (next) => { location.hash = galleryHref({ ...f, style: [...next].join(',') }); };
   const toggle = (k) => { const n = new Set(picked); n.has(k) ? n.delete(k) : n.add(k); go(n); };
-  return h('div', { role: 'group', class: 'style-tags', 'aria-label': 'Styles' },
-    h('button', { class: 'tag', 'aria-pressed': String(!picked.size), onClick: () => go([]) }, 'All styles'),
-    keys.map((k) => h('button', { class: 'tag', 'aria-pressed': String(picked.has(k)), onClick: () => toggle(k) },
-      h('span', { class: 'mini-swatch', 'aria-hidden': 'true' }, (styleMap[k]?.palette || []).slice(0, 4).map((c) => h('i', { style: { background: c } }))),
-      styleMap[k]?.name || k,
-      h('small', {}, ' ', all.filter((im) => im.style === k).length))));
+  const chips = h('div', { class: 'style-picker' });
+  const draw = () => {
+    const first = new Set([...newestKeys(keys, styleMap).slice(0, FIRST), ...picked]);
+    const q = styleFind.trim();
+    const list = sortStyles(keys, styleMap).filter((k) => (q ? matchesStyle(styleMap, k, q) : allShown || first.has(k)));
+    const folds = keys.some((k) => !first.has(k));
+    chips.replaceChildren(...[
+      h('button', { type: 'button', class: 'style-chip all-styles', 'aria-pressed': String(!picked.size), onClick: () => go([]) }, 'All styles'),
+      ...list.map((k) => styleChip(styleMap, k, { pressed: picked.has(k), count: counts.get(k), onClick: () => toggle(k) })),
+      q && !list.length && h('p', { class: 'muted small' }, 'No style matches.'),
+      !q && folds && h('button', { type: 'button', class: 'ghost small show-styles', 'aria-expanded': String(allShown),
+        onClick: () => { allShown = !allShown; draw(); chips.querySelector('.show-styles').focus({ preventScroll: true }); } },
+      allShown ? 'Show fewer' : `Show all ${keys.length} styles`),
+    ].filter(Boolean));
+  };
+  draw();
+  return h('section', { class: 'gallery-styles', 'aria-label': 'Styles' },
+    h('div', { class: 'styles-find' },
+      h('input', { type: 'search', class: 'find', placeholder: 'Filter styles', value: styleFind, 'aria-label': 'Filter styles',
+        onInput: (e) => { styleFind = e.target.value; draw(); } }),
+      sortControl(draw)),
+    chips);
 }
 
 // One chip per model that made images here, in the Models page's order; several can be on, "All models" clears.

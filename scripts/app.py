@@ -2672,7 +2672,7 @@ EDITABLE = ('description', 'light', 'composition', 'camera_or_medium', 'mood', '
             'subjects')
 PICTURE_ONLY = ('palette', 'palettes')   # a style edit may change the colours only when it came from pictures (20 Dec 2026)
 VERSIONED = EDITABLE + PICTURE_ONLY      # what the edit log steps back through (so View / Restore get the colours right)
-FIELD_NAMES = {'palette': 'Palette', 'palettes': 'Palettes', 'description': 'Description', 'light': 'Light', 'composition': 'Composition', 'camera_or_medium': 'Medium',
+FIELD_NAMES = {'name': 'Name', 'palette': 'Palette', 'palettes': 'Palettes', 'description': 'Description', 'light': 'Light', 'composition': 'Composition', 'camera_or_medium': 'Medium',
                'mood': 'Mood', 'texture_detail': 'Detail', 'prefer': 'Lean towards', 'avoid': 'Avoid', 'subjects': 'Subjects'}
 
 
@@ -2797,6 +2797,38 @@ def apply_style_edit(style, changes, change_text, summary, source, how, draft=No
     return rec
 
 
+def check_name_free(style, name):
+    for folder in (STYLES_DIR, ARCHIVED):
+        for p in folder.glob('*.json'):
+            if p.stem != style and str(read_json(p, {}).get('name', p.stem)).strip().casefold() == name.casefold():
+                raise ApiError(409, f'a style called "{name}" exists already: choose another name')
+
+
+def rename_style(style, name):
+    """Only the shown name changes: the file's name (the style's key, in addresses, images, ratings and runs) stays.
+    Logged like an edit (how: rename), so Undo works. "name" is not in EDITABLE, so no Codex proposal can set it."""
+    import time
+    with LOCK:
+        if not (STYLES_DIR / f'{style}.json').is_file() and style in archived_keys():
+            raise ApiError(409, 'the style is off: switch it on first')
+        now = style_file(style)
+        old, name = now.get('name', style), clean(name, 80)
+        if not name:
+            raise ApiError(400, 'give the style a name')
+        if name == old:
+            raise ApiError(400, 'that is its name already')
+        check_name_free(style, name)
+        write_style(style, {**now, 'name': name})
+        edits = read_json(STYLE_EDITS, [])
+        rec = {'id': f'{int(time.time() * 1000)}', 'style': style, 'at': time.strftime('%Y-%m-%d %H:%M'),
+               'change': f'Renamed from {old} to {name}', 'summary': '', 'how': 'rename',
+               'before': {'name': old}, 'after': {'name': name}, 'source': None, 'undone': False}
+        edits.append(rec)
+        write_json(STYLE_EDITS, edits)
+        backup_style(rec)
+    return rec
+
+
 def undo_style_edit(eid):
     with LOCK:
         edits = read_json(STYLE_EDITS, [])
@@ -2814,6 +2846,8 @@ def undo_style_edit(eid):
         if moved:
             raise ApiError(409, 'changed again since (' + ', '.join(FIELD_NAMES.get(k, k) for k in moved)
                            + '): undo the later edit first')
+        if rec.get('how') == 'rename':   # another style may have taken the old name meanwhile
+            check_name_free(rec['style'], rec['before']['name'])
         restored = {**now}
         for k, v in rec['before'].items():
             if v is None:
@@ -2843,7 +2877,7 @@ def undo_style_edit(eid):
 
 def style_versions(current, edits):
     """[(entry, recipe after it, [fields it changed], recipe before it)] oldest first. recipe: the editable fields."""
-    live = [e for e in edits if not e.get('undone') and e.get('how') not in ('archive', 'unarchive')]
+    live = [e for e in edits if not e.get('undone') and e.get('how') not in ('archive', 'unarchive', 'rename')]
     state = {k: current[k] for k in VERSIONED if k in current}
     snaps, prevs = [], []
     for e in reversed(live):
@@ -3404,9 +3438,50 @@ def set_archived(key, off):
     return rec
 
 
+_created = {'key': None, 'dates': {}}
+
+
+def git_added():
+    """{style: 'YYYY-MM-DD HH:MM'}: the first commit that added each style file, in this repo or in taste/ (private).
+    One git log per repo, read again only when one of them has a new commit."""
+    import subprocess
+    repos = ((ROOT, 'taste/styles'), (ROOT / 'taste', 'styles'))
+    stamp = tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in (repo / '.git' / 'logs' / 'HEAD' for repo, _ in repos))
+    if _created['key'] == stamp:
+        return _created['dates']
+    dates = {}
+    for repo, folder in repos:
+        if not (repo / '.git').exists():
+            continue
+        try:
+            r = subprocess.run(['git', '-C', str(repo), 'log', '--no-renames', '--diff-filter=A', '--format=|%aI', '--name-only', '--', folder],
+                               capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=10)
+        except Exception:
+            continue
+        at = ''
+        for line in r.stdout.splitlines() if r.returncode == 0 else []:
+            if line.startswith('|'):
+                at = line[1:17].replace('T', ' ')
+            elif line.endswith('.json'):
+                key = line.rsplit('/', 1)[-1][:-5]
+                dates[key] = min(dates.get(key, at), at)
+    _created.update(key=stamp, dates=dates)
+    return dates
+
+
+def style_created():
+    """When each style was created, for "newest first": the app's own log (new, fork, merge, not undone), else git."""
+    logged = {}
+    for e in read_json(STYLE_EDITS, []):
+        if e.get('how') in ('new', 'fork', 'merge') and not e.get('undone'):
+            logged.setdefault(e['style'], e['at'])
+    return {**git_added(), **logged}
+
+
 def style_runs():
     """{style: [batch rows]}: per style and batch, the images made, their latest marks and when the batch began.
-    A row: {batch, date, first ('YYYY-MM-DD HH:MM'), images, up, down, kept, imgs: [(at, mark)]}."""
+    A row: {batch, date, first ('YYYY-MM-DD HH:MM'), images, up, down, kept, imgs: [(at, mark)],
+    files: [(at, order made, image name)]}."""
     marks = {k: v['rating'] for k, v in saved_ratings().items()}
     kept = kept_set()
     per = {}
@@ -3414,12 +3489,12 @@ def style_runs():
         rows = {}
         for r in runs_rows():
             rows[(r['batch'], r['name'])] = r   # the last row per image wins
-        for (batch, name), r in rows.items():
+        for n, ((batch, name), r) in enumerate(rows.items()):
             if r['ok'] != 'yes' or not r['style'] or not (BASE / batch / f'{name}.png').is_file():
                 continue
             at = f"{r['date']} {r['time'] or '00:00'}"
             b = per.setdefault(r['style'], {}).setdefault(batch, {'batch': batch, 'date': r['date'], 'first': at, 'images': 0,
-                                                                  'up': 0, 'down': 0, 'kept': 0, 'imgs': []})
+                                                                  'up': 0, 'down': 0, 'kept': 0, 'imgs': [], 'files': []})
             m = marks.get((batch, name))
             b['first'] = min(b['first'], at)
             b['images'] += 1
@@ -3427,6 +3502,7 @@ def style_runs():
             b['down'] += m == 'no'
             b['kept'] += (batch, name) in kept
             b['imgs'].append((at, m))
+            b['files'].append((at, n, name))
     return {k: sorted(v.values(), key=lambda b: (b['first'], b['batch'])) for k, v in per.items()}
 
 
@@ -3434,8 +3510,15 @@ def rate_of(up, down):
     return {'up': up, 'down': down, 'n': up + down, 'rate': round(up / (up + down), 3) if up + down else None}
 
 
+def newest_images(batches, n=4):
+    """The style's n images made last, whatever their mark, as the page's thumbnails need them."""
+    made = sorted(((at, i, b['batch'], name) for b in batches for at, i, name in b['files']), reverse=True)[:n]
+    return [{'batch': batch, 'file': f'{name}.png', 'mtime': int((BASE / batch / f'{name}.png').stat().st_mtime)}
+            for _, _, batch, name in made]
+
+
 def styles_overview():
-    """One row per style (on and off) for the Styles page: images, thumbs-up rate, kept, last run, sparkline."""
+    """One row per style (on and off) for the Styles page: its newest images, thumbs-up rate, kept, last run, sparkline."""
     runs = style_runs()
     out = []
     for key, on in [(k, True) for k in sorted(p.stem for p in STYLES_DIR.glob('*.json'))] + [(k, False) for k in archived_keys()]:
@@ -3447,7 +3530,7 @@ def styles_overview():
                     'images': sum(b['images'] for b in bs), 'batches': len(bs), **rate_of(up, down),
                     'kept': sum(b['kept'] for b in bs), 'last': max((b['first'] for b in bs), default=''),
                     'spark': [rate_of(b['up'], b['down'])['rate'] for b in marked],
-                    'busy': style_busy(key) if on else ''})
+                    'thumbs': newest_images(bs), 'busy': style_busy(key) if on else ''})
     return {'styles': out}
 
 
@@ -3493,7 +3576,7 @@ def style_history(key):
         return live(hit[1])
     batches = style_runs().get(key, [])
     edits = [e for e in read_json(STYLE_EDITS, []) if e.get('style') == key]
-    kinds = {'new': 'created', 'fork': 'fork', 'merge': 'merge', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'pictures': 'pictures', 'archive': 'off', 'unarchive': 'on'}
+    kinds = {'new': 'created', 'fork': 'fork', 'merge': 'merge', 'codex': 'edit', 'words': 'edit', 'distil': 'distil', 'restore': 'restore', 'pictures': 'pictures', 'archive': 'off', 'unarchive': 'on', 'rename': 'rename'}
     cur = read_json(path, {})
     vers = {e['id']: (snap, ch, pv) for e, snap, ch, pv in style_versions(cur, edits)}
     newest = next((e['id'] for e, *_ in reversed(style_versions(cur, edits))), None)
@@ -3523,7 +3606,7 @@ def style_history(key):
     events += [{k: v for k, v in c.items() if k not in ('iso', 'private')} | {'undone': False} for c in commits]
     events.sort(key=lambda e: (e['at'], e.get('id') or ''))
     imgs = sorted((i for b in batches for i in b['imgs']), key=lambda i: i[0])   # by time only: marks can be None
-    steps = [e for e in events if not e['undone'] and e['kind'] not in ('fork-out', 'merge-out')]   # forking or merging out changes nothing here
+    steps = [e for e in events if not e['undone'] and e['kind'] not in ('fork-out', 'merge-out', 'rename')]   # none of these changes the recipe
     cuts = [e['at'] for e in steps]
 
     def segment(lo, hi):   # images made from lo (included) to hi (excluded): the thumbs-up rate and n
@@ -3533,10 +3616,10 @@ def style_history(key):
         e['before'] = segment(cuts[i - 1] if i else None, e['at'])
         e['after'] = segment(e['at'], cuts[i + 1] if i + 1 < len(cuts) else None)
     for e in events:
-        if e['undone'] or e['kind'] in ('fork-out', 'merge-out'):
+        if e['undone'] or e['kind'] in ('fork-out', 'merge-out', 'rename'):
             e['before'] = e['after'] = None
         e['index'] = sum(1 for b in batches if b['first'] < e['at'])   # it sits after this many batches
-    rows = [{k: v for k, v in b.items() if k != 'imgs'} | rate_of(b['up'], b['down']) for b in batches]
+    rows = [{k: v for k, v in b.items() if k not in ('imgs', 'files')} | rate_of(b['up'], b['down']) for b in batches]
     up, down = sum(b['up'] for b in batches), sum(b['down'] for b in batches)
     ans = {'key': key, 'on': on, 'name': cur.get('name', key), 'palette': cur.get('palette', []),
            'recipe': {k: cur[k] for k in EDITABLE if k in cur}, 'events': events, 'batches': rows,
@@ -3594,6 +3677,7 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/styles/overview'): 'get_styles_page',
         ('GET', 'api/styles/history'): 'get_style_history',
         ('POST', 'api/styles/switch'): 'post_style_switch',
+        ('POST', 'api/style/rename'): 'post_style_rename',
         ('PUT', 'api/mark'): 'put_mark',
         ('POST', 'api/keep'): 'post_keep',
         ('POST', 'api/image/style'): 'post_image_style',
@@ -4388,6 +4472,11 @@ class Handler(BaseHTTPRequestHandler):
                                body.get('summary', ''), source, how, str(body.get('draft', '')))
         return rec
 
+    def post_style_rename(self):
+        """{style, name}: the shown name of a style that is on; 409 when another style has it. Undo: style/undo."""
+        body = self.read_body()
+        return rename_style(str(body.get('style', '')), str(body.get('name', '')))
+
     def post_style_undo(self):
         return undo_style_edit(str(self.read_body().get('id', '')))
 
@@ -4569,11 +4658,12 @@ class Handler(BaseHTTPRequestHandler):
         avoid, subjects and uses (the picker and labels use the first three, a style's page all of it).
         'archived' holds the ones switched off (23 Nov 2026), so labels still find their names."""
         out, off = {}, {}
+        created = style_created()
         for folder, into in ((STYLES_DIR, out), (ARCHIVED, off)):
             for p in sorted(folder.glob('*.json')):
                 s = read_json(p, {})
                 into[p.stem] = {**s, 'name': s.get('name', p.stem), 'palette': s.get('palette', [])[:PALETTE_MAX],
-                                'description': s.get('description', '')}
+                                'description': s.get('description', ''), 'created': created.get(p.stem, '')}
                 refs = REFS / p.stem
                 if refs.is_dir():   # started from reference images in the page
                     into[p.stem]['refs'] = sorted(f.name for f in refs.glob('ref-*.jpg'))

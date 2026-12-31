@@ -5,7 +5,7 @@
 // style guesses stop offering it; its images stay in the Gallery. Switching acts at once and says Undo.
 // "New style from images…" opens the dialog of newstyle.js (24 Nov 2026).
 import { api, refreshStyles } from './api.js';
-import { h, shortDate, plural, toast, showError } from './ui.js';
+import { h, shortDate, plural, thumbUrl, toast, showError } from './ui.js';
 import { openNewStyle } from './newstyle.js';
 import { renderStyle } from './stylepage.js';
 
@@ -90,7 +90,7 @@ function drawList(view, rows) {
     const q = filter.trim().toLowerCase();
     const keep = (r) => !q || r.name.toLowerCase().includes(q) || r.key.includes(q);
     const a = on.filter(keep), b = off.filter(keep);
-    list.replaceChildren(...(a.length ? a.map(rowFor) : [h('p', { class: 'muted' }, q ? 'No style matches.' : 'No style is on.')]));
+    list.replaceChildren(...(a.length ? [columnHeads(), ...a.map(rowFor)] : [h('p', { class: 'muted' }, q ? 'No style matches.' : 'No style is on.')]));
     archived.hidden = !off.length;
     archived.open = archived.open || (q && b.length > 0);
     archived.replaceChildren(h('summary', {}, `Archived (${off.length})`),
@@ -105,23 +105,35 @@ function drawList(view, rows) {
       h('div', { class: 'head-actions' },
         h('input', { type: 'search', class: 'find', placeholder: 'Find a style', value: filter, 'aria-label': 'Find a style',
           onInput: (e) => { filter = e.target.value; draw(); } }),
-        h('button', { class: 'secondary outline small-btn', onClick: () => openNewStyle({
+        h('button', { class: 'new-style-btn', onClick: () => openNewStyle({
           onCreated: (key) => { const to = key ? '#/styles/' + enc(key) : '#/styles'; if (location.hash === to) redraw(); else location.hash = to; } }) }, 'New style from images…'))),
     list, archived));
   draw();
 }
 
+// What each column of numbers is (31 Dec 2026): a star and a bare count said nothing on their own
+function columnHeads() {
+  return h('div', { class: 'style-line style-heads' }, h('span'), h('span'), h('span'), h('span'),
+    h('span', { class: 'cell c-images' }, 'Images'), h('span', { class: 'cell c-rate' }, '👍 rate'),
+    h('span', { class: 'cell c-kept', title: 'Images rated Up: up to 2 go along with each new image' }, '★ Examples'),
+    h('span', { class: 'cell c-last' }, 'Last run'), h('span', { class: 'cell c-trend', title: 'The 👍 rate over the last rated batches' }, 'Trend'));
+}
+
 function rowFor(r) {
+  const open = { href: '#/styles/' + enc(r.key), onClick: () => { listY = window.scrollY; } };
   return h('section', { class: `style-row${r.on ? '' : ' is-off'}`, id: 'row-' + r.key },
     h('div', { class: 'style-line' },
       h('span', { class: 'mini-swatch', 'aria-hidden': 'true' }, r.palette.slice(0, 4).map((c) => h('i', { style: { background: c } }))),
-      h('a', { class: 'style-name', href: '#/styles/' + enc(r.key), onClick: () => { listY = window.scrollY; } }, r.name),
+      h('a', { class: 'style-name', ...open }, r.name),
+      // the newest images, to know the style at a glance; the name beside them is the link a keyboard reaches
+      h('a', { class: 'style-thumbs', tabindex: '-1', 'aria-hidden': 'true', ...open },
+        (r.thumbs || []).map((t) => h('img', { src: thumbUrl(t.batch, t.file, t.mtime), alt: '', loading: 'lazy', decoding: 'async' }))),
       switchFor(r, redraw),
-      h('span', { class: 'cell', title: `${plural(r.batches, 'batch', 'batches')}` }, plural(r.images, 'image')),
-      h('span', { class: 'cell' }, rateText(r)),
-      h('span', { class: 'cell', title: 'Examples' }, r.kept ? `★ ${r.kept}` : h('span', { class: 'muted' }, '☆ 0')),
-      h('span', { class: 'cell muted small' }, r.last ? `last run ${shortDate(r.last.slice(0, 10))}` : 'never run'),
-      h('span', { class: 'cell' }, spark(r.spark))));
+      h('span', { class: 'cell c-images', title: `${plural(r.batches, 'batch', 'batches')}` }, r.images),
+      h('span', { class: 'cell c-rate' }, rateText(r)),
+      h('span', { class: 'cell c-kept', title: 'Examples' }, r.kept ? `★ ${r.kept}` : h('span', { class: 'muted' }, '☆ 0')),
+      h('span', { class: 'cell c-last muted small' }, r.last ? shortDate(r.last.slice(0, 10)) : 'never run'),
+      h('span', { class: 'cell c-trend' }, spark(r.spark))));
 }
 
 // The On / Off switch of a row, and of a style's page. whyId: the page says why it is locked in words, so the switch

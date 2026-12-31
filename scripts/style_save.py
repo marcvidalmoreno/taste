@@ -22,7 +22,7 @@ BRANCH = 'main'
 RETRY = 600
 PATIENCE = {'save': 600, 'online': 2 * 3600, 'conflict': 0}   # seconds a problem may last before the page says so
 WORDS = {'new': 'new style', 'fork': 'new fork', 'merge': 'new merged style', 'restore': 'earlier version restored',
-         'archive': 'switched off', 'unarchive': 'switched on', 'distil': 'changed from ratings', 'pictures': 'changed from pictures'}
+         'archive': 'switched off', 'unarchive': 'switched on', 'distil': 'changed from ratings', 'pictures': 'changed from pictures', 'rename': 'renamed'}
 IN_PROGRESS = ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply')
 
 

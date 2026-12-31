@@ -40,7 +40,7 @@ def test_back_returns_to_the_same_search_and_spot(page, watch):
     page.locator(f'#row-{STYLE}').scroll_into_view_if_needed()
     y = page.evaluate('scrollY')
     page.click(f'#row-{STYLE} a[href="#/styles/{STYLE}"]')
-    page.wait_for_selector(f'#style-{STYLE} .sp-numbers a')
+    page.wait_for_selector(f'#style-{STYLE} .sp-actions .sp-gallery')
     assert page.evaluate('scrollY') == 0, 'the page of a style opens at its top'
     page.go_back()
     page.wait_for_selector(f'#row-{STYLE}')
@@ -57,12 +57,13 @@ def test_back_returns_to_the_same_search_and_spot(page, watch):
 
 
 def test_switch_off_and_on_from_the_page(page, watch):
-    go(page, f'/styles/{STYLE}', wait='.sp-numbers a')
+    pictures = sum(im['style'] == STYLE for im in api(page, 'gallery')['images'])
+    go(page, f'/styles/{STYLE}', wait='.sp-actions .sp-gallery')
     page.click('.sp-title button.switch')
     page.wait_for_selector('.off-bar', timeout=8000)
     assert not LIVE.exists()
     off = page.eval_on_selector_all('.sp-actions .btn', 'els => els.map(e => [e.textContent, !!e.disabled])')
-    assert off == [['New run', True], ['Change this style…', True], ['Fork…', True], ['Merge…', True], ['Note for Claude…', False]], off
+    assert off == [['New run', True], ['Change this style…', True], ['Fork…', True], ['Merge…', True], [f'All {pictures} images in the gallery', False], ['Note for Claude…', False]], off
     page.click('.off-bar button')
     page.wait_for_selector('.off-bar', state='detached', timeout=8000)
     page.wait_for_selector('.sp-title button.switch[aria-checked=true]:not([disabled])')

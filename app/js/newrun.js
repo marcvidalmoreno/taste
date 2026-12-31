@@ -9,6 +9,7 @@ import { api, styles, refreshStyles } from './api.js';
 import { allowance, costBlock, MODELS, model, models, isLocalOnly, resetPreselect, routeBlocker } from './cost.js';
 import { job, enqueueRun, onJob } from './job.js';
 import { h, plural, toast, showError } from './ui.js';
+import { matchesStyle, sortControl, sortStyles, styleChip } from './stylepicker.js';
 
 const KEY = 'taste-newrun';
 const RATIOS = { mixed: 'Mixed', wide: 'Wide', portrait: 'Portrait', square: 'Square' };
@@ -106,8 +107,8 @@ function keptTick(keys) {
 // ---------------------------------------------------------------- batch
 
 function batchForm() {
-  const keys = Object.keys(all).sort((a, b) => all[a].name.localeCompare(all[b].name));
-  const shown = keys.filter((k) => !filter || all[k].name.toLowerCase().includes(filter.toLowerCase()) || k.includes(filter.toLowerCase()));
+  const keys = sortStyles(Object.keys(all), all);
+  const shown = keys.filter((k) => matchesStyle(all, k, filter));
   return [
     // Experimental sits first: it changes how the whole batch behaves, so it is seen before picking (not under a long list).
     h('label', { class: 'nr-block nr-check nr-exp' + (state.experimental ? ' on' : '') },
@@ -121,6 +122,7 @@ function batchForm() {
       h('div', { class: 'nr-row' },
         h('input', { type: 'search', placeholder: 'Filter styles', value: filter, 'aria-label': 'Filter styles', 'data-focus': 'filter',
           onInput: (e) => { filter = e.target.value; drawForm(); } }),
+        sortControl(() => drawForm()),
         // Select all picks every style in view: all of them, or only those the filter shows.
         shown.some((k) => !state.styles.includes(k)) && h('button', { class: 'ghost small', 'data-focus': 'all',
           onClick: () => { state.styles = [...new Set([...state.styles, ...shown])]; save(); drawForm('[data-focus="clear"]'); drawSummary(); } },
@@ -128,11 +130,7 @@ function batchForm() {
         state.styles.length > 0 && h('button', { class: 'ghost small', 'data-focus': 'clear',
           onClick: () => { state.styles = []; save(); drawForm('[data-focus="all"]'); drawSummary(); } }, 'Clear')),
       h('div', { class: 'style-picker' },
-        shown.map((k) => h('button', {
-          type: 'button', class: 'style-chip', 'aria-pressed': String(state.styles.includes(k)), 'data-focus': 'chip-' + k,
-          onClick: () => toggleStyle(k) },
-        h('span', { class: 'swatches', 'aria-hidden': 'true' }, (all[k].palette || []).slice(0, 5).map((c) => h('i', { style: { background: c } }))),
-        h('span', {}, all[k].name))),
+        shown.map((k) => styleChip(all, k, { pressed: state.styles.includes(k), focus: 'chip-' + k, onClick: () => toggleStyle(k) })),
         !shown.length && h('p', { class: 'muted small' }, 'No style matches.'))),
 
     h('fieldset', { class: 'nr-block' },

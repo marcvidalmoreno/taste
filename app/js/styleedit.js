@@ -280,7 +280,8 @@ export async function undoEdit(rec, after) {
     await refreshStyles();
     after?.();
     toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is no longer in Styles'
-      : rec.how === 'pictures' ? 'Style edit undone: its pictures are out of the references' : 'Style edit undone');
+      : rec.how === 'pictures' ? 'Style edit undone: its pictures are out of the references'
+        : rec.how === 'rename' ? 'The old name is back' : 'Style edit undone');
   } catch (err) { showError(err); }
 }
 

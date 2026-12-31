@@ -47,7 +47,10 @@ export const archivedStyles = () => load().then((d) => d.archived || {});
 export const allStyles = () => load().then((d) => ({
   ...Object.fromEntries(Object.entries(d.archived || {}).map(([k, v]) => [k, { ...v, archived: true }])), ...d.styles }));
 // After a style edit or a switch: read them again (every caller then gets the new text).
+let reads = 0;
+export const stylesRead = () => reads;   // a page that keeps what it drew checks this, to draw again after a change
 export function refreshStyles() {
   stylesPromise = null;
+  reads++;
   return styles();
 }

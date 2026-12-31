@@ -53,7 +53,7 @@ def test_panel_buttons_are_44_px_and_quieter_than_the_thumbs(page, watch, addres
 
 def test_style_page_buttons_are_one_height(page, watch):
     """29 Dec 2026: New run on a style's page is a link, and was shorter than the buttons beside it."""
-    go(page, '/styles/quiet-meadow', wait='.sp-numbers a')
+    go(page, '/styles/quiet-meadow', wait='.sp-actions .sp-gallery')
     row = page.eval_on_selector_all('#style-quiet-meadow .sp-actions .btn:not(.quiet)', "els => els.map(e => [e.textContent, e.getBoundingClientRect().height, getComputedStyle(e).fontSize])")
     assert [r[0] for r in row] == ['New run', 'Change this style…', 'Fork…', 'Merge…'], row
     assert len({(r[1], r[2]) for r in row}) == 1, f'uneven row: {row}'

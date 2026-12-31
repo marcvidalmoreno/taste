@@ -32,6 +32,7 @@
  "POST api/notes": "test_leave_a_note",
  "POST api/style/propose": "test_pictures_shift_a_style_from_its_page_then_undo",
  "POST api/style/apply": "test_view_restore_and_undo_leave_the_file_as_it_was",
+ "POST api/style/rename": "test_renaming_a_style_changes_only_its_shown_name",
  "POST api/style/undo": "test_view_restore_and_undo_leave_the_file_as_it_was",
  "POST api/style/new/propose": "test_new_style_palette_grows_when_the_notes_ask",
  "POST api/style/new/create": "test_each_new_style_and_switch_is_one_commit_online",

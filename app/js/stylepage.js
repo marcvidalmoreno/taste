@@ -18,7 +18,7 @@ import { MIN_N, flip, pct, rateText, redraw, styleOnScreen, switchFor } from './
 const enc = encodeURIComponent;
 const USES = { teams: 'Teams background', desktop: 'Desktop', phone: 'Phone', post: 'Post' };
 const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into', merge: 'Made from', 'merge-out': 'Merged into',
-  commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', restore: 'Restored', pictures: 'Fed pictures', off: 'Switched off', on: 'Switched on' };
+  commit: 'Committed', edit: 'Edited in the app', distil: 'Distil applied', rename: 'Renamed', restore: 'Restored', pictures: 'Fed pictures', off: 'Switched off', on: 'Switched on' };
 const CREATION = { created: 'new', fork: 'fork', merge: 'merge' };   // undoing one of these takes the whole style away
 const SHOWN = { examples: 8, up: 6, down: 2, alone: 8, almost: 4, versions: 3, runs: 5 };
 const allOpen = new Set();   // styles whose examples are all shown: the star is the way to take one out
@@ -66,7 +66,7 @@ function stylePage(key, s, stale, viewing) {
     h('a', { class: 'sp-back', href: '#/styles' }, '← Styles'), bar,
     h('div', { class: 'sp-cols' },
       h('div', { class: 'sp-rail' },
-        h('div', { class: 'sp-head' }, h('div', { class: 'sp-title' }, h('h1', {}, s.name), switchBox), why, origin),
+        h('div', { class: 'sp-head' }, h('div', { class: 'sp-title' }, nameHeading(), switchBox), why, origin),
         numbers, actions, palette, startedFrom()),
       h('div', { class: 'sp-main' }, pictures,
         h('div', { class: 'sp-part' }, recipe, lean), h('div', { class: 'sp-part' }, versions), runs)));
@@ -95,6 +95,47 @@ function stylePage(key, s, stale, viewing) {
   }
 
   // ---- the rail
+  // Click the name and type, as with a batch's title (titles.js): Enter saves, Esc cancels, the message offers Undo.
+  // Only the shown name changes; the style's key stays, so its address, images, ratings and runs stay too.
+  function nameHeading() {
+    if (!on) return h('h1', {}, s.name);
+    const open = h('button', { type: 'button', class: 'title-edit-btn', title: 'Click to rename', 'aria-label': `Rename the style: ${s.name}`, onClick: begin },
+      h('span', { class: 'title-text' }, s.name));
+    const heading = h('h1', { class: 'title-edit' }, open);
+    return heading;
+    function begin() {
+      const input = h('input', { type: 'text', class: 'title-input', maxlength: 80, value: s.name, 'aria-label': 'Style name' });
+      let done = false;
+      const close = () => { done = true; input.replaceWith(open); open.focus(); };
+      const save = async () => {
+        if (done) return;
+        const name = input.value.trim().replace(/\s+/g, ' ');
+        if (!name || name === s.name) return close();
+        done = true;
+        input.disabled = true;
+        try {
+          const rec = await api('style/rename', { method: 'POST', body: { style: key, name } });
+          await refreshStyles();
+          toast(`Renamed to ${name}.`, { action: 'Undo', timeout: 12000, onAction: () => undoEdit(rec, () => redo()) });
+          redo();
+        } catch (err) {
+          input.disabled = false;
+          close();
+          showError(err);
+        }
+      };
+      input.addEventListener('keydown', (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') { ev.preventDefault(); save(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+      });
+      input.addEventListener('blur', save);
+      open.replaceWith(input);
+      input.focus();
+      input.select();
+    }
+  }
+
   function drawSwitch(busy) {
     switchBox.replaceChildren(switchFor({ key, name: s.name, on, busy }, redo, { whyId: 'switch-why' }));
     const text = !on || !busy ? '' : /queue/.test(busy) ? 'Locked while a run that uses this style waits in the queue. You can switch it off when that run ends.'
@@ -119,8 +160,7 @@ function stylePage(key, s, stale, viewing) {
         h('strong', { class: `sp-rate${t.n < MIN_N ? ' faint' : ''}` }, `👍 ${pct(t.rate)}`), ' ', h('small', {}, `n ${t.n}`))
         : h('span', { class: 'muted' }, 'Not rated yet'),
       h('span', {}, h('strong', {}, t.images), t.images === 1 ? ' image' : ' images', t.n && unrated ? h('small', {}, ` · ${unrated} not rated yet`) : ''),
-      h('span', {}, h('span', { class: 'sp-star', 'aria-hidden': 'true' }, '★'), ' ', h('strong', {}, kept().length), kept().length === 1 ? ' example' : ' examples'),
-      h('a', { href: galleryHref({ style: key }) }, imgs.length === 1 ? 'Its image in the gallery' : `All ${imgs.length} images in the gallery`)));
+      h('span', {}, h('span', { class: 'sp-star', 'aria-hidden': 'true' }, '★'), ' ', h('strong', {}, kept().length), kept().length === 1 ? ' example' : ' examples')));
   }
 
   function newRun(main, cls = '') {
@@ -135,7 +175,16 @@ function stylePage(key, s, stale, viewing) {
       newRun(!isNew() && !seen(), ' wide'),   // one filled button on screen: the empty page and an old version have their own
       b('Change this style…', () => openStyleEdit({ style: key, onApplied: () => redo() }), ' wide'),
       b('Fork…', () => openFork({ style: key })), b('Merge…', () => openMerge({ style: key })),
+      galleryLink(),
       b('Note for Claude…', () => openNote({ style: key }), ' quiet wide', true)));
+  }
+
+  // Just above Note for Claude, in its shape. Until the images are read it only holds its place, so nothing jumps.
+  function galleryLink() {
+    if (!imgs || !d) return h('span', { class: 'btn quiet wide sp-gallery-wait', 'aria-hidden': 'true' }, 'All images in the gallery');
+    if (isNew()) return null;
+    return h('a', { class: 'btn quiet wide sp-gallery', href: galleryHref({ style: key }) },
+      imgs.length === 1 ? 'Its image in the gallery' : `All ${imgs.length} images in the gallery`);
   }
 
   function drawPalette() {
@@ -160,7 +209,7 @@ function stylePage(key, s, stale, viewing) {
   function waiting() {
     const boxes = (n) => h('div', { class: 'ex-row' }, Array.from({ length: n }, () => h('span', { class: 'sk-tile' })));
     const lines = (...w) => w.map((x) => h('span', { class: 'sk-line', style: { width: x } }));
-    numbers.replaceChildren(h('div', { class: 'sp-numbers sk-numbers', 'aria-hidden': 'true' }, lines('130px', '80px', '100px', '180px')));
+    numbers.replaceChildren(h('div', { class: 'sp-numbers sk-numbers', 'aria-hidden': 'true' }, lines('130px', '80px', '100px')));
     pictures.replaceChildren(h('section', { 'aria-busy': 'true' }, h('h2', {}, h('span', { class: 'sp-star', 'aria-hidden': 'true' }, '★'), ' Examples ', h('small', { role: 'status' }, 'Loading images…')), boxes(8)));
     versions.replaceChildren(h('div', { 'aria-busy': 'true' }, h('h2', {}, 'Versions ', h('small', {}, 'Loading…')), h('div', { class: 'sk-versions' }, [1, 2].map(() => h('div', {}, lines('min(420px, 100%)', '160px', 'min(320px, 100%)'))))));
   }
@@ -220,7 +269,18 @@ function stylePage(key, s, stale, viewing) {
         !has(r[k]) ? h('p', { class: 'muted' }, 'not in this version') : changed && has(v.prev[k]) ? diffValue(v.prev[k], r[k]) : body(r[k]));
     });
     if (s.use?.length) fields.push(h('div', { class: 'sp-field' }, h('h3', {}, 'Good for'), h('p', {}, s.use.map((u) => USES[u] || u).join(' · '))));
-    recipe.replaceChildren(h('h2', {}, 'Recipe'), fields.length ? h('div', { class: 'sp-fields' }, fields) : h('p', { class: 'muted' }, 'No recipe on record.'));
+    // the same recipe as the fields below: the one being looked at, or today's
+    const full = v ? r : { ...s, ...r, palette: d?.palette || s.palette, palettes: s.palettes };
+    const copy = h('button', { type: 'button', class: 'btn sp-copy', onClick: () => copyPrompt(full),
+      title: 'One text to paste into ChatGPT or Gemini: write your subject where it says so' }, 'Copy prompt');
+    recipe.replaceChildren(h('div', { class: 'sp-recipe-head' }, h('h2', {}, 'Recipe'), fields.length > 0 && copy), fields.length ? h('div', { class: 'sp-fields' }, fields) : h('p', { class: 'muted' }, 'No recipe on record.'));
+  }
+
+  async function copyPrompt(r) {
+    try {
+      await navigator.clipboard.writeText(readyPrompt(r));
+      toast('Prompt copied', { timeout: 2000 });
+    } catch (err) { showError(err); }
   }
 
   // ---- versions
@@ -252,7 +312,7 @@ function stylePage(key, s, stale, viewing) {
   function undo(e) {
     const how = CREATION[e.kind];
     if (how && !confirm(`Undo the creation of "${s.name}"? The style leaves the app; its file is set aside and its images stay in the Gallery.`)) return;
-    undoEdit({ id: e.id, how: how || (e.kind === 'pictures' ? 'pictures' : '') }, () => (how ? styleOnScreen() === key && (location.hash = '#/styles') : redo()));
+    undoEdit({ id: e.id, how: how || (['pictures', 'rename'].includes(e.kind) ? e.kind : '') }, () => (how ? styleOnScreen() === key && (location.hash = '#/styles') : redo()));
   }
   // The version's words a Fork starts from: every editable field, null where it did not have it (the fork drops it too)
   function recipeOf(r) { return Object.fromEntries(Object.keys(FIELDS).filter((k) => k in r || k in d.recipe).map((k) => [k, k in r ? r[k] : null])); }
@@ -260,7 +320,7 @@ function stylePage(key, s, stale, viewing) {
   function titleOf(e) {
     const what = [...new Set((e.version?.changed || []).map((k) => fieldLabel(k === 'palettes' ? 'palette' : k)))];
     if (e.kind === 'pictures') return `Fed ${plural(e.fed_n || 0, 'picture')}`;
-    if (e.kind === 'restore') return e.title || KIND.restore;
+    if (e.kind === 'restore' || e.kind === 'rename') return e.title || KIND[e.kind];
     if (e.kind === 'edit' && what.length) return `Changed ${words(what)}`;
     if (e.kind === 'distil' && what.length) return `Distil changed ${words(what)}`;
     return `${KIND[e.kind] || e.kind}${e.of ? ` ${e.of}${e.of_version ? ', ' + shortDate(e.of_version.slice(0, 10)) : ''}` : ''}`;
@@ -275,7 +335,7 @@ function stylePage(key, s, stale, viewing) {
       h('div', { class: 'ver' },
         h('div', { class: 'ver-text' }, h('h3', {}, titleOf(e)),
           h('p', { class: 'ver-when' }, when(e.at), e.undone ? ' · undone' : '', viewing && e.id === viewing ? [' · ', h('strong', {}, 'you are looking at this one')] : e.version?.current ? [' · ', h('strong', {}, 'current')] : ''),
-          e.title && !['restore', 'off', 'on'].includes(e.kind) && h('p', {}, e.title),
+          e.title && !['restore', 'off', 'on', 'rename'].includes(e.kind) && h('p', {}, e.title),
           e.fed?.length > 0 && h('div', { class: 'ref-strip fed-strip', 'aria-label': 'The pictures it was fed' }, e.fed.map((u, n) => h('a', { href: u, target: '_blank', rel: 'noopener', title: `Picture ${n + 1}` }, h('img', { src: u, alt: `Fed picture ${n + 1}`, loading: 'lazy' })))),
           e.detail && h('p', { class: 'ver-when' }, e.detail),
           e.before && h('p', { class: 'ba' }, e.before.n || e.after.n || e.before.images || e.after.images ? ['Before ', seg(e.before), ' → After ', seg(e.after)] : 'No ratings yet')),
@@ -283,7 +343,9 @@ function stylePage(key, s, stale, viewing) {
           e.id !== viewing && lk('View', 'Read the recipe as it was: nothing changes', () => look(e), { 'data-view': e.id }),
           !e.version.current && lk('Restore', on ? 'Make this the current recipe, as a new step you can undo' : off, () => restore(e), { disabled: !on }),
           lk('Fork from here', on ? 'A new style that starts from this version' : off, () => openFork({ style: key, version: { at: e.at, label: when(e.at), recipe: recipeOf(e.version.recipe) } }), { disabled: !on }),
-          lk('Undo', !on ? off : CREATION[e.kind] ? 'Undo the creation: the style leaves the app' : 'Take this change back', () => undo(e), { disabled: !on }))));
+          lk('Undo', !on ? off : CREATION[e.kind] ? 'Undo the creation: the style leaves the app' : 'Take this change back', () => undo(e), { disabled: !on })),
+        e.kind === 'rename' && !e.undone && h('div', { class: 'ver-actions' },
+          lk('Undo', on ? 'Give the style its old name back' : off, () => undo(e), { disabled: !on }))));
     versions.replaceChildren(...[h('h2', {}, 'Versions ', h('small', {}, evs.length || '')),
       !evs.length && h('p', { class: 'muted' }, 'No recorded versions.'),
       hide > 0 && h('button', { type: 'button', class: 'btn older', onClick: () => { showAll = true; drawVersions(); versions.querySelector('.timeline button')?.focus({ preventScroll: true }); } }, `Show ${hide} older versions`),
@@ -301,6 +363,17 @@ function stylePage(key, s, stale, viewing) {
     runs.replaceChildren(h('details', { class: 'runs-list' }, h('summary', {}, h('h2', {}, 'Runs ', h('small', {}, rows.length))),
       h('table', {}, h('thead', {}, h('tr', {}, ['Batch', 'Date', 'Images'].map((t) => h('th', { scope: 'col' }, t)))), body), more));
   }
+}
+
+// The ready prompt of a recipe: what scripts/build_taste.py writes as a style's "prompt" (the first option of every
+// part) with the subject in front, as codex_run.py composes it. A test compares the two, so they cannot drift.
+function readyPrompt(r) {
+  const first = (v) => (Array.isArray(v) ? v[0] : v);
+  return ['Subject: [your subject].', r.description, `Light: ${first(r.light)}.`, `Composition: ${first(r.composition)}.`,
+    `Medium: ${r.camera_or_medium}.`, `Mood: ${first(r.mood)}.`, `Detail: ${first(r.texture_detail)}.`,
+    `Palette: ${(r.palettes?.[0] || r.palette || []).join(', ')}.`,
+    r.prefer?.length && `Lean towards: ${r.prefer.join('; ')}.`,
+    `Avoid: ${(r.avoid || []).join('; ')}. No text, no logos, no watermark.`].filter(Boolean).join(' ');
 }
 
 // How the thumbs steer this style's next runs (scripts/leaning.py): the options rated up come up more often, the ones
