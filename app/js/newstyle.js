@@ -17,7 +17,7 @@ export const LISTS = [['light', 'Light'], ['composition', 'Composition'], ['mood
 
 // Shrink in the browser (longest side 1280 px, JPEG): a phone photo of 8 MB travels as ~300 KB.
 export const shrink = async (file) => (await readPicture(file)).src;
-async function readPicture(file) {   // {src, width, height}: the size it had before shrinking
+export async function readPicture(file) {   // {src, width, height}: the size it had before shrinking
   const bmp = await createImageBitmap(file);
   const { width, height } = bmp;
   const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
@@ -28,7 +28,7 @@ async function readPicture(file) {   // {src, width, height}: the size it had be
 }
 
 // What Codex may not be able to read a look from, said before the 30-60 s wait (F-012). '' when the picture is fine.
-function pictureNote({ width, height }) {
+export function pictureNote({ width, height }) {
   const short = Math.min(width, height), long = Math.max(width, height);
   if (long > short * 6) return `Very ${width > height ? 'wide' : 'tall'} (${width} × ${height} px): little of the look may come through`;
   return short < 256 ? `Very small (${width} × ${height} px): Codex may miss the look` : '';
@@ -39,6 +39,12 @@ function fileNames(files) {
   const names = files.slice(0, 3).map((f) => (f.name?.length > 40 ? f.name.slice(0, 37) + '…' : f.name || 'an image'));
   if (files.length > 3) return `${names.join(', ')} and ${files.length - 3} more`;
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+}
+// More pictures than fit: how many went in and which were left out. Shared with "Change the style" (styleedit.js).
+export function toastLeftOut(pics, room, what = 'images') {
+  const out = `left out ${fileNames(pics.slice(room))}`;
+  toast(room === 0 ? `${MAX} ${what} at most: ${out}. Remove one to make room.`
+    : `${MAX} ${what} at most: added the first${room === 1 ? '' : ` ${room}`}, ${out}.`, { timeout: 10000 });
 }
 
 // Shared with the fork dialog (forkstyle.js): the field editors of step 2, what a style still lacks, and the "created" block.
@@ -134,11 +140,7 @@ export function openNewStyle({ onCreated } = {}) {
     const room = MAX - st.images.length;
     const pics = [...files].filter((f) => f.type.startsWith('image/'));
     if (!pics.length) return toast('Only images can be added.', { tone: 'error' });
-    if (pics.length > room) {
-      const out = `left out ${fileNames(pics.slice(room))}`;
-      toast(room === 0 ? `${MAX} images at most: ${out}. Remove one to make room.`
-        : `${MAX} images at most: added the first${room === 1 ? '' : ` ${room}`}, ${out}.`, { timeout: 10000 });
-    }
+    if (pics.length > room) toastLeftOut(pics, room);
     for (const f of pics.slice(0, room)) {
       try { const p = await readPicture(f); st.images.push(p.src); small.set(p.src, pictureNote(p)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
     }

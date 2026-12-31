@@ -187,7 +187,7 @@
   "why": "Codex can't read a look from 8 pixels; the person learns this only after a 30–60 s wait.",
   "fix": "Note under the tile when the short side is under ~256 px or the ratio is past 1:6.",
   "status": "closed",
-  "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. A line under the picture when the short side is under 256 px or the ratio is past 1:6, with its size. \"Change the style\" with pictures has its own add() and does not have it. Full capture and axe rerun: no violation on any of the 72 states.",
+  "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. A line under the picture when the short side is under 256 px or the ratio is past 1:6, with its size. \"Change the style\" with pictures has had the same note, and F-013's message, since later the same day. Full capture and axe rerun: no violation on any of the 72 states.",
   "commit": "b01f61d"
  },
  {

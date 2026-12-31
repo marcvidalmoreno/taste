@@ -9,7 +9,7 @@
 // Widen (28 Dec 2026, the default with pictures): nothing in the style is rewritten, Codex only adds lines, each with its
 // own tick; the palette stays. "Move it towards them" is the shift above.
 import { api, styles, archivedStyles, refreshStyles } from './api.js';
-import { shrink } from './newstyle.js';
+import { shrink, readPicture, pictureNote, toastLeftOut } from './newstyle.js';
 import { wordDiff } from './remix.js';
 import { openFork } from './forkstyle.js';
 import { h, thumbUrl, imgUrl, toast, showError, plural } from './ui.js';
@@ -87,13 +87,14 @@ export async function openStyleEdit(ctx) {
 
   function count() { return st.images.length + (st.useThis ? 1 : 0); }
 
+  const small = new Map();   // picture -> its note when it is very small, wide or tall, as in New style from images
   async function add(files) {
-    const room = MAX - count();
+    const room = Math.max(0, MAX - count());
     const pics = [...files].filter((f) => f.type.startsWith('image/'));
     if (!pics.length) return toast('Only images can be added.', { tone: 'error' });
-    if (pics.length > room) toast(`${MAX} pictures at most: ${room <= 0 ? 'none' : room === 1 ? 'only the first one' : `the first ${room}`} added.`);
-    for (const f of pics.slice(0, Math.max(0, room))) {
-      try { st.images.push(await shrink(f)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
+    if (pics.length > room) toastLeftOut(pics, room, 'pictures');
+    for (const f of pics.slice(0, room)) {
+      try { const p = await readPicture(f); st.images.push(p.src); small.set(p.src, pictureNote(p)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
     }
     draw();
   }
@@ -107,7 +108,8 @@ export async function openStyleEdit(ctx) {
       onDrop: (e) => { e.preventDefault(); zone.classList.remove('is-over'); add(e.dataTransfer.files); } },
       st.images.map((src, i) => h('figure', { class: 'ref-tile' }, h('img', { src, alt: `Picture ${i + 1}` }),
         h('button', { type: 'button', class: 'ref-remove', 'aria-label': `Remove picture ${i + 1}`,
-          onClick: () => { st.images.splice(i, 1); draw(); } }, '×'))),
+          onClick: () => { st.images.splice(i, 1); draw(); } }, '×'),
+        small.get(src) && h('figcaption', { class: 'ref-note' }, small.get(src)))),
       count() < MAX && h('button', { type: 'button', class: 'drop-add', onClick: () => input.click() },
         h('strong', {}, st.images.length ? '+ Add another' : 'Add pictures'),
         h('span', { class: 'muted small' }, st.images.length ? `up to ${MAX}` : `choose, drop or paste · up to ${MAX}`)),

@@ -36,6 +36,9 @@ def test_remix_with_a_move(page, watch):
         assert cards.count() == len(moves)
         assert page.locator(f'{DLG} button.rx-move[data-focus="move-ordered"] img').count() == 1, 'the move image shows on its card'
         assert page.locator(f'{DLG} button.rx-move[data-focus="move-liminal"] img').count() == 0, 'no image: name only'
+        img = page.locator(f'{DLG} button.rx-move[data-focus="move-ordered"] img').bounding_box()
+        assert img['width'] <= 60, 'the picture stays small (31 Dec 2026)'
+        assert page.locator(f'{DLG} .rx-moves').bounding_box()['height'] <= 160, 'the moves stay a short block'
 
         page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')
         assert page.get_attribute(f'{DLG} button.rx-move[data-focus="move-ordered"]', 'aria-pressed') == 'true'

@@ -202,10 +202,10 @@ def test_drop_and_paste_add_pictures_and_a_ninth_is_refused_kindly_at_768(page):
     page.wait_for_function(f'({tiles})() === 6')
     page.evaluate(DROP_JS, ['drop', 5, 'dialog[open] .drop-zone'])  # only 2 fit
     page.wait_for_function(f'({tiles})() === 8')
-    assert 'the first 2 added' in page.inner_text('#toasts')
+    assert 'added the first 2, left out drop-2.png, drop-3.png and drop-4.png' in page.inner_text('#toasts')
     assert page.locator('dialog[open] .drop-add').count() == 0      # full: no "Add another"
     page.evaluate(DROP_JS, ['drop', 1, 'dialog[open] .drop-zone'])  # a 9th
-    page.wait_for_selector('#toasts :text("none added")')
+    page.wait_for_selector('#toasts :text("left out drop-0.png")')
     assert page.evaluate(f'({tiles})()') == 8
     assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("""() => { const a = document.querySelector('dialog[open] article').getBoundingClientRect();

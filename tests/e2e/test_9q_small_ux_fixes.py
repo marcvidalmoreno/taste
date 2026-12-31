@@ -202,3 +202,25 @@ def test_page_says_loading_before_the_scripts_are_here(page):
     for hash_ in ('/', '/gallery', '/styles', '/overview', '/models', '/guide', '/about', '/new', '/suggestions', f'/b/{B1}'):
         go(page, hash_)
         assert page.locator('#view > p:text-is("Loading…")').count() == 0, hash_
+
+
+def test_change_the_style_says_what_is_small_and_what_was_left_out(page, watch, tmp_path):
+    """F-012 and F-013 in Change the style with pictures: the same note and the same message as New style."""
+    go(page, '/styles/tin-harbour')
+    page.locator('#style-tin-harbour').locator('button', has_text='Change this style…').click()
+    page.wait_for_selector('dialog.style-edit[open] .se-pics')
+    tiles = page.locator('dialog.style-edit[open] .se-pics .ref-tile')
+    page.set_input_files('#se-pics', [picture(tmp_path, 'tiny.png', (64, 64)), picture(tmp_path, 'fine.png', (600, 400))])
+    page.wait_for_function("() => document.querySelectorAll('dialog.style-edit[open] .ref-tile').length === 2")
+    assert '64' in tiles.nth(0).locator('.ref-note').inner_text()
+    assert tiles.nth(1).locator('.ref-note').count() == 0
+    page.set_input_files('#se-pics', [picture(tmp_path, f'more-{i}.png', (300, 300 + i)) for i in range(1, 9)])   # room for 6
+    toast = page.locator('#toasts', has_text='left out')
+    toast.wait_for()
+    assert '8 pictures at most: added the first 6, left out more-7.png and more-8.png.' in toast.inner_text()
+    page.wait_for_function("() => document.querySelectorAll('dialog.style-edit[open] .ref-tile').length === 8")
+    page.set_input_files('#se-pics', picture(tmp_path, 'late.png', (300, 320)))
+    page.locator('#toasts', has_text='left out late.png. Remove one to make room.').wait_for()
+    assert tiles.count() == 8
+    tiles.nth(0).locator('.ref-remove').click()   # the note leaves with its picture
+    assert page.locator('dialog.style-edit[open] .ref-note').count() == 0
