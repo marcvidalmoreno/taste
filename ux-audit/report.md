@@ -4,11 +4,10 @@
 
 ## Where it stands (31 Dec 2026)
 
-All 13 findings not closed on 28 Dec were re-checked on a fake-data copy with the full capture and axe at 1440 and 390 px; F-017 and F-018 were read in the code. **6 closed, 1 partly fixed, 11 open.** The text below is the 28 Nov audit, unchanged; `findings.json` holds the status and the re-check of each finding.
+All 13 findings not closed on 28 Dec were re-checked on a fake-data copy with the full capture and axe at 1440 and 390 px; F-017 and F-018 were read in the code. That left 6 closed, 1 partly fixed and 11 open; the nine that needed no design choice were then fixed the same day (`b01f61d`) and checked with the capture and axe again. **15 closed, 3 open.** The text below is the 28 Nov audit, unchanged; `findings.json` holds the status and the re-check of each finding.
 
-- **Closed:** F-001 to F-006.
-- **Partly fixed:** F-013 (the files left out are still not named).
-- **Open:** F-007 to F-012 and F-014 to F-018. F-009, F-016 and F-017 have grown since the audit.
+- **Closed:** F-001 to F-008 and F-010 to F-016.
+- **Open:** F-009 (Remix, needs boards first), F-017 and F-018 (design system clean-up). F-009 and F-017 have grown since the audit.
 - **Correction:** F-015 is severity 2, not 1 (WCAG 2.1 AA failure), priority 4. The Accessibility score is 11 and the total 32.
 - **Steps the 28 Nov audit did not do, and did not say:** the squint test, `design:ux-copy` and `design:accessibility-review`. On 31 Dec the squint test ran on every state; the two skills did not, because no new findings were made.
 

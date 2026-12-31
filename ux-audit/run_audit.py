@@ -114,7 +114,7 @@ def land_slow(page, w):
     ctx_page.goto(f'{URL}/#/', wait_until='commit')
     first = done = None
     while time.perf_counter() - t0 < 60:
-        st = ctx_page.evaluate("() => ({ paint: performance.getEntriesByType('paint').some(e => e.name === 'first-contentful-paint'), view: !!document.querySelector('#view > *') })")
+        st = ctx_page.evaluate("() => ({ paint: performance.getEntriesByType('paint').some(e => e.name === 'first-contentful-paint'), view: !!document.querySelector('#view > *:not([aria-busy=true])') })")
         if first is None and st['paint']:
             first = time.perf_counter() - t0
             ctx_page.screenshot(path=str(OUT / 'screens' / f'land-slow3g-first-paint-{w}.png'))
