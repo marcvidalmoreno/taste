@@ -21,8 +21,8 @@ Workers AI, on its free daily allowance. Same styles, same subjects, same rating
 
 The big models cost too much for the free allowance; they are out. Cloudflare's changelog for `klein-4b`
 (15 Jan 2026) settled the size and reference questions, so no probe was needed: fixed 4 steps, `width` /
-`height`, `input_image_0..3` (each under 512 × 512), multipart form. Sizes used (4 output tiles each): wide
-1024 × 576, portrait 816 × 1024, square 1024 × 1024. References are shrunk to 496 px.
+`height`, `input_image_0..3` (each under 512 × 512), multipart form. Sizes used (31 Dec 2026): wide
+1344 × 768, portrait 896 × 1120, square 1024 × 1024; all at most 1 MP, which is billed as the 1 MP minimum. References are shrunk to 496 px.
 
 ## What was built
 1. (Probe dropped: the docs answered it. The first real images are the check.)
@@ -62,7 +62,7 @@ model, not the option, is to blame; then leaning would count each route on its o
 ## Limits
 - The free allowance is per Cloudflare account. Cloudflare says it resets at 00:00 UTC, but on 24 Nov 2026 it
   stayed used up all day and came back only around 17:30 UTC. So the app promises no time: after a refusal it
-  shows "used up since … · last checked …" and checks once an hour with one 256x256 image (~26 neurons; refused
+  shows "used up since … · last checked …" and checks once an hour with one 256x256 image (billed as 1 MP, ~104 neurons; refused
   calls cost nothing). The real count is on the dashboard: Workers AI, "Neurons used today".
 - Cloudflare applies its own content rules; the `erotic` style's sensual end stays with the local route.
 - Prompts go to Cloudflare (not published). Nothing else leaves the laptop: no ratings, no style files.

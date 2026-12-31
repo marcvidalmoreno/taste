@@ -10,7 +10,7 @@ Cloudflare card; never in the repo, never printed. Neurons are estimated from Cl
 (the reply doesn't report them). Cloudflare says the allowance resets at 00:00 UTC, but on 24 Nov 2026 it came
 back around 17:30 UTC, so nothing here promises a time: a used-up allowance is remembered in
 %USERPROFILE%\\.taste\\cloudflare-limit.json, and while it lasts today() checks once an hour (in the background)
-with one tiny 256x256 image (~26 neurons; a refused call costs nothing) and marks FLUX back when one goes through.
+with one tiny 256x256 image (billed as 1 MP, ~104 neurons; a refused call costs nothing) and marks FLUX back when one goes through.
 One attempt and one retry (network or server error only); a used-up allowance writes "usage limit" to
 <name>.codex.log, so the app's Resume works.
 """
@@ -24,8 +24,8 @@ CHECK_EVERY = 3600                     # seconds between free checks while the a
 MODEL = 'flux-2-klein-4b'
 API = 'https://api.cloudflare.com/client/v4'
 DAILY = 10_000                         # free neurons a day (Workers Free plan)
-OUT_TILE, IN_TILE = 26.05, 5.37        # neurons per 512x512 tile, Cloudflare pricing page, 23 Nov 2026
-SIZES = {'wide': (1024, 576), 'portrait': (816, 1024), 'square': (1024, 1024)}   # 4 output tiles each
+OUT_MP, IN_TILE = 104.2, 5.37          # neurons per output megapixel (1 MP minimum), per reference; pricing, 31 Dec 2026
+SIZES = {'wide': (1344, 768), 'portrait': (896, 1120), 'square': (1024, 1024)}   # each at most 1 MP: the minimum price
 CHECK_SIZE = (256, 256)                # the hourly "is it back?" image: 1 tile
 REF_MAX = 496                          # reference images must be smaller than 512x512
 
@@ -48,7 +48,7 @@ def forget_creds():
 
 
 def neurons(w, h, n_refs):
-    return round(OUT_TILE * math.ceil(w / 512) * math.ceil(h / 512) + IN_TILE * n_refs, 1)
+    return round(OUT_MP * max(1, w * h / (1024 * 1024)) + IN_TILE * n_refs, 1)
 
 
 PER_IMAGE = neurons(*SIZES['wide'], 0)
@@ -177,7 +177,7 @@ _probing = threading.Lock()
 
 
 def _probe():
-    """One tiny image (256x256, ~26 neurons) to see if the allowance is back. make() records the answer."""
+    """One tiny image (256x256, billed ~104 neurons) to see if the allowance is back. make() records the answer."""
     if not _probing.acquire(blocking=False):
         return
     try:

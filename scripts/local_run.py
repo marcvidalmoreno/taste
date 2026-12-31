@@ -48,7 +48,7 @@ SDXL = {
     'animagine': ('animagine-xl-4.0-opt.safetensors', 28, 5.0, 'euler_ancestral', 'normal'),
 }
 CLIP_MODELS = ('playground',) + tuple(SDXL)   # CLIP text encoder: short prompt, avoid list as negative
-SIZES = {'wide': (1024, 576), 'portrait': (832, 1024), 'square': (1024, 1024)}
+SIZES = {'wide': (1344, 768), 'portrait': (896, 1120), 'square': (1024, 1024)}   # ~1 MP, what these models learnt at
 DENOISE = 0.55        # Playground, SDXL and FLUX dev from a seed: keeps its layout and palette, redraws the rest
 ADULTS = ' Every figure is an adult.'   # erotic style on a local model: limits in docs/local-route.md
 TILED = {'tile_size': 512, 'overlap': 64, 'temporal_size': 64, 'temporal_overlap': 8}
