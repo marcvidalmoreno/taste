@@ -21,7 +21,7 @@ const GROUPS = {
     'no buildings', 'more nature', 'add water', 'add sky', 'less background clutter', 'add a path or road'],
   'Mood': ['calmer', 'more dramatic', 'lonelier', 'more playful', 'mysterious', 'cosy', 'eerie', 'dreamlike', 'hopeful', 'melancholic', 'energetic', 'quiet, still'],
   'Weather & season': ['rain', 'snow', 'after rain, wet surfaces', 'mist', 'storm clouds', 'clear sky', 'autumn', 'spring', 'summer heat', 'winter'],
-  'Experimental': ['surreal', 'impossible scale', 'seen through glass or water', 'double exposure', 'as a miniature', 'turned into a pattern',
+  'Experimental': ['surreal', 'impossible scale', 'seen through glass or water', 'as a miniature', 'turned into a pattern',
     'one colour only', 'extreme close-up', 'upside down world', 'made of paper', 'glitch', 'as a dream half-remembered'],
   'Medium & texture': ['more painterly', 'more photographic', 'film grain', 'smoother', 'flat, graphic', 'watercolour', 'ink drawing',
     'paper texture', 'less glossy', 'softer edges', 'sharper detail', 'long exposure'],

@@ -45,6 +45,20 @@ REF = ('The attached image ({path}) is the seed: pass it to image_gen as referen
 REF_KEPT = ('The attached images ({paths}) are examples of the look wanted: pass them to image_gen as '
             "referenced_image_paths. Match their palette, light and feel; make a new image of the prompt's subject, not a copy.\n")
 
+# Fix the body (31 Dec 2026): a repair of one picture, so "a new image, not a copy" would work against it.
+BODY_FIX_CHANGE = 'fix the body'   # how such a run's change starts (app.py spec_fix)
+REF_FIX = ('The attached image ({path}) is the picture to repair: pass it to image_gen as referenced_image_paths. '
+           'Keep it the same everywhere except the part the prompt says to repair.\n')
+BODY_FIX = ('Repair the body in the attached picture. What is wrong: {}. Redraw that part and whatever it touches; an arm, '
+            'hand, leg or foot may move if that is what makes it join the body naturally. Everyone has two arms, two hands, '
+            'two legs and two feet, each joined at a real joint, none doubled, cut short or passing through an object. '
+            'Keep everything else the same: the same people, faces, hair, clothes, setting, framing, light, colours and '
+            'drawing style.')
+
+
+def is_body_fix(a):
+    return (a.change or '').startswith(BODY_FIX_CHANGE)
+
 
 def readings(path):
     """All usage readings in one session log, oldest first: (total tokens, five-hour %, weekly %)."""
@@ -275,7 +289,7 @@ def gen(a):
     if a.refs_kept and refs:
         note = REF_KEPT.format(paths=', '.join(str(r) for r in refs))
     else:
-        note = REF.format(path=ref) if ref else ''
+        note = (REF_FIX if is_body_fix(a) else REF).format(path=ref) if ref else ''
     if a.route == 'cloudflare':
         return gen_cloudflare(a, out, refs, ref)
     if a.route == 'local':
@@ -500,7 +514,9 @@ def gen_cloudflare(a, out, refs, ref):
     sent = (FLUX_STYLE_ONLY if style_only else '') + a.prompt
     wish = (a.change or '').removeprefix('remix:').strip()
     people = ''
-    if a.mode == 'remix' and refs and not style_only and wish and wish != 'prompt edited':
+    if is_body_fix(a):
+        pass   # its prompt is already an edit of the picture
+    elif a.mode == 'remix' and refs and not style_only and wish and wish != 'prompt edited':
         sent = FLUX_EDIT.format(wish)   # 23 Nov 2026: with the long prompt FLUX copied the seed and ignored the change
         if has_person(wish, refs[0]):
             sent += FLUX_ANATOMY
@@ -552,7 +568,9 @@ def gen_local(a, out, refs, ref):
         # New images with a person go to Z-Image; seeded edits stay on FLUX local (Z-Image can't take an image).
         sent = _drop_people_avoid(sent)
         model, note = 'zimage', 'person in a new image: made with Z-Image instead of FLUX local (better bodies)'
-    if seed and model == 'klein' and a.mode == 'remix' and wish and wish != 'prompt edited':
+    if seed and model == 'klein' and is_body_fix(a):
+        note = 'sent as a repair of the seed (BODY_FIX)'
+    elif seed and model == 'klein' and a.mode == 'remix' and wish and wish != 'prompt edited':
         sent, note = FLUX_EDIT.format(wish), 'sent as an edit of the seed (FLUX_EDIT)'
     elif seed and model == 'zimage':
         found = _seed_prompts(seed)
@@ -562,7 +580,9 @@ def gen_local(a, out, refs, ref):
             note = "Z-Image takes no image: sent the seed's prompt plus the change"
         seed = None
     if model == 'klein':   # people on FLUX local, with or without a seed (25 Nov 2026: new images had no guard)
-        if note:   # a remix sent as FLUX_EDIT
+        if is_body_fix(a):
+            pass
+        elif note:   # a remix sent as FLUX_EDIT
             if has_person(wish, seed):
                 sent += FLUX_ANATOMY
         else:

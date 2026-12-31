@@ -2292,9 +2292,24 @@ def first_scene(src):
     return ''
 
 
+def before_repair(prompt, src):
+    """(prompt, image) to start from when no picture is sent: a repaired image's own prompt only says what to repair,
+    so go back to the image it was made from (31 Dec 2026)."""
+    seen = set()
+    while BODY_FIX.split('{}')[0] in prompt and src not in seen:
+        seen.add(src)
+        up = lineage().get(src.parent.name)
+        if not up:
+            return '', src
+        src = BASE / str(up.get('batch', '')) / str(up.get('file', ''))
+        prompt = clean(batch_runs(src.parent.name).get(src.stem, {}).get('prompt'), 4000)
+    return prompt, src
+
+
 def with_scene(prompt, src):
     """seedless(), for a remix or redo that sends no image. A seeded run's prompt has no scene of its own (the
     picture carried it), so the scene it started from goes back in (23 Dec 2026)."""
+    prompt, src = before_repair(prompt, src)
     out = seedless(prompt)
     if 'Subject:' in prompt or not re.search(r'of the seed|as the seed|Keep the seed', prompt):
         return out
@@ -2579,7 +2594,7 @@ def spec_retry(body):
 # Redo, fix the body (27 Nov 2026): in erotic line about half the turned-down images were turned down for the body
 # (bent arms, merged legs). One click makes the image again: same prompt and model, a new random start, no
 # reference (FLUX copied a flawed seed's anatomy), plus an anatomy line and Marc's own reason as the fix.
-from codex_run import FLUX_ANATOMY as _ANATOMY  # noqa: E402
+from codex_run import FLUX_ANATOMY as _ANATOMY, BODY_FIX, BODY_FIX_CHANGE  # noqa: E402
 REDO_ANATOMY = _ANATOMY.strip()
 
 
@@ -2593,7 +2608,10 @@ def spec_redo(body):
         raise ApiError(404, f'no prompt saved for "{src.stem}", so it cannot be made again (use Remix)')
     why = clean(body.get('why'), 200) or (saved_ratings().get((src.parent.name, src.stem)) or {}).get('why', '')
     fix = f' Body fix (the last try got this wrong: {why.rstrip(".")}).' if why else ''
-    prompt = with_scene(prompt, src) + fix + ' ' + REDO_ANATOMY   # no reference goes along
+    scene = with_scene(prompt, src)
+    if not scene:
+        raise ApiError(404, f'the prompt "{src.stem}" started from is not on record, so it cannot be made again (use Remix)')
+    prompt = scene + fix + ' ' + REDO_ANATOMY   # no reference goes along
     model = model_of(run) if model_of(run) in MODELS and model_of(run) != 'local' else None
     _, batch = free_slug(f'{src.stem}-redo', flux_end({**body, 'model': body.get('model') or model}))
     style = run.get('style', '')
@@ -2603,6 +2621,25 @@ def spec_redo(body):
             'source': {'batch': src.parent.name, 'file': src.name}, 'change': 'redo: fix the body',
             'styles': [style] if style else [], 'n': 1, 'expected': ['redo-1'],
             'model': model}
+
+
+def spec_fix(body):
+    """Fix the body (31 Dec 2026) of any image, liked ones too: {batch, file, what}. The image goes along and only the
+    broken part is redrawn, where a Redo makes a new picture. A new batch '<image>-fix'; the old image stays as it is.
+    No style notes in the prompt: they would restyle a picture that is otherwise right."""
+    src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
+    what = clean(body.get('what'), 200).rstrip('.')
+    if not what:
+        raise ApiError(400, 'say what is wrong with the body first')
+    # Only models that repair a picture: ChatGPT and the two FLUX. The others can't take one, or start over from it.
+    model = body.get('model') if body.get('model') in ('codex', 'cloudflare', 'klein') else 'klein' if local_only() else 'codex'
+    style = (batch_runs(src.parent.name).get(src.stem) or {}).get('style', '')
+    _, batch = free_slug(f'{src.stem}-fix', flux_end({**body, 'model': model}))
+    job = {'name': 'fix-1', 'prompt': seed_shape(src) + BODY_FIX.format(what), 'style': style, 'mode': 'remix',
+           'change': f'{BODY_FIX_CHANGE}: {what}', 'ref': str(src)}
+    return {'kind': 'remix', 'title': f'Fix the body of {src.stem}', 'batch': batch, 'jobs': [job],
+            'source': {'batch': src.parent.name, 'file': src.name}, 'change': f'{BODY_FIX_CHANGE}: {what}',
+            'styles': [style] if style else [], 'n': 1, 'expected': ['fix-1'], 'model': model}
 
 
 def spec_finish(body):
@@ -4158,13 +4195,13 @@ class Handler(BaseHTTPRequestHandler):
         return remix_palettes(batch, file, style)
 
     def post_run(self, body=None):
-        """Queue one run. kind: batch | remix | redo | retry | finish | resume | variations (see the spec_* helpers)."""
+        """Queue one run. kind: batch | remix | redo | fix | retry | finish | resume | variations (see the spec_* helpers)."""
         body = body or self.read_body()
         models = [m for m in dict.fromkeys(body.get('models') or []) if m in MODELS]
         if body.get('kind') == 'batch' and len(models) > 1:
             return self.post_runs(body, models)
         make = {'batch': spec_batch, 'remix': spec_remix, 'retry': spec_retry,
-                'finish': spec_finish, 'resume': spec_resume, 'variations': spec_variations, 'redo': spec_redo}.get(body.get('kind'))
+                'finish': spec_finish, 'resume': spec_resume, 'variations': spec_variations, 'redo': spec_redo, 'fix': spec_fix}.get(body.get('kind'))
         if not make:
             raise ApiError(400, f'unknown kind "{body.get("kind")}"')
         with _QLOCK:

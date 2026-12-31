@@ -24,6 +24,7 @@ import { siteStatus } from './sitestatus.js';
 import { openRemix } from './remix.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { openNote, noteBox } from './notes.js';
+import { openFixBody } from './fixbody.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
@@ -466,6 +467,7 @@ function drawRedo(im) {
   ].filter(Boolean) : []));
 }
 
+const fixOf = (im) => openFixBody({ batch: im.batch, file: im.file, label: label(im), why: ['no', 'almost'].includes(im.rating) ? im.why || '' : '' });
 async function redoOf(im, btn, now = false) {
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
@@ -524,6 +526,7 @@ function draw() {
         h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
         h('button', { class: 'secondary outline adjust-btn', onClick: () => adjustOf(im), title: 'Light, colour, palette, crop and finish, without AI. Saves a new image; this one stays as it is.' }, 'Adjust…'),
         moreMenu(
+          h('button', { type: 'button', onClick: () => fixOf(im), title: 'Say what is wrong with an arm, hand, leg or foot: that part is repaired in a new image, the rest stays' }, 'Fix the body…'),
           im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
           h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
           h('button', { type: 'button', onClick: () => removeOf(im), title: 'Send this image to the Recycle Bin. A rating you gave stays. The message offers Undo.' }, 'Remove ', h('kbd', {}, 'Del'))),

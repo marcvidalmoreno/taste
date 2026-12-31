@@ -56,7 +56,7 @@ def test_large_view_shows_publish_remix_and_more(page, watch, address):
     at = page.url
     page.click('dialog[open] .actions .more-btn')
     page.wait_for_function(OPEN)
-    assert [x.split('…')[0] for x in page.locator('dialog[open] .actions .more-list button').all_inner_texts()][:2] == ['Change the style', 'Note for Claude']
+    assert [x.split('…')[0] for x in page.locator('dialog[open] .actions .more-list button').all_inner_texts()][:3] == ['Fix the body', 'Change the style', 'Note for Claude']
     for key in ('ArrowDown', 'ArrowDown', 'ArrowRight'):   # the arrows walk the menu, the image stays
         page.keyboard.press(key)
     assert page.url == at

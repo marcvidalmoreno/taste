@@ -649,6 +649,7 @@ dialog.remix textarea { font-size: .92rem; }
 .diff del { color: #7a7a7a; }
 dialog.note-dialog article { max-width: 36rem; }
 .note-dialog .about { margin-bottom: .75rem; }
+.fix-dialog .rx-chips { margin-bottom: .75rem; }
 .notes-card { grid-column: 1 / -1; }
 .notes-card > button { margin-top: .5rem; }
 .note-list { display: grid; gap: .6rem; margin: .5rem 0; }
@@ -972,11 +973,11 @@ dialog.remix .rx-row { margin-bottom: 1.25rem; }
 dialog.remix .rx-label { display: block; font-weight: 600; margin-bottom: .4rem; }
 dialog.remix .rx-label .muted { font-weight: 400; }
 dialog.remix .rx-hint { margin: .4rem 0 0; }
-dialog.remix .rx-chips, dialog.remix .rx-srow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-dialog.remix .rx-chip { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: .35rem .85rem; font-size: .92rem; }
-dialog.remix .rx-chip:hover { background: var(--surface-2); }
-dialog.remix .rx-chip[aria-pressed=true] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); font-weight: 600; }
-dialog.remix .rx-chip small { font-weight: 400; opacity: .75; margin-left: .3rem; }
+dialog:is(.remix, .fix-dialog) .rx-chips, dialog.remix .rx-srow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+dialog:is(.remix, .fix-dialog) .rx-chip { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: .35rem .85rem; font-size: .92rem; }
+dialog:is(.remix, .fix-dialog) .rx-chip:hover { background: var(--surface-2); }
+dialog:is(.remix, .fix-dialog) .rx-chip[aria-pressed=true] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); font-weight: 600; }
+dialog:is(.remix, .fix-dialog) .rx-chip small { font-weight: 400; opacity: .75; margin-left: .3rem; }
 dialog.remix .rx-s { border: 1px dashed var(--line); background: transparent; border-radius: 999px; padding: .12rem .5rem; font-size: .76rem; color: var(--pico-muted-color); }
 dialog.remix .rx-s:hover { color: var(--text); background: var(--surface-2); }
 dialog.remix .rx-s[aria-pressed=true] { border-style: solid; color: var(--text); background: var(--surface-2); }

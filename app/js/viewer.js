@@ -5,6 +5,7 @@ import { toggleMark, setWhy, flushWhy, removeImage, markButtons, setPublished, p
 import { moreMenu } from './menu.js';
 import { openRemix } from './remix.js';
 import { openNote, noteBox } from './notes.js';
+import { openFixBody } from './fixbody.js';
 import { openStyleEdit } from './styleedit.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
@@ -196,6 +197,7 @@ function actions(im) {
     h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
     h('button', { class: 'secondary outline adjust-btn', onClick: () => adjustOf(im), title: 'Light, colour, palette, crop and finish, without AI. Saves a new image; this one stays as it is.' }, 'Adjust…'),
     moreMenu(
+      h('button', { type: 'button', onClick: () => fixOf(im), title: 'Say what is wrong with an arm, hand, leg or foot: that part is repaired in a new image, the rest stays' }, 'Fix the body…'),
       im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
       h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
       h('button', { type: 'button', onClick: () => removeImage(im.name), title: 'Send this image to the Recycle Bin. A rating you gave stays. The message offers Undo.' }, 'Remove ', h('kbd', {}, 'Del'))),
@@ -236,6 +238,7 @@ async function redoOf(im, btn, now = false) {
     btn.removeAttribute('aria-busy');
   }
 }
+const fixOf = (im) => openFixBody({ batch: store.data.batch, file: im.file, label: `#${im.number}`, why: isDown(im) ? im.draft?.why || im.saved?.why || '' : '' });
 const styleOf = (im) => im.style && openStyleEdit({ style: im.style, batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}` });
 const setStyleOf = (im) => openSetStyle({ batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}` });
 const noteOn = (im) => openNote({ batch: store.data.batch, name: im.name, file: im.file, label: `#${im.number}`, style: im.style, onSaved: () => document.querySelector('dialog.viewer .note-box')?.redraw() });
