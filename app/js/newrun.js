@@ -80,9 +80,14 @@ function draw() {
 }
 
 function drawForm(focusSel) {
-  const keep = focusSel || selectorOf(document.activeElement);
+  const from = document.activeElement;
+  const keep = focusSel || selectorOf(from);
+  // A new field starts with its cursor before the text, so the next letter would land in front: "ink" became "kni".
+  const cursor = !focusSel && keep && from.selectionStart != null ? [from.selectionStart, from.selectionEnd] : null;
   form.replaceChildren(...batchForm().filter(Boolean));   // no stray "null" when a part is hidden
-  if (keep) form.querySelector(keep)?.focus();
+  const to = keep && form.querySelector(keep);
+  to?.focus();
+  if (to && cursor) to.setSelectionRange(...cursor);
 }
 
 // Redraws replace the nodes: remember which control had the focus by a stable selector.
