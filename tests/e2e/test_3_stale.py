@@ -17,7 +17,7 @@ sessionStorage.setItem('taste-batches', '{"kind":"gone","q":"zzz","todo":true}')
 """
 
 
-def test_new_run_draws_when_it_names_a_style_that_no_longer_exists(page, watch):   # commit f8394c4
+def test_new_run_draws_when_it_names_a_style_that_no_longer_exists(page, watch):   # commit bb5999f
     page.add_init_script(GHOSTS)
     go(page, '/new', wait='#view h1')
     page.wait_for_selector('#view h1:has-text("New run")')
@@ -36,7 +36,7 @@ def test_pages_draw_when_the_saved_model_no_longer_exists(page, watch):
     watch.assert_clean('stale model')
 
 
-def test_an_archived_style_still_works_as_the_example_for_a_new_style():   # commit cde4777
+def test_an_archived_style_still_works_as_the_example_for_a_new_style():   # commit d693b35
     sys.path.insert(0, str(COPY / 'scripts'))
     try:
         import codex_text

@@ -4,7 +4,7 @@
 
 ## Where it stands (31 Dec 2026)
 
-All 13 findings not closed on 28 Dec were re-checked on a fake-data copy with the full capture and axe at 1440 and 390 px; F-017 and F-018 were read in the code. That left 6 closed, 1 partly fixed and 11 open; the nine that needed no design choice were then fixed the same day (`b01f61d`) and checked with the capture and axe again. **15 closed, 3 open.** The text below is the 28 Nov audit, unchanged; `findings.json` holds the status and the re-check of each finding.
+All 13 findings not closed on 28 Dec were re-checked on a fake-data copy with the full capture and axe at 1440 and 390 px; F-017 and F-018 were read in the code. That left 6 closed, 1 partly fixed and 11 open; the nine that needed no design choice were then fixed the same day (`5b01927`) and checked with the capture and axe again. **15 closed, 3 open.** The text below is the 28 Nov audit, unchanged; `findings.json` holds the status and the re-check of each finding.
 
 - **Closed:** F-001 to F-008 and F-010 to F-016.
 - **Open:** F-009 (Remix, needs boards first), F-017 and F-018 (design system clean-up). F-009 and F-017 have grown since the audit.

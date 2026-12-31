@@ -12,7 +12,7 @@
   "why": "The product's main action is invisible on a phone, and every page is either zoomed out to 75 % (12.5 px text reads as 9.4 px) or scrolls sideways; WCAG 1.4.10 Reflow fails.",
   "fix": "Below ~760 px collapse the nav into a menu (or a scrollable strip) and pin New run; let `.topbar nav a` wrap.",
   "status": "closed",
-  "commit": "345156c",
+  "commit": "71fb3be",
   "recheck": "28 Dec 2026, fake-data copy, 390 px: scrollWidth 390 on all 10 pages (was 519; on 28 Dec before the fix the header already fitted thanks to the 22 Dec More menu, but Batches 419, Gallery 407 and Styles 521 still overflowed). Header: taste, menu button naming the page (44 px), New run 44 px pinned right. Width check now runs at 390 in tests/e2e/test_4_widths.py."
  },
  {
@@ -28,7 +28,7 @@
   "why": "Attention is on the button that was just pressed; an error outside that spot is missed, and once it's gone the person thinks nothing happened or that it's still working.",
   "fix": "Show the error inline next to the button, in plain words with the next step, kept until the next try; add Retry.",
   "status": "closed",
-  "commit": "3e4d2b6",
+  "commit": "54ec0dc",
   "recheck": "28 Dec 2026, fake-data copy, 1440 and 390 px, Propose forced to 502: the reason sits in the dialog footer left of the button (\"Codex is busy right now. Your images and notes are kept. Try again in a minute.\"), amber icon, button reads Try again, no toast; the line survives a redraw and goes at the next click. 413 and offline have their own words (test_new_style_error_stays_beside_try_again). No sideways scroll at 390 px; on a phone the line wraps above the button."
  },
  {
@@ -44,7 +44,7 @@
   "why": "Past 10 s attention leaves without a sense of how long is left; an open-ended counter makes the wait feel longer than a stepped indicator with an estimate, and edits that silently don't count break trust.",
   "fix": "Move progress into the dialog body: steps (reading images → writing the look → measuring the palette), \"usually 30–60 s\", Cancel; lock the fields during the wait.",
   "status": "closed",
-  "commit": "94f4a3c",
+  "commit": "fa750b9",
   "recheck": "28 Dec 2026, fake-data copy, 1440 and 390 px, Propose held 12 s: a panel at the top of the body reads \"Codex is reading the images and writing the look\", one bar at 41 %, \"12 s · usually 30–60 s\"; images, name, notes, × and Add another locked; Cancel focused in the footer, the button reads Proposing…. Cancel returns to the form as it was. Board B, on a timer: the server sends no progress, so A's named steps were not built (TO-CHAT C-002). No sideways scroll at 390 px."
  },
  {
@@ -60,7 +60,7 @@
   "why": "Rating is the most repeated action in the app; small targets slow every tap (Fitts) and miss on touch or with a tremor.",
   "fix": "Min-height 44 px for .mark-btn, .toast-close and nav links (padding, not larger type).",
   "status": "closed",
-  "commit": "df8ab54",
+  "commit": "2aaf784",
   "recheck": "28 Dec 2026, fake-data copy, 1440 px: Up/Down/Publish under a tile 110x44, large-view thumbs 105x44, header links and More 44 tall, New run 82x44, toast close 44x44. Panel buttons in the large view (Publish, Remix, More: 34 px) go with H-005."
  },
  {
@@ -76,8 +76,8 @@
   "why": "With equal visual weight the eye has no ranking (Hick); the core loop (look → thumb → next) competes with seven rarer actions every time.",
   "fix": "Keep Up / Down as the one prominent pair; group the rare actions under a quieter \"More\" row or menu, with their shortcuts kept.",
   "status": "closed",
-  "commit": "f5c7d09, a3f004a, d818040",
-  "recheck": "28 Dec 2026, fake-data copy, 1440 px, batch large view: Up/Down 110x44 lead the panel; Publish, Remix and More follow; Change the style, Note for Claude and Remove sit in More (rows 44 tall); Keep as example and Ignore are gone. Publish, Remix and More were 34-35 px tall with an outline (#a8a8a8) brighter than a thumb's (#3a3a3a); since a3f004a all three are 44 px tall with a #333 outline, label contrast above 4.5:1, measured in the batch and the Gallery large view at 1440 and 390 px. Since d818040 Up and Down span the whole panel (168 + 169 px of 342 at 1440, 173 + 174 of 353 at 390; they filled two thirds, a column left from Almost); no sideways scroll. Publish and Remix stay visible beside More (Marc, 22 Dec; TO-CHAT C-003)."
+  "commit": "2fe65f3, 5f84170, 0c0042d",
+  "recheck": "28 Dec 2026, fake-data copy, 1440 px, batch large view: Up/Down 110x44 lead the panel; Publish, Remix and More follow; Change the style, Note for Claude and Remove sit in More (rows 44 tall); Keep as example and Ignore are gone. Publish, Remix and More were 34-35 px tall with an outline (#a8a8a8) brighter than a thumb's (#3a3a3a); since 5f84170 all three are 44 px tall with a #333 outline, label contrast above 4.5:1, measured in the batch and the Gallery large view at 1440 and 390 px. Since 0c0042d Up and Down span the whole panel (168 + 169 px of 342 at 1440, 173 + 174 of 353 at 390; they filled two thirds, a column left from Almost); no sideways scroll. Publish and Remix stay visible beside More (Marc, 22 Dec; TO-CHAT C-003)."
  },
  {
   "id": "F-006",
@@ -92,7 +92,7 @@
   "why": "An empty item at the top of the main list reads as a broken or lost batch and costs a scan every visit.",
   "fix": "Leave references/ out of list_batches (is_batch).",
   "status": "closed",
-  "commit": "436ba52",
+  "commit": "1d636ba",
   "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Creating a style adds no \"References\" row to /api/batches or the Batches page (storage folders are left out in scripts/app.py). Full capture and axe rerun: nothing new on this flow."
  },
  {
@@ -109,7 +109,7 @@
   "fix": "Start the aria-label with the visible caption, or drop it and let the caption name the link.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Batch tiles are named by their own caption, gallery tiles start with the words on the picture; label-content-name-mismatch 40 nodes -> 0. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-008",
@@ -125,7 +125,7 @@
   "fix": "Mark the empty field inline (\"Needed\") and keep the dialog footer sticky so button and hint stay in view.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. An empty field shows \"Needed\", an amber edge and aria-invalid; the footer with the reason and the button is sticky, in view at every scroll position. Same in Fork and Merge. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-009",
@@ -156,7 +156,7 @@
   "fix": "Say what happened and that the images are safe, offer Retry, keep the page heading.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Forced 500: the heading stays, the page says nothing is lost and offers Try again, which loads the list; no toast. page-has-heading-one 2 -> 0. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-011",
@@ -172,7 +172,7 @@
   "fix": "Use one muted colour token that passes 4.5:1 (e.g. #9a9a9a) instead of opacity on text.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Archived styles, small counts, viewer arrows, filter counts and the key hints on pressed thumbs are 4.5:1 or more; axe color-contrast 12 -> 0. What the contrast scan still lists is disabled or locked controls (exempt). Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-012",
@@ -188,7 +188,7 @@
   "fix": "Note under the tile when the short side is under ~256 px or the ratio is past 1:6.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. A line under the picture when the short side is under 256 px or the ratio is past 1:6, with its size. \"Change the style\" with pictures has had the same note, and F-013's message, since later the same day. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-013",
@@ -204,7 +204,7 @@
   "fix": "\"Room for 3 more: added the first 3, left out <file name>.\"",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. \"8 images at most: added the first 6, left out more-6.png and more-7.png.\"; more than three are counted (\"and 2 more\"). Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-014",
@@ -220,7 +220,7 @@
   "fix": "\"Allowance not known right now\" with a link to the details; drop the folder path or put it behind \"Where do images go?\".",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. New run, Batches and Gallery show no folder paths or tool instructions; \"Allowance not known right now\" opens to the reason in plain words. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-015",
@@ -236,7 +236,7 @@
   "fix": "role=\"group\" (or \"list\" with real items) on the strip; wrap thumbs in li or drop the role.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. role=\"group\" on the reference strips and quick picks, no list roles on the More like this buttons; aria-prohibited-attr 6 -> 0, aria-allowed-role 32 -> 0. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-016",
@@ -252,7 +252,7 @@
   "fix": "A static \"Loading batches…\" line in #view in index.html, replaced on first render.",
   "status": "closed",
   "recheck": "31 Dec 2026, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Slow 3G: \"Loading…\" shows with the first paint (9.4 s) until the list (28 s, laptop busy). The load itself is not faster. Full capture and axe rerun: no violation on any of the 72 states.",
-  "commit": "b01f61d"
+  "commit": "5b01927"
  },
  {
   "id": "F-017",
