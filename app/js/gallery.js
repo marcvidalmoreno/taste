@@ -27,6 +27,7 @@ import { openNote, noteBox } from './notes.js';
 import { openFixBody } from './fixbody.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
+import { promptHead } from './midjourney.js';
 import { historySection } from './history.js';
 import { openAdjust, stopAdjust, adjusting, takeResume } from './adjust.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
@@ -621,14 +622,8 @@ function details(im, st) {
   ];
   return h('section', { class: 'details' },
     h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-    h('div', { class: 'prompt-head' }, h('span', {}, 'Prompt'),
-      im.prompt && h('button', { class: 'ghost small', onClick: () => copy(im.prompt) }, 'Copy')),
+    promptHead(im, im.batch),
     h('p', { class: 'prompt' }, im.prompt || 'No prompt in runs.csv for this image.'));
-}
-
-async function copy(text) {
-  await navigator.clipboard.writeText(text);
-  toast('Prompt copied', { timeout: 2000 });
 }
 
 function toggleFit() {

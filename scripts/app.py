@@ -67,6 +67,7 @@ import cf_run  # noqa: E402  (the Cloudflare route: FLUX on the free daily allow
 import image_day  # noqa: E402  (Codex's daily image limit: images in this window, about how many fit)
 import gallery_sync  # noqa: E402  (the public gallery: local export, then the live site when its switch is on)
 import style_save  # noqa: E402  (each style change: a commit in taste/, joined with the online copy and pushed, in the background)
+import midjourney  # noqa: E402  (a picture's prompt, rewritten for Midjourney)
 import codex_models  # noqa: E402  (which Codex model each job uses, and what it costs)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
 
@@ -3797,6 +3798,7 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/gallery'): 'get_gallery',
         ('GET', 'api/similar'): 'get_similar',
         ('GET', 'api/history'): 'get_history',
+        ('GET', 'api/midjourney'): 'get_midjourney',
         ('GET', 'api/e2e'): 'get_e2e',
         ('GET', 'api/style-backup'): 'get_style_backup',
         ('GET', 'api/models'): 'get_models',
@@ -4896,6 +4898,19 @@ class Handler(BaseHTTPRequestHandler):
                 steps.insert(0, history_step(sb, sf))
             cur = sb
         return {'steps': steps}
+
+    def get_midjourney(self, batch='', name=''):
+        """The image's prompt for Midjourney, {short, long} (31 Dec 2026, scripts/midjourney.py). An image made from a
+        picture may never say what it shows: then the scene comes from the image it started from."""
+        im = next((x for x in batch_images(batch) if x['name'] == name), None) if is_batch(batch) else None
+        if not im:
+            raise ApiError(404, f'no image "{name}" in batch "{batch}"')
+        prompt, src = before_repair(im['prompt'] or '', BASE / batch / im['file'])
+        if not prompt:
+            raise ApiError(400, 'this image has no prompt on record')
+        scene = '' if 'Subject:' in prompt else first_scene(src)
+        w, h = (int(im[k] or 0) for k in ('width', 'height'))   # text in runs.csv
+        return {'short': midjourney.convert(prompt, w, h, scene, short=True), 'long': midjourney.convert(prompt, w, h, scene)}
 
 
 def gallery_item(b, im):

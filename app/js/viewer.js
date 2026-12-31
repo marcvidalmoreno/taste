@@ -9,6 +9,7 @@ import { openFixBody } from './fixbody.js';
 import { openStyleEdit } from './styleedit.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
+import { promptHead } from './midjourney.js';
 import { historySection } from './history.js';
 import { modelName, modelTag, modelBadge } from './cost.js';
 import { enqueueRun, runNowButton, KIND } from './job.js';
@@ -268,14 +269,8 @@ function details(im) {
   ];
   return h('section', { class: 'details' },
     h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-    h('div', { class: 'prompt-head' }, h('span', {}, 'Prompt'),
-      im.prompt && h('button', { class: 'ghost small', onClick: () => copy(im.prompt) }, 'Copy')),
+    promptHead(im, store.data.batch),
     h('p', { class: 'prompt' }, im.prompt || 'No prompt in runs.csv for this image.'));
-}
-
-async function copy(text) {
-  await navigator.clipboard.writeText(text);
-  toast('Prompt copied', { timeout: 2000 });
 }
 
 // The current item changed (a mark): redraw the panel, but never under the cursor of the "why" field.
