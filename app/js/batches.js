@@ -11,7 +11,7 @@ import { editableTitle } from './titles.js';
 const KINDS = { all: 'All', batch: 'Batches', derived: 'Variations & remixes', single: 'Single' };
 const ui = JSON.parse(sessionStorage.getItem('taste-batches') || '{"kind":"all","q":"","todo":false}');
 const saveUi = () => sessionStorage.setItem('taste-batches', JSON.stringify(ui));
-const kindGroup = (k) => (k === 'variations' || k === 'remix' ? 'derived' : k === 'single' ? 'single' : 'batch');
+const kindGroup = (k) => (['variations', 'remix', 'adjust'].includes(k) ? 'derived' : k === 'single' ? 'single' : 'batch');
 
 let batches = [], view, listEl, nowEl, stoppedEl, blockedEl, unsub;
 

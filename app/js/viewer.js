@@ -10,7 +10,8 @@ import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
 import { modelName, modelTag, modelBadge } from './cost.js';
-import { enqueueRun, runNowButton } from './job.js';
+import { enqueueRun, runNowButton, KIND } from './job.js';
+import { openAdjust, stopAdjust, adjusting, takeResume } from './adjust.js';
 import { h, imgUrl, thumbUrl, batchHref, batchTitle, shortDate, RATING_LABELS, ratingForKey, markBadge, isTyping, toast, showError, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, cornerMark, styleLink, batchLink } from './ui.js';
 
 // What each variation type keeps and changes (scripts/variations.py).
@@ -48,6 +49,7 @@ function build() {
     panel = h('aside', { class: 'panel', 'aria-label': 'Details and rating' }));
   dlg.addEventListener('cancel', (e) => {   // Esc
     e.preventDefault();
+    if (adjusting()) return;   // Adjust has its own Esc
     if (skipCancel) { skipCancel = false; return; }
     requestClose();
   });
@@ -63,21 +65,26 @@ export function openViewer(name, { push = false } = {}) {
   if (!item(name)) return;
   if (!dlg) build();
   if (push) history.pushState({ viewer: true }, '', viewerHref(name));
+  const again = dlg.open && adjusting() && order[index] === name;   // the batch was read again under an open Adjust
   if (!dlg.open || !order.includes(name)) {
     const names = visible().map((im) => im.name);
     order = names.includes(name) ? names : store.data.items.map((im) => im.name);   // not in this filter: step through the whole batch
   }
   index = order.indexOf(name);
+  if (again) return drawPanel(current());
   const opening = !dlg.open;
   if (opening) dlg.showModal();
   draw();
   if (opening) dlg.focus();   // the dialog itself, not a button that the next draw may replace
+  const back = takeResume(store.data.batch, current()?.file);   // Undo after Adjust was left
+  if (back) adjustOf(current(), back);
 }
 
 // refocus: false when leaving for another page, so the grid behind does not scroll to the tile.
 // Returns true when the view was open.
 export function closeViewer({ refocus = true } = {}) {
   if (!dlg?.open) return false;
+  stopAdjust();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   const name = order[index];
   flushWhy();
@@ -107,6 +114,7 @@ function go(step) {
 // ------------------------------------------------------------------ drawing
 
 function draw() {
+  stopAdjust();
   const im = current();
   if (!im) return requestClose();
   const d = store.data;
@@ -123,10 +131,10 @@ function draw() {
     h('button', { class: 'ghost batch-name', onClick: requestClose, title: 'Back to the batch (Esc)' }, batchTitle(d.batch)),
     h('span', { class: 'muted' }, `${index + 1} of ${order.length}`),
     h('span', { class: 'spacer' }),
-    d.seed && h('span', { class: 'muted small' }, 'Hold ', h('kbd', {}, 'S'), ' to see the seed'),
+    d.seed && h('span', { class: 'muted small seed-hint' }, 'Hold ', h('kbd', {}, 'S'), ' to see the seed'),
     downloadLink(d.batch, im.file),
     // One steady label with a pressed state: "Fit" named the state, so it read like an action that did nothing.
-    h('button', { class: 'ghost', onClick: toggleFit, 'aria-pressed': String(!fit),
+    h('button', { class: 'ghost zoom-btn', onClick: toggleFit, 'aria-pressed': String(!fit),
                   title: '1: real pixels (scroll to look around); press again to fit' }, '1 : 1'),
     fullscreenButton()].filter(Boolean));
   drawPanel(im);
@@ -186,6 +194,7 @@ function actions(im) {
   return h('section', { class: 'actions' },
     publishButton(im, () => publishOf(im)),
     h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
+    h('button', { class: 'secondary outline adjust-btn', onClick: () => adjustOf(im), title: 'Light, colour, palette, crop and finish, without AI. Saves a new image; this one stays as it is.' }, 'Adjust…'),
     moreMenu(
       im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
       h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
@@ -199,6 +208,18 @@ function actions(im) {
 // changed() redraws this panel and the grid tile underneath.
 const publishOf = (im) => setPublished(im, store.data.batch, !im.published).then(() => changed(im.name, 'publish')).catch(() => {});
 const remixOf = (im) => openRemix({ batch: store.data.batch, file: im.file, label: `#${im.number}`, style: im.style, prompt: im.prompt });
+// Adjust (31 Dec 2026): sliders in place of this panel. here / again / address: how its Undo finds the way back.
+function adjustOf(im, state) {
+  const batch = store.data.batch;
+  if (!fit) toggleFit();
+  openAdjust({ dlg, panel, canvas, img, im, batch, address: viewerHref(im.name),
+    here: () => dlg.open && store.data.batch === batch && current()?.file === im.file, again: (s) => adjustOf(current(), s),
+    onSaved: (res) => {   // "Made from this" and the batch page name the new image at once
+      if (store.data.batch !== batch) return;
+      (store.data.children ||= []).push({ batch: res.batch, file: im.file, kind: 'adjust', images: 1, preview: res.file });
+      changed(im.name, 'adjust');
+    } }, state);
+}
 // Redo, fix the body (27 Nov 2026): only on a turned-down image, where a broken body is the usual reason.
 const isDown = (im) => ['no', 'almost'].includes(im.saved?.rating || im.draft?.rating);
 async function redoOf(im, btn, now = false) {
@@ -224,7 +245,7 @@ function madeFromThis(im) {
   const kids = (store.data.children || []).filter((c) => c.file === im.file);
   if (!kids.length) return '–';
   return h('ul', { class: 'plain kid-links' }, kids.map((c) => h('li', {},
-    c.kind === 'remix' ? 'Remix' : 'Variations', ' · ', batchLink(c.batch),
+    KIND[c.kind]?.label || 'Variations', ' · ', batchLink(c.batch),
     h('small', { class: 'muted' }, ` (${c.images})`))));
 }
 
@@ -290,6 +311,7 @@ function stepAfterRemove(name) {
 }
 
 function toggleFit() {
+  if (adjusting()) return;   // the picture stays in place under the divider
   fit = !fit;
   draw();
   if (!fit) canvas.scrollTo((canvas.scrollWidth - canvas.clientWidth) / 2, (canvas.scrollHeight - canvas.clientHeight) / 2);
@@ -308,6 +330,7 @@ function showSeed(on) {
 }
 
 function onKey(e) {
+  if (adjusting()) return;   // no key marks, removes or changes the picture meanwhile
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if ([...document.querySelectorAll('dialog[open]')].some((d) => d !== dlg)) return;   // another dialog on top (or the Gallery large view) has the keys
   if (isTyping(e)) {

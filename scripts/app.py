@@ -2060,7 +2060,7 @@ def write_missing_row(batch, n, style, job=None, route='codex'):
         pass
     now = time.localtime(os.path.getmtime(folder / f'{n}.png'))   # when the picture was made, not now
     row = {'date': time.strftime('%Y-%m-%d', now), 'time': time.strftime('%H:%M', now), 'batch': batch, 'name': n,
-           'mode': job.get('mode') or 'test', 'style': style, 'change': job.get('change') or '', 'ok': 'yes',
+           'mode': job.get('mode') or 'test', 'style': style, 'change': job.get('change') or '', 'seed': job.get('seed') or '', 'ok': 'yes',
            'width': w, 'height': h, 'session': sid, 'prompt': prompt, 'route': route}
     with open(rate.RUNS, 'a', encoding='utf-8', newline='') as fh:   # rate.RUNS: the e2e check's fake copy too
         csv.writer(fh).writerow([row.get(k, '') for k in codex_run.HEADER])
@@ -2385,11 +2385,53 @@ def seed_shape(src):
         else 'Square 1:1 image, the same shape as the seed. '
 
 
+def sent_picture(url):
+    """The picture in a data URL, read by Pillow (RGB)."""
+    import base64, io
+    from PIL import Image
+    head, _, data = str(url or '').partition(',')
+    if not head.startswith('data:image/') or ';base64' not in head:
+        raise ApiError(400, 'pictures only')
+    try:
+        return Image.open(io.BytesIO(base64.b64decode(data, validate=True))).convert('RGB')
+    except Exception:
+        raise ApiError(400, 'the picture could not be read')
+
+
+def save_adjusted(body):
+    """A finished picture changed with Adjust's sliders (31 Dec 2026): {batch, file, image: data URL, settings}. The page
+    draws it at full size; here it becomes a new image in a batch of its own (lineage() reads one source per batch), with
+    the original's style and prompt, no mark, and route 'own': no model made it and it costs nothing. The original is
+    only read. Returns {batch, file, name}."""
+    src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
+    im = sent_picture(body.get('image'))
+    settings = body.get('settings')
+    if not isinstance(settings, dict) or len(json.dumps(settings)) > 2000:
+        raise ApiError(400, 'bad settings')
+    row, name = batch_runs(src.parent.name).get(src.stem, {}), 'adjusted-1'
+    with _QLOCK:
+        _, batch = free_slug(src.stem, '-adjusted')
+        folder = BASE / batch
+        folder.mkdir(parents=True)
+    try:
+        write_json(folder / 'run.json', {'kind': 'adjust', 'title': f'Adjusted {src.stem}', 'source': {'batch': src.parent.name, 'file': src.name},
+                                         'styles': [row['style']] if row.get('style') else [], 'n': 1, 'route': 'own', 'settings': settings,
+                                         'started': time.strftime('%Y-%m-%d %H:%M'), 'by': 'web app'})
+        im.save(folder / f'{name}.png')
+        with LOCK:
+            write_missing_row(batch, name, row.get('style', ''), {'mode': 'adjusted', 'prompt': row.get('prompt', ''), 'seed': src.name}, route='own')
+    except OSError:
+        remove_tree(folder)
+        raise ApiError(503, 'the image could not be written: try again in a moment')
+    _lineage['key'] = None   # its folder may have been seen before run.json was in it
+    return {'batch': batch, 'file': f'{name}.png', 'name': name}
+
+
 def save_picture(body):
     """A picture of Marc's own, so Remix can open on it (20 Dec 2026): {image: data URL} (choose, drop, paste) or
     {style, ref: 'ref-N.jpg'} (a picture a style started from). Saved again with Pillow (max 1600 px) as
     generated/codex/<today>-my-pictures/picture-N.png, a batch like any other. Returns {batch, file, style}."""
-    import base64, datetime, io
+    import datetime, io
     from PIL import Image
     style = str(body.get('style') or '')
     if body.get('ref'):
@@ -2399,13 +2441,7 @@ def save_picture(body):
         im = Image.open(REFS / style / ref).convert('RGB')
     else:
         style = style if re.fullmatch(r'[\w-]+', style) and (ROOT / 'taste' / 'styles' / f'{style}.json').is_file() else ''
-        head, _, data = str(body.get('image') or '').partition(',')
-        if not head.startswith('data:image/') or ';base64' not in head:
-            raise ApiError(400, 'pictures only')
-        try:
-            im = Image.open(io.BytesIO(base64.b64decode(data, validate=True))).convert('RGB')
-        except Exception:
-            raise ApiError(400, 'the picture could not be read')
+        im = sent_picture(body.get('image'))
     im.thumbnail((1600, 1600))
     batch = f'{datetime.date.today():%Y-%m-%d}-my-pictures'
     folder = BASE / batch
@@ -3580,6 +3616,7 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/remix'): 'post_remix',
         ('POST', 'api/remix/plan'): 'post_remix_plan',
         ('POST', 'api/picture'): 'post_picture',
+        ('POST', 'api/adjust'): 'post_adjust',
         ('GET', 'api/remix/palettes'): 'get_remix_palettes',
         ('GET', 'api/moves'): 'get_moves',
         ('POST', 'api/run'): 'post_run',
@@ -4000,6 +4037,10 @@ class Handler(BaseHTTPRequestHandler):
     def post_picture(self):
         """Add a picture of yours (or a style's reference) as an image Remix can open on: see save_picture."""
         return save_picture(self.read_body(limit=25_000_000))
+
+    def post_adjust(self):
+        """Save what Adjust made as a new image: see save_adjusted."""
+        return save_adjusted(self.read_body(limit=60_000_000))
 
     def post_remix_plan(self):
         """What a Remix would make, without making anything: the kinds of image (one prompt each), for the page's

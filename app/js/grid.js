@@ -156,7 +156,7 @@ function batchMeta(d) {
       h('ul', { class: 'child-list' }, d.children.map((c) => h('li', {},
         h('a', { href: batchHref(c.batch), title: batchTitle(c.batch) },
           c.preview ? h('img', { src: thumbUrl(c.batch, c.preview), alt: '' }) : h('span', { class: 'no-img' }),
-          h('span', { class: 'small' }, `${KIND[c.kind]?.label || c.kind} of ${c.file.replace(/\.[^.]+$/, '')}`, h('br'),
+          h('span', { class: 'small' }, `${KIND[c.kind]?.label || c.kind}${c.kind === 'adjust' ? ':' : ' of'} ${c.file.replace(/\.[^.]+$/, '')}`, h('br'),
             h('span', { class: 'muted' }, plural(c.images, 'image')))))))));
 }
 
@@ -197,7 +197,7 @@ function madeWith(d) {
 function runDetails(r) {
   const rows = [
     ['Started', r.started && `${shortDate(r.started.slice(0, 10))} ${r.started.slice(11)} · from the ${r.by || 'web app'}`],
-    ['Made with', modelName(r.model || r.route || 'codex')],
+    ['Made with', r.kind === 'adjust' ? 'Adjust, without AI' : modelName(r.model || r.route || 'codex')],
     ['Styles', r.styles?.map(styleName).join(', ')],
     ['Shape', r.ratio],
     ['Wildcard', r.kind === 'batch' ? (r.wildcards ? 'last image of each style' : 'none') : null],

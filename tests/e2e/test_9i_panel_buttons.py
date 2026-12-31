@@ -26,7 +26,7 @@ def test_panel_buttons_are_44_px_and_quieter_than_the_thumbs(page, watch, addres
     before = page.evaluate(ROW)
     row = [b for b in before if not b['thumb']]
     thumb = min(b['border'] for b in before if b['thumb'])
-    assert [b['name'] for b in row] == ['Publish P', 'Remix R', 'More'], row
+    assert [b['name'] for b in row] == ['Publish P', 'Remix R', 'Adjust', 'More'], row
     assert all(b['h'] >= 44 for b in row), row
     assert all(b['border'] <= thumb for b in row), f'an outline brighter than an unpressed thumb: {row}'
     assert all(b['contrast'] >= 4.5 for b in row), row
@@ -40,8 +40,8 @@ def test_panel_buttons_are_44_px_and_quieter_than_the_thumbs(page, watch, addres
             page.keyboard.press('d')
         page.wait_for_selector('dialog[open] .actions .run-now')
         after = [b for b in page.evaluate(ROW) if not b['thumb']]
-        assert [(b['name'], b['x'], b['y']) for b in after[:3]] == [(b['name'], b['x'], b['y']) for b in row], 'the row moved'
-        assert [b['name'] for b in after[3:]] == ['Redo, fix the body', 'Run now'], after
+        assert [(b['name'], b['x'], b['y']) for b in after[:4]] == [(b['name'], b['x'], b['y']) for b in row], 'the row moved'
+        assert [b['name'] for b in after[4:]] == ['Redo, fix the body', 'Run now'], after
         assert {b['h'] for b in after} == {row[0]['h']}, f'uneven row: {after}'
     finally:
         with saved():   # taken back, and saved, before the page closes: the next view starts unrated

@@ -29,6 +29,7 @@ export const KIND = {
   finish: { label: 'Finish', noun: 'image' },
   resume: { label: 'Resume', noun: 'image' },
   variations: { label: 'Variations', noun: 'variation' },
+  adjust: { label: 'Adjusted', noun: 'image' },   // the sliders of the large view (adjust.js): no run, no model
   list: { label: 'Run', noun: 'image' },
 };
 const noun = (k, n) => plural(n, KIND[k]?.noun || 'image', KIND[k]?.nounMany);

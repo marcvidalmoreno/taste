@@ -26,6 +26,7 @@ import { openNote, noteBox } from './notes.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
 import { similarRow } from './similar.js';
 import { historySection } from './history.js';
+import { openAdjust, stopAdjust, adjusting, takeResume } from './adjust.js';
 import { MODELS, modelBadge, modelName, modelTag } from './cost.js';
 import { h, imgUrl, thumbUrl, batchTitle, shortDate, plural, RATINGS, RATING_LABELS, ratingForKey, showError, isTyping, toast, downloadLink, fullscreenButton, toggleFullscreen, cornerBadge, imageBadges, cornerMark, markBadge, styleLink, batchLink } from './ui.js';
 
@@ -351,12 +352,13 @@ function ensureDialog() {
   // button (a mark, say), focus falls to the page body and a dialog-only listener went deaf until a click.
   window.addEventListener('keydown', (e) => { if (dlg.open) onKey(e); });
   dlg.addEventListener('cancel', (e) => {
+    if (adjusting()) return e.preventDefault();   // Adjust has its own Esc
     if (skipCancel) { e.preventDefault(); skipCancel = false; }
     else if (trail.length) { e.preventDefault(); back(); }
   });
-  dlg.addEventListener('close', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); flushWhy(); trail = []; if (urlSync) leaveUrl(); urlSync = false; });
+  dlg.addEventListener('close', () => { stopAdjust(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); flushWhy(); trail = []; if (urlSync) leaveUrl(); urlSync = false; });
   // A name in the panel leads to another page (a style, a batch): leave the view, wherever it was opened.
-  dlg.addEventListener('click', (e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('.panel a[href^="#/"]')) dlg.close(); });
+  dlg.addEventListener('click', (e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('.panel a[href^="#/"], .toast a[href^="#/"]')) dlg.close(); });
   document.body.append(dlg);
 }
 
@@ -372,7 +374,7 @@ function openFromUrl(key) {
   let list = shown, i = shown.findIndex((im) => keyOf(im) === key);
   if (i < 0) { list = all; i = all.findIndex((im) => keyOf(im) === key); }   // hidden by the filters: step through every image
   if (i < 0) { history.replaceState(null, '', galleryHref(curF)); return toast('That image is no longer in the gallery.', { timeout: 3000 }); }
-  if (dlg?.open && keyOf(stepList[index]) === key) return;
+  if (dlg?.open && keyOf(stepList[index]) === key) return resumeAdjust();
   if (dlg?.open) flushWhy();
   trail = [];
   urlSync = true;
@@ -382,6 +384,7 @@ function openFromUrl(key) {
   draw();
   if (!dlg.open) dlg.showModal();
   dlg.focus();
+  resumeAdjust();
 }
 
 // Leaving the Gallery for another page (Back past the grid, a header link) closes a view opened there.
@@ -459,6 +462,7 @@ function publish(im) {
 }
 
 function draw() {
+  stopAdjust();
   const im = stepList[index];
   const st = styleMap[im.style];
   const onGallery = location.hash.startsWith('#/gallery');
@@ -479,7 +483,7 @@ function draw() {
         h('span', { class: 'muted' }, `${index + 1} of ${stepList.length}`),
         h('span', { class: 'spacer' }),
         downloadLink(im.batch, im.file),
-        fitBtn = h('button', { class: 'ghost', onClick: toggleFit, 'aria-pressed': String(!fit),
+        fitBtn = h('button', { class: 'ghost zoom-btn', onClick: toggleFit, 'aria-pressed': String(!fit),
                                title: '1: real pixels (scroll to look around); press again to fit' }, '1 : 1'),
         fullscreenButton()),
       canvas,
@@ -494,6 +498,7 @@ function draw() {
       h('section', { class: 'actions' },
         pubBox = h('span', { class: 'keep-box' }),
         h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
+        h('button', { class: 'secondary outline adjust-btn', onClick: () => adjustOf(im), title: 'Light, colour, palette, crop and finish, without AI. Saves a new image; this one stays as it is.' }, 'Adjust…'),
         moreMenu(
           im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
           h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
@@ -550,6 +555,18 @@ const styleOf = (im) => im.style && openStyleEdit({ style: im.style, batch: im.b
 const setStyleOf = (im) => openSetStyle({ batch: im.batch, name: im.name, file: im.file, label: label(im) });
 const noteOn = (im) => openNote({ batch: im.batch, name: im.name, file: im.file, label: label(im), style: im.style, onSaved: () => dlg?.querySelector('.note-box')?.redraw() });
 
+// Adjust (31 Dec 2026), as in the batch large view. here / again / address: how its Undo finds the way back.
+function adjustOf(im, state) {
+  if (!fit) toggleFit();
+  openAdjust({ dlg, panel: dlg.querySelector('.panel'), canvas, img: canvas.querySelector('img'), im, batch: im.batch,
+    address: urlSync ? location.hash : galleryHref({}, im), here: () => dlg.open && keyOf(stepList[index]) === keyOf(im),
+    again: (s) => adjustOf(stepList[index], s), onSaved: reread }, state);
+}
+function resumeAdjust() {
+  const im = stepList[index], back = im && takeResume(im.batch, im.file);
+  if (back) adjustOf(im, back);
+}
+
 // A style was set (or taken back): every copy of those images follows, the tiles in place, like a mark.
 onStyled(({ batch, names, style, kept }) => {
   const hit = new Set(names);
@@ -588,6 +605,7 @@ async function copy(text) {
 }
 
 function toggleFit() {
+  if (adjusting()) return;   // the picture stays in place under the divider
   fit = !fit;
   canvas.className = `canvas ${fit ? 'fit' : 'actual'}`;
   badge?.place();
@@ -597,6 +615,7 @@ function toggleFit() {
 }
 
 function onKey(e) {
+  if (adjusting()) return;   // no key marks, removes or changes the picture meanwhile
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if ([...document.querySelectorAll('dialog[open]')].some((d) => d !== dlg && !d.matches('.viewer'))) return;   // a popup on top (remix, note…) has the keys; the batch viewer below doesn't
   if (isTyping(e)) {

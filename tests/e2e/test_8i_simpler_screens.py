@@ -52,7 +52,7 @@ def test_the_menus_stay_on_screen(page, watch, width):
 def test_large_view_shows_publish_remix_and_more(page, watch, address):
     go(page, address, wait='dialog[open] .actions .more-btn')
     seen = lambda: page.eval_on_selector_all('dialog[open] .actions button', "els => els.filter(e => e.checkVisibility()).map(e => e.textContent.replace(/[○◉▾…]/g, '').trim())")
-    assert seen() == ['Publish P', 'Remix R', 'More'], seen()
+    assert seen() == ['Publish P', 'Remix R', 'Adjust', 'More'], seen()
     at = page.url
     page.click('dialog[open] .actions .more-btn')
     page.wait_for_function(OPEN)
@@ -66,7 +66,7 @@ def test_large_view_shows_publish_remix_and_more(page, watch, address):
     try:
         page.keyboard.press('d')   # Redo still shows on a Down
         page.wait_for_selector('dialog[open] .actions button:has-text("Redo, fix the body")')
-        assert seen()[:3] == ['Publish P', 'Remix R', 'More'], 'nothing moved'
+        assert seen()[:4] == ['Publish P', 'Remix R', 'Adjust', 'More'], 'nothing moved'
     finally:
         page.keyboard.press('d')
     page.wait_for_selector('dialog[open] .actions button:has-text("Redo, fix the body")', state='detached')
