@@ -21,11 +21,12 @@ local export: taste-gallery/scripts/build_public.py builds public/, every image 
 goes to generated/codex/gallery-live.json, which the app's Published view shows. A pick that is not in the public copy (no
 run record, or stopped by the gallery's filters) is not counted as live and is listed there as "held".
 
-One run at a time (a lock file), and no change is lost: every request first writes the marker .gallery-sync.pending;
-the run that holds the lock goes on until the marker it served is the newest one. The marker stays after a failure or a
-killed run, so the app picks it up again when it starts.
+One run at a time, and no change is lost: every request first writes the marker .gallery-sync.pending; the run that
+holds the lock goes on until the marker it served is the newest one. The lock is held by the operating system, not by the
+lock file being there, so a run that is killed (a shutdown) blocks nothing. The marker stays after a failure or a killed
+run, so the app picks it up again when it starts.
 """
-import datetime, hashlib, json, os, shutil, subprocess, sys, time, urllib.request, uuid
+import datetime, hashlib, json, msvcrt, os, shutil, subprocess, sys, time, urllib.request, uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +39,7 @@ SWITCH = CODEX / 'gallery-live.on'          # present = update the live site too
 STATE = CODEX / 'gallery-live.json'         # {state: updating|live|failed, count, at, message, digest, held}
 LIVE_URL = os.environ.get('TASTE_GALLERY_URL') or 'https://taste-gallery-mu.vercel.app'
 PROJECT = 'taste-gallery'
-STALE = 900                                 # seconds without a sign of life before a lock counts as a crashed run
+DEPLOY_LIMIT = 800                          # seconds a Vercel deploy may take before it is given up
 READ_BACK = int(os.environ.get('TASTE_READ_BACK') or 90)   # how long the live site may take to show the new list
 PICKS = Path(os.environ.get('TASTE_PICKS') or ROOT / 'generated' / 'codex' / 'publish.json')
 KIT_NOTE = ROOT / 'generated' / 'kit-update-needed.md'
@@ -224,16 +225,14 @@ def deploy(reason):
             set_state('live', held=held)
         return
     set_state('updating')
-    touch_lock()
     try:
-        r = run([*vercel_command(), 'deploy', 'public', '--prod', '--yes', '--project', PROJECT], GALLERY, timeout=STALE - 100)
+        r = run([*vercel_command(), 'deploy', 'public', '--prod', '--yes', '--project', PROJECT], GALLERY, timeout=DEPLOY_LIMIT)
     except subprocess.TimeoutExpired:
-        log(f'{reason}: vercel deploy did not finish in {STALE - 100} s')
+        log(f'{reason}: vercel deploy did not finish in {DEPLOY_LIMIT} s')
         raise Failed('Sending the pictures to Vercel took too long.')
     if r.returncode:
         log(f'{reason}: vercel deploy failed (exit {r.returncode}):\n{(r.stdout + r.stderr)[-1500:]}')
         raise Failed(plain_reason(r.stdout + r.stderr))
-    touch_lock()
     end = time.time() + READ_BACK
     while True:
         try:
@@ -301,26 +300,42 @@ def wanted():
         return ''
 
 
-def touch_lock():
-    try:
-        os.utime(LOCK)
-    except OSError:
-        pass
+_held = None   # the open lock file while this process has the lock
 
 
-def take_lock():
+def take_lock(tries=5):
+    """A lock on the file's first byte: Windows drops it when the process ends, however it ends.
+    A few tries, because running() holds it for an instant to look."""
+    global _held
     CODEX.mkdir(parents=True, exist_ok=True)
-    for _ in range(2):
+    for attempt in range(tries):
+        if attempt:
+            time.sleep(0.2)
+        fh = open(LOCK, 'ab')
         try:
-            os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-            return True
-        except FileExistsError:
-            try:
-                if time.time() - LOCK.stat().st_mtime < STALE:
-                    return False
-                LOCK.unlink()   # stale lock from a crashed run
-            except OSError:
-                pass
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            fh.close()
+            continue
+        _held = fh
+        return True
+    return False
+
+
+def release_lock():
+    global _held
+    _held.seek(0)
+    msvcrt.locking(_held.fileno(), msvcrt.LK_UNLCK, 1)
+    _held.close()
+    _held = None
+
+
+def running():
+    """Is a sync going on? Asked by the app, which never holds the lock itself."""
+    if not LOCK.exists() or not take_lock(tries=1):
+        return LOCK.exists()
+    release_lock()
     return False
 
 
@@ -335,12 +350,11 @@ def sync(reason):
         try:
             while wanted() not in ('', served):
                 served = wanted()
-                touch_lock()
                 ok = update(reason)
                 if ok and wanted() == served:
                     PENDING.unlink(missing_ok=True)
         finally:
-            LOCK.unlink(missing_ok=True)
+            release_lock()
     return 0 if ok else 1
 
 

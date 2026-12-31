@@ -103,12 +103,30 @@ def test_a_publish_made_during_an_update_still_reaches_the_site(site):
     assert len(calls()) == 2 and live() == ids(ONE, TWO) and not PENDING.exists()
 
 
-def test_a_second_sync_leaves_its_change_to_the_one_running(site):
+HOLD = ('import sys, time; sys.path.insert(0, sys.argv[1]); import gallery_sync; '
+        'assert gallery_sync.take_lock(); print("held", flush=True); time.sleep(60)')
+
+
+def holder():
+    """Another run that holds the lock, as its own process."""
+    p = subprocess.Popen([sys.executable, '-I', '-c', HOLD, str(COPY / 'scripts')], cwd=COPY, stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline().strip() == 'held'
+    return p
+
+
+def test_a_second_sync_leaves_its_change_to_the_one_running_and_a_dead_one_blocks_nothing(site):
     picks(ONE)
     sync('--switch', 'on')
-    LOCK.write_text('', encoding='utf-8')
+    other = holder()
+    try:
+        assert sync() == 0
+        assert calls() == [] and PENDING.exists(), 'the marker stays for the running one'
+    finally:
+        other.kill()   # as a shutdown does: nothing gets to tidy up
+        other.wait()
+    assert LOCK.exists(), 'the lock file is left behind'
     assert sync() == 0
-    assert calls() == [] and PENDING.exists(), 'the marker stays for the running one'
+    assert live() == ids(ONE) and not PENDING.exists()
 
 
 def test_a_change_made_just_before_a_restart_still_reaches_the_site(site, tmp_path):
@@ -116,6 +134,7 @@ def test_a_change_made_just_before_a_restart_still_reaches_the_site(site, tmp_pa
     picks(ONE)
     sync('--switch', 'on')
     PENDING.write_text('written-by-publish', encoding='utf-8')
+    LOCK.write_text('', encoding='utf-8')   # left by an update that a shutdown cut short
     copy = tmp_path / 'c'
     shutil.copytree(COPY, copy, ignore=shutil.ignore_patterns('live', 'home', 'server.log', '*-queue*.json', '.app-restart-*'))
     with socket.socket() as s:

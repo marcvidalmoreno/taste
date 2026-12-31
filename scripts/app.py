@@ -279,12 +279,8 @@ def resume_gallery_sync():
 def gallery_site():
     """What the Published view says about the live site."""
     on, st = gallery_sync.SWITCH.exists(), gallery_sync.state()
-    try:
-        working = time.time() - gallery_sync.LOCK.stat().st_mtime < gallery_sync.STALE
-    except OSError:
-        working = False
     t = _gallery_timer[0]
-    if working:
+    if gallery_sync.running():
         now = 'updating'
     elif st.get('state') == 'failed':   # said until an update gets through, with Try again
         now = 'failed'
