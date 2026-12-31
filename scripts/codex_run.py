@@ -617,7 +617,7 @@ def read_now():
                               'session_log': p.name,
                               'as_of': datetime.datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec='minutes')}))
             return
-    sys.exit('No usage reading found under ~/.codex/sessions; report usage as unknown.')
+    sys.exit('Codex has not noted its usage yet. It does with its next job.')
 
 
 if __name__ == '__main__':

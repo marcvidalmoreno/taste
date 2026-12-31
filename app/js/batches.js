@@ -17,14 +17,20 @@ let batches = [], view, listEl, nowEl, stoppedEl, blockedEl, unsub;
 
 export async function renderBatches(el) {
   view = el;
+  document.title = 'Batches · taste';
   view.replaceChildren(h('p', { 'aria-busy': 'true' }, 'Loading batches…'));
   try {
     ({ batches } = await api('batches'));
   } catch (err) {
-    view.replaceChildren(h('p', {}, 'Could not load the batches.'));
-    return showError(err);
+    // What happened, that nothing is lost, and a way on (F-010, 31 Dec 2026); in the page, so no toast as well
+    view.replaceChildren(
+      h('header', { class: 'grid-head' }, h('hgroup', {}, h('h1', {}, 'Batches'), h('p', {}, 'The list could not be loaded'))),
+      h('section', { class: 'empty', role: 'alert' },
+        h('p', {}, err.status === 0 ? err.message : 'The app could not read your batches just now.'),
+        h('p', { class: 'muted' }, 'Your images and ratings are safe on this laptop: only the list is missing.'),
+        h('button', { type: 'button', class: 'load-again', onClick: () => renderBatches(view).then(() => (view.querySelector('.load-again') || view).focus()) }, 'Try again')));
+    return;
   }
-  document.title = 'Batches · taste';
   nowEl = h('section', { class: 'now-next', 'aria-label': 'Now and next', 'aria-live': 'polite' });
   stoppedEl = h('div');
   blockedEl = h('div');
@@ -188,7 +194,7 @@ function drawList() {
   if (!batches.length) {
     listEl.replaceChildren(h('section', { class: 'empty' },
       h('h2', {}, 'No batches yet'),
-      h('p', {}, 'Start one with New run. Images land in generated/codex/ and show up here.')));
+      h('p', {}, 'Start one with New run. Its images show up here.')));
     return;
   }
   const q = ui.q.trim().toLowerCase();

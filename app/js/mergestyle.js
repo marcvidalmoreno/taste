@@ -4,7 +4,7 @@
 // 2. Every field can be edited. The new style has every field any of them has; the palette can be taken from any source.
 // 3. Create merge: taste/styles/<key>.json, with no images or ratings; the sources stay as they are. First run / Undo.
 import { api, styles, refreshStyles } from './api.js';
-import { fieldEditors, missingFields, createdBlock } from './newstyle.js';
+import { fieldEditors, markMissing, createdBlock } from './newstyle.js';
 import { undoEdit } from './styleedit.js';
 import { h, showError } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
@@ -132,7 +132,7 @@ export async function openMerge(ctx) {
 
   function drawCreate() {
     if (st.step !== 2 || !mainBtn) return;
-    const m = missingFields(st.style);
+    const m = markMissing(dlg, st.style, 'mg-final-name');
     mainBtn.disabled = m.length > 0;
     hint.textContent = m.length ? `Needs ${m.join(', ')}` : '';
   }

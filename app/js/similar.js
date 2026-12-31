@@ -49,7 +49,7 @@ export function similarRow(im, batch, hasStyle) {
     const items = cache.get(k);
     if (key() !== k) return;   // the chip moved on while this was loading
     show(items.length
-      ? h('div', { class: 'similar-row', role: 'list' }, items.map((x, i) => h('button', { type: 'button', role: 'listitem', class: 'similar-thumb',
+      ? h('div', { class: 'similar-row' }, items.map((x, i) => h('button', { type: 'button', class: 'similar-thumb',
           'aria-label': `Open ${x.style || 'image'} from ${x.batch}`, title: x.style || '',
           onClick: () => openLarge(i, items) },
         h('img', { src: thumbUrl(x.batch, x.file, x.mtime), alt: '', loading: 'lazy' }))))

@@ -4692,9 +4692,14 @@ class Handler(BaseHTTPRequestHandler):
         me = f'{batch}/{name}'
         if me not in imgs:
             return {'items': []}
+        found = []
+        for k, x in imgs.items():
+            try:
+                found.append((k, thumbnail(x['batch'], x['file']), x['mtime']))
+            except OSError:   # removed since the list was read (31 Dec 2026: Delete right after opening gave a 500)
+                pass
         with LOCK_SIMILAR:
-            vectors = update_index(BASE / '.look-index.json',
-                                   [(k, thumbnail(x['batch'], x['file']), x['mtime']) for k, x in imgs.items()])
+            vectors = update_index(BASE / '.look-index.json', found)
         allowed = {k for k, x in imgs.items() if x['style'] == imgs[me]['style']} if mode == 'same' else None
         return {'items': [{**imgs[k], 'distance': round(d, 2)} for k, d in nearest(vectors, me, 8, allowed)]}
 

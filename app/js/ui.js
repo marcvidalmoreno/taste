@@ -79,7 +79,7 @@ export const badgeParts = ({ model, style, published }) => [
   model && h('span', { class: 'route-badge' }, model),
   published && h('span', { class: 'route-badge pub-badge' }, '◉'),   // beside the model: a long style name never moves it
   style && h('span', { class: 'route-badge style-badge' }, style)].filter(Boolean);
-export const imageBadges = (parts) => h('span', { class: 'img-badges', 'aria-hidden': 'true' }, badgeParts(parts));
+export const imageBadges = (parts) => h('span', { class: 'img-badges', 'aria-hidden': 'true' }, badgeParts(parts).flatMap((b) => [b, ' ']));   // the space keeps the words apart when the tile is read as text
 
 // That row in the large views (27 Nov 2026).
 // The image is drawn with object-fit: contain, so its corner moves with the window and the picture's shape:

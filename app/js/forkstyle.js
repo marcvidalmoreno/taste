@@ -5,7 +5,7 @@
 // 2. Every field can be edited; the words that differ from the parent are marked under each field.
 // 3. Create fork: taste/styles/<key>.json keeps the parent's shape, with no images or ratings. First run / Undo.
 import { api, styles, refreshStyles } from './api.js';
-import { fieldEditors, missingFields, createdBlock } from './newstyle.js';
+import { fieldEditors, markMissing, createdBlock } from './newstyle.js';
 import { undoEdit } from './styleedit.js';
 import { h, showError } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
@@ -56,7 +56,7 @@ export async function openFork(ctx) {
       h('label', { class: 'nr-label', for: 'fk-change' }, 'What should be different?'),
       h('textarea', { id: 'fk-change', rows: 3, maxlength: 400, placeholder: 'e.g. after dark: violet and deep blue, warm window lights',
         onInput: (e) => { st.change = e.target.value; drawFoot(); } }, st.change),
-      h('div', { class: 'quick', 'aria-label': 'Quick picks: add to the change' }, QUICK.map((q) => h('button', { type: 'button', class: 'chip-btn',
+      h('div', { class: 'quick', role: 'group', 'aria-label': 'Quick picks: add to the change' }, QUICK.map((q) => h('button', { type: 'button', class: 'chip-btn',
         onClick: () => { st.change = st.change.trim() ? `${st.change.trim().replace(/[,.]$/, '')}, ${q}` : q; draw('#fk-change'); } }, '+ ', q))),
       h('p', { class: 'muted small' }, 'Codex reads the whole style and writes the variant; you check every field before anything is made. The fork starts with no images or ratings.'),
       isLocalOnly() && h('p', { class: 'notice small local-note' }, LOCAL_NOTE, ' Copy as it is still works. ', h('a', { href: '#/models' }, 'Models page')),
@@ -130,7 +130,7 @@ export async function openFork(ctx) {
 
   function drawCreate() {
     if (st.step !== 2 || !mainBtn) return;
-    const m = missingFields(st.style);
+    const m = markMissing(dlg, st.style, 'fk-final-name');
     mainBtn.disabled = m.length > 0;
     hint.textContent = m.length ? `Needs ${m.join(', ')}` : '';
   }

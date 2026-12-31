@@ -102,7 +102,7 @@ async function drawGallery(view, query, fresh) {
 
   if (!all.length) {
     return view.replaceChildren(h('div', { class: 'empty' }, h('h1', {}, 'No images yet'),
-      h('p', { class: 'muted' }, 'Images made through Codex show here once a batch exists in generated/codex/.')));
+      h('p', { class: 'muted' }, 'Images show here after your first run: start one with New run.')));
   }
 
   const count = h('p', {});
@@ -231,7 +231,8 @@ function tile(im, i) {
   const r = ratio(im);
   return h('button', {
     class: 'jtile', dataset: { key: keyOf(im), i: String(i) }, style: { flex: `${r} 1 calc(${r.toFixed(4)} * var(--row-h, 220px))`, aspectRatio: String(r) },
-    'aria-label': `${styleMap[im.style]?.name || 'No style'}, ${ratingLabel(im.rating)}${im.kept ? ', an example of its style' : ''}${im.published ? ', in the public gallery' : ''}${im.model ? ', made with ' + modelBadge(im.model) : ''}${im.why ? ': ' + im.why : ''}`,
+    // starts with the words on the picture, in their order, so voice control can say what it shows (F-007)
+    'aria-label': `${im.model ? modelBadge(im.model) + ' ' : ''}${styleMap[im.style]?.name || im.style || 'No style'}, ${ratingLabel(im.rating)}${im.kept ? ', an example of its style' : ''}${im.published ? ', in the public gallery' : ''}${im.why ? ': ' + im.why : ''}`,
     onClick: () => openLarge(i),
   },
   h('img', { src: thumbUrl(im.batch, im.file, im.mtime), alt: '', loading: 'lazy', decoding: 'async' }),

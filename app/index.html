@@ -44,8 +44,9 @@
     <div id="job-chip" class="job-strip container-fluid" hidden></div>
   </header>
 
-  <!-- Each view (batches, one batch, overview, gallery, styles, guide, about) renders into #view. -->
-  <main id="view" class="container-fluid" tabindex="-1"></main>
+  <!-- Each view (batches, one batch, overview, gallery, styles, guide, about) renders into #view.
+       The line shows until the scripts are here (F-016, 31 Dec 2026): on a slow load the page is never blank. -->
+  <main id="view" class="container-fluid" tabindex="-1"><p aria-busy="true">Loading…</p></main>
 
   <!-- Short confirmations and errors. aria-live so screen readers hear them too. -->
   <div id="toasts" role="status" aria-live="polite" popover="manual"></div>

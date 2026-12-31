@@ -339,10 +339,8 @@ function seedTile(d) {
 
 function tile(im) {
   const why = im.saved?.why || im.draft?.why;
-  const label = `${im.number}. ${styleName(im.style)}, ${kindOf(im)}` +
-    (im.draft?.rating ? `, marked ${im.draft.rating === 'keep' ? 'up' : 'down'}` : '');
   return h('li', {},
-    h('a', { href: viewerHref(im.name), class: 'tile', dataset: { name: im.name }, 'aria-label': label,
+    h('a', { href: viewerHref(im.name), class: 'tile', dataset: { name: im.name },   // no aria-label: the caption names it, so voice control can say what it shows (F-007)
              onClick: (e) => { e.preventDefault(); openViewer(im.name, { push: true }); } },
       h('div', { class: 'frame' },
         h('img', { src: thumbUrl(store.data.batch, im.file, im.mtime), alt: '', loading: 'lazy' }),
@@ -351,7 +349,8 @@ function tile(im) {
         h('span', { class: 'num' }, im.number),
         h('span', { class: 'style' }, styleName(im.style)),
         modelTag(im.model),
-        h('span', { class: 'kind', title: kindOf(im) }, kindOf(im))),
+        h('span', { class: 'kind', title: kindOf(im) }, kindOf(im)),
+        im.draft?.rating && h('span', { class: 'sr-only' }, `, marked ${im.draft.rating === 'keep' ? 'up' : 'down'}`)),
       why && h('div', { class: 'why' }, why)),
     // Mark without opening the image. Saved ratings are read-only.
     // Publish (23 Nov 2026) sits in the free third column, also for rated images.

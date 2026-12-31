@@ -139,7 +139,7 @@ input.title-input { font: inherit; font-weight: inherit; width: min(32rem, 100%)
              text-decoration: none; font-size: .9rem; }
 .filters a:hover { color: var(--pico-color); }
 .filters a[aria-current] { background: #3a3a3a; color: var(--pico-color); }
-.filters .n { font-variant-numeric: tabular-nums; opacity: .75; }
+.filters .n { font-variant-numeric: tabular-nums; }
 .empty-filter { color: var(--pico-muted-color); padding: 3rem 0; text-align: center; }
 .hint { margin-top: 1rem; }
 
@@ -225,8 +225,8 @@ button.ghost[aria-pressed=true] { color: var(--text); background: var(--surface-
             font-size: .8rem; font-weight: 600; padding: .1rem .6rem; border-radius: 99px; }
 .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 2.75rem; height: 4.5rem; padding: 0;
        margin: 0; font-size: 1.8rem; line-height: 1; background: rgba(30, 30, 30, .6); border: 0;
-       color: var(--text); opacity: .35; transition: opacity .15s; }
-.nav:hover, .nav:focus-visible { opacity: 1; }
+       color: var(--pico-muted-color); transition: color .15s; }   /* quiet by colour, not opacity: stays over 4.5:1 (F-011) */
+.nav:hover, .nav:focus-visible { color: var(--text); }
 .nav:disabled { opacity: 0; pointer-events: none; }
 .nav.prev { left: .4rem; } .nav.next { right: .4rem; }
 
@@ -251,7 +251,7 @@ dialog.set-style-dialog article { max-width: 40rem; }
 .mark-btn:hover { background: var(--surface-2); border-color: #555; }
 .mark-btn kbd { font-size: .72rem; }
 .mark-btn[aria-pressed=true] { color: #111; font-weight: 600; }
-.mark-btn[aria-pressed=true] kbd { background: rgba(0, 0, 0, .15); border-color: transparent; color: #111; }
+.mark-btn[aria-pressed=true] kbd { background: none; border-color: rgba(0, 0, 0, .35); color: #111; }
 .mark-btn.keep[aria-pressed=true] { background: var(--keep); border-color: var(--keep); }
 .mark-btn.almost[aria-pressed=true] { background: var(--almost); border-color: var(--almost); }
 .mark-btn.no[aria-pressed=true] { background: var(--no); border-color: var(--no); }
@@ -427,7 +427,6 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .rseg-btn { margin: 0; border: 0; border-radius: 0; padding: .4rem .8rem; font-size: .9rem; width: auto;
            background: transparent; color: var(--pico-muted-color); }
 .rseg-btn + .rseg-btn { border-left: 1px solid var(--line); }
-.rseg-btn small { opacity: .7; }
 .rseg-btn:hover { background: var(--surface-2); color: var(--text); }
 /* Selected = filled light, like a checked box: hover only tints, so the choice never looks like a hover (Marc, 23 Nov 2026). */
 .rseg-btn[aria-pressed=true], .rseg-btn[aria-pressed=true]:hover { background: var(--pico-primary-background); color: var(--pico-primary-inverse); font-weight: 600; }
@@ -438,7 +437,6 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .style-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.5rem 0 1.25rem; }
 .tag { display: inline-flex; align-items: center; gap: .4rem; width: auto; margin: 0; padding: .2rem .7rem; font-size: .85rem;
        border: 1px solid var(--line); border-radius: 99px; background: transparent; color: var(--pico-muted-color); }
-.tag small { opacity: .7; }
 /* The framework draws role=group as one joined bar: these are separate chips */
 .style-tags[role=group] { display: flex; width: auto; box-shadow: none; }
 .style-tags[role=group] > .tag { flex: none; margin: 0; border-radius: 99px; border-width: 1px; }
@@ -521,7 +519,6 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .style-chip:hover { color: var(--text); border-color: #555; background: var(--surface); }
 .style-chip[aria-pressed=true] { color: #111; background: #e4e4e4; border-color: #e4e4e4; font-weight: 600; }
 .style-chip { text-align: left; }
-.style-chip small { opacity: .7; }
 .style-chip.all-styles { padding-left: .7rem; }
 /* A filter and the order above the style chips (31 Dec 2026), New run and Gallery */
 .gallery-styles { margin: -.5rem 0 1.25rem; }
@@ -766,6 +763,13 @@ dialog.variations footer a[role=button] { margin: 0; width: auto; }
 /* Propose failed (UX review H-002, 28 Dec 2026): the reason sits next to the button it answers, until the next try.
    Amber, not red: nothing is lost, it is a "try again", not a fault. */
 .new-style footer { flex-wrap: wrap; }
+/* The reason Create is off stays in view, and the empty field carries a mark (UX review F-008, 31 Dec 2026). Amber as above. */
+.new-style > article { scroll-padding-bottom: 6rem; }   /* a field reached with Tab never hides under the footer */
+.new-style > article > footer { position: sticky; bottom: calc(var(--pico-block-spacing-vertical) * -1); z-index: 1; }
+.new-style [aria-invalid=true] { --pico-form-element-invalid-border-color: var(--almost); --pico-form-element-invalid-active-border-color: var(--almost);
+  --pico-form-element-invalid-focus-color: rgba(189, 138, 28, .35); --pico-icon-invalid: none; }
+.needed { margin-left: .5rem; font-size: .8rem; font-weight: 600; color: #d9a53a; }
+.ref-note { width: 100%; margin-top: .3rem; font-size: .78rem; line-height: 1.35; color: #d9a53a; }   /* under a reference that is too small or too wide (F-012) */
 .new-style footer > :last-child { margin-left: auto; }   /* wrapped on a phone, the button still ends the row */
 .ns-error { flex: 1 1 16rem; display: flex; gap: .5rem; align-items: flex-start; margin: 0; text-align: left; font-size: .9rem; line-height: 1.4; }
 .ns-error-icon { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .05rem; border-radius: 99px; background: var(--almost);
@@ -865,7 +869,7 @@ dialog.variations footer a[role=button] { margin: 0; width: auto; }
 .style-name { font-weight: 600; color: var(--text); text-decoration: none; }
 .style-name:hover { text-decoration: underline; }
 .style-row.is-off .style-name { color: var(--pico-muted-color); }
-.rate.faint { opacity: .55; }
+.rate.faint { color: var(--pico-muted-color); }
 .spark { display: inline-block; line-height: 0; }
 button.switch { display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .15rem .55rem .15rem .2rem; width: auto;
   background: none; border: 1px solid #3a3a3a; border-radius: 999px; color: var(--pico-muted-color); font-size: .8rem; }
@@ -887,10 +891,9 @@ input[type="checkbox"]:not([role="switch"]):checked { --pico-background-color: v
 /* locked = on, but a run or pending suggestions use it: drawn as a normal On plus a lock, never faded (faded read as "off") */
 button.switch:disabled { opacity: 1; cursor: not-allowed; }
 button.switch .lock { flex: none; }
-/* off rows: the whole row recedes (palette in grey, numbers faded) so on and off differ at a glance; the switch stays crisp */
-.style-row.is-off .style-line > :not(.switch) { opacity: .45; }
-.style-row.is-off .style-thumbs { filter: grayscale(1); }
-.style-row.is-off .mini-swatch { filter: grayscale(1); }
+/* off rows recede: pictures and palette grey and faded, words in the muted colour, which still reads (F-011); the switch stays crisp */
+.style-row.is-off .style-line > .cell { color: var(--pico-muted-color); }
+.style-row.is-off :is(.style-thumbs, .mini-swatch) { opacity: .45; filter: grayscale(1); }
 button.switch:focus-visible { outline: 2px solid var(--pico-primary); outline-offset: 2px; }
 .archived-box { margin-top: 1.5rem; }
 .archived-box > summary { cursor: pointer; color: var(--pico-muted-color); }
@@ -1157,7 +1160,7 @@ main:has(> .style-page) { padding-top: 12px; }
 .sp-origin, .sp-why { padding-top: 6px; font-size: .87rem; color: var(--pico-muted-color); }
 .sp-why { color: var(--soft); } .sp-why.wide { padding-top: 0; }
 .sp-numbers { display: grid; gap: 4px; justify-items: start; }
-.sp-rate { font-size: 1.73rem; line-height: 1.3; } .sp-rate.faint { opacity: .55; }
+.sp-rate { font-size: 1.73rem; line-height: 1.3; } .sp-rate.faint { color: var(--pico-muted-color); }
 .sp-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .sp-actions .wide { grid-column: span 2; }
 .sp-actions :is(.sp-gallery, .sp-gallery-wait) { margin-top: 12px; }

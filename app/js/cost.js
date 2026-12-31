@@ -74,6 +74,10 @@ export function imageNote(n) {
   return el;
 }
 
+// No reading of the allowance (F-014): the plain fact, and why behind a click.
+export const allowanceUnknown = (why) => h('details', { class: 'small allowance-unknown' }, h('summary', {}, 'Allowance not known right now'),
+  h('p', { class: 'muted small' }, why || 'There is no reading yet.'));
+
 // a: GET /api/allowance (or {error}), n: images this run would make, extra: e.g. 'Codex writes subjects first: ~15 s each'
 // onRoute: redraw callback; given, the block starts with the "Made with" choice (ChatGPT or FLUX on Cloudflare).
 // style: the style this run is for (its default model is picked once); seed: the run starts from an image.
@@ -82,7 +86,7 @@ export function costBlock(a, n, { extra = '', compact = false, onRoute = null, s
   if (onRoute) preselect(style, multi);
   const pick = onRoute && picker && routePicker(onRoute, style, multi);
   if (!a) return h('section', { class: 'cost', 'aria-busy': 'true' }, pick, 'Reading the allowance…');
-  if (a.error) return h('section', { class: 'cost' }, pick, `Allowance unknown: ${a.error}`);
+  if (a.error) return h('section', { class: 'cost' }, pick, allowanceUnknown(a.error));
   const dry = a.dry_run && h('p', { class: 'notice' }, 'Dry run: the app was started with --dry-run. Nothing will be generated or spent.');
   const list = multi ? models() : [model()];
   if (!onRoute || list.length === 1) return h('section', { class: 'cost' }, pick, dry, costFor(a, n, onRoute ? list[0] : 'codex', { extra, compact, onRoute, seed }));
@@ -112,7 +116,7 @@ function costFor(a, n, m, { extra, compact, onRoute, seed }) {
       a.now && [meter('Five-hour window', a.now.five_hour), meter('This week', a.now.weekly)],
       dayMeter,
       a.now ? h('p', { class: 'muted small' }, `The first two are from Codex's own log as of ${a.now.as_of.slice(11)} on ${a.now.as_of.slice(0, 10)}.`)
-        : h('p', { class: 'small' }, `Allowance unknown: ${a.unknown_reason || 'no reading'}`),
+        : allowanceUnknown(a.unknown_reason),
       dayLine),
     h('p', { class: 'small' + (over ? ' over' : ' muted') }, weekLine(a, add, after, over))];
 }

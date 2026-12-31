@@ -4,7 +4,7 @@
 // "More options": read and edit the prompts first (Codex writes them, ~15 s each), or write them yourself.
 // wordDiff is also used by the style editor.
 import { api, allStyles, styles } from './api.js';
-import { allowance, meter, imageWarning, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
+import { allowance, allowanceUnknown, meter, imageWarning, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
 
@@ -376,7 +376,7 @@ export async function openRemix(src) {
     const a = st.alw;
     if (!st.models.length) return h('section', { class: 'cost rx-cost' }, h('p', { class: 'muted' }, 'No model picked, nothing to make.'));
     if (!a) return h('section', { class: 'cost rx-cost', 'aria-busy': 'true' }, 'Reading the allowance…');
-    if (a.error) return h('section', { class: 'cost rx-cost' }, `Allowance unknown: ${a.error}`);
+    if (a.error) return h('section', { class: 'cost rx-cost' }, allowanceUnknown(a.error));
     const n = st.n;
     const many = st.models.length > 1;
     const lines = st.models.map((m) => {

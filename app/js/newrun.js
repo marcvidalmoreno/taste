@@ -295,15 +295,12 @@ function drawSummary() {
     costBlock(alw, n, { onRoute: drawSummary, style: runStyle(), multi: true,
       extra: codexStyles ? (isLocalOnly() ? `The local model writes the missing subjects first: about 20 s for each of ${plural(codexStyles, 'style')}, no tokens.`
         : `Codex writes the missing subjects first: about 15 s for each of ${plural(codexStyles, 'style')}.`) : '' }),
-    h('p', { class: 'muted small' }, `Images land in ${many() > 1 ? 'one folder per model, ' : ''}generated/codex/<date>-<name>${many() > 1 ? '-<model>' : FOLDER_END[model()] || ''}/ (kept off GitHub). You get a message here, and on your desktop if you allow it, when they are ready.`),
+    h('p', { class: 'muted small' }, `The images show up in Batches${many() > 1 ? ', one batch per model' : ''}. You get a message here, and on your desktop if you allow it, when they are ready.`),
     h('div', { class: 'nr-actions' }, startBtn, nowBtn, previewBtn),
     h('p', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter'), ' starts'));
   drawStart();
 }
 
-// Folder endings per model (scripts/app.py model_end), so a batch's model shows in Explorer too.
-const FOLDER_END = { cloudflare: '-flux', klein: '-flux-local', zimage: '-zimage', playground: '-playground',
-  dreamshaper: '-dreamshaper', juggernaut: '-juggernaut', zavychroma: '-zavychroma', animagine: '-animagine', dev: '-dev' };
 // The style whose default model "Made with" picks: the one style of this run (none for several).
 function runStyle() {
   return state.styles.length === 1 ? state.styles[0] : '';

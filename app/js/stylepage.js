@@ -336,7 +336,7 @@ function stylePage(key, s, stale, viewing) {
         h('div', { class: 'ver-text' }, h('h3', {}, titleOf(e)),
           h('p', { class: 'ver-when' }, when(e.at), e.undone ? ' · undone' : '', viewing && e.id === viewing ? [' · ', h('strong', {}, 'you are looking at this one')] : e.version?.current ? [' · ', h('strong', {}, 'current')] : ''),
           e.title && !['restore', 'off', 'on', 'rename'].includes(e.kind) && h('p', {}, e.title),
-          e.fed?.length > 0 && h('div', { class: 'ref-strip fed-strip', 'aria-label': 'The pictures it was fed' }, e.fed.map((u, n) => h('a', { href: u, target: '_blank', rel: 'noopener', title: `Picture ${n + 1}` }, h('img', { src: u, alt: `Fed picture ${n + 1}`, loading: 'lazy' })))),
+          e.fed?.length > 0 && h('div', { class: 'ref-strip fed-strip', role: 'group', 'aria-label': 'The pictures it was fed' }, e.fed.map((u, n) => h('a', { href: u, target: '_blank', rel: 'noopener', title: `Picture ${n + 1}` }, h('img', { src: u, alt: `Fed picture ${n + 1}`, loading: 'lazy' })))),
           e.detail && h('p', { class: 'ver-when' }, e.detail),
           e.before && h('p', { class: 'ba' }, e.before.n || e.after.n || e.before.images || e.after.images ? ['Before ', seg(e.before), ' → After ', seg(e.after)] : 'No ratings yet')),
         e.version && h('div', { class: 'ver-actions' },

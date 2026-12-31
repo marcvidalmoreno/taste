@@ -67,7 +67,7 @@ export async function openStyleEdit(ctx) {
       h('textarea', { id: 'se-change', rows: 3, maxlength: 400,
         placeholder: count() ? 'Optional: what to take from the pictures, e.g. their light and calm, not the subject' : 'e.g. fewer elements in the frame, less repetition of the same tower',
         onInput: (e) => { st.change = e.target.value; drawFoot(); } }, st.change),
-      h('div', { class: 'quick', 'aria-label': 'Quick picks: add to the change' }, QUICK.map((q) => h('button', { type: 'button', class: 'chip-btn',
+      h('div', { class: 'quick', role: 'group', 'aria-label': 'Quick picks: add to the change' }, QUICK.map((q) => h('button', { type: 'button', class: 'chip-btn',
         onClick: () => { st.change = st.change.trim() ? `${st.change.trim().replace(/[,.]$/, '')}, ${q}` : q; draw('#se-change'); } }, '+ ', q))),
       picturesArea(),
       count() > 0 && h('div', { class: 'se-mode' }, h('span', { class: 'nr-label' }, 'What the pictures do to the style'),
@@ -207,7 +207,7 @@ export async function openStyleEdit(ctx) {
     }
     const p = st.proposal;
     return [
-      st.how === 'pictures' && h('div', { class: 'ref-strip', 'aria-label': 'Your pictures' }, st.shown.map((src) => h('img', { src, alt: '' }))),
+      st.how === 'pictures' && h('div', { class: 'ref-strip', role: 'group', 'aria-label': 'Your pictures' }, st.shown.map((src) => h('img', { src, alt: '' }))),
       st.how === 'pictures' && h('p', { class: 'muted small' }, `${plural(st.shown.length, 'picture')} will join ${s.name}'s reference images. Undo takes them out again.`),
       p.summary && h('p', { class: 'remix-summary' }, h('strong', {}, 'Codex: '), p.summary, p.dry_run ? '' : h('span', { class: 'muted' }, ` · ${p.seconds} s`)),
       h('p', { class: 'muted small' }, p.added ? 'Nothing is removed. Untick a line you don\'t want.'

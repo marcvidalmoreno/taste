@@ -16,13 +16,29 @@ export const LISTS = [['light', 'Light'], ['composition', 'Composition'], ['mood
   ['avoid', 'Avoid'], ['subjects', 'Subjects']];
 
 // Shrink in the browser (longest side 1280 px, JPEG): a phone photo of 8 MB travels as ~300 KB.
-export async function shrink(file) {
+export const shrink = async (file) => (await readPicture(file)).src;
+async function readPicture(file) {   // {src, width, height}: the size it had before shrinking
   const bmp = await createImageBitmap(file);
+  const { width, height } = bmp;
   const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close?.();
-  return c.toDataURL('image/jpeg', 0.88);
+  return { src: c.toDataURL('image/jpeg', 0.88), width, height };
+}
+
+// What Codex may not be able to read a look from, said before the 30-60 s wait (F-012). '' when the picture is fine.
+function pictureNote({ width, height }) {
+  const short = Math.min(width, height), long = Math.max(width, height);
+  if (long > short * 6) return `Very ${width > height ? 'wide' : 'tall'} (${width} × ${height} px): little of the look may come through`;
+  return short < 256 ? `Very small (${width} × ${height} px): Codex may miss the look` : '';
+}
+
+// 'a.png, b.png and 3 more' (F-013)
+function fileNames(files) {
+  const names = files.slice(0, 3).map((f) => (f.name?.length > 40 ? f.name.slice(0, 37) + '…' : f.name || 'an image'));
+  if (files.length > 3) return `${names.join(', ')} and ${files.length - 3} more`;
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 }
 
 // Shared with the fork dialog (forkstyle.js): the field editors of step 2, what a style still lacks, and the "created" block.
@@ -52,10 +68,20 @@ export function fieldEditors(s, onChange, parent, onlyOwn) {
     ...LISTS.filter(keep).map(([k, label]) => field(k, label, true))];
 }
 
-export function missingFields(s) {
-  const need = [['name', 'a name'], ['description', 'a description'], ['light', 'light'], ['composition', 'composition'],
-    ['mood', 'mood'], ['camera_or_medium', 'a medium'], ['texture_detail', 'detail'], ['avoid', 'an avoid line']];
-  return need.filter(([k]) => k in s && !(Array.isArray(s[k]) ? s[k].length : String(s[k] || '').trim())).map(([, w]) => w);
+const NEED = [['name', 'a name'], ['description', 'a description'], ['light', 'light'], ['composition', 'composition'],
+  ['mood', 'mood'], ['camera_or_medium', 'a medium'], ['texture_detail', 'detail'], ['avoid', 'an avoid line']];
+// What the style still lacks, in words for the footer; each empty field in the dialog gets "Needed" beside its label (F-008).
+// nameId: the id of the dialog's own name field.
+export function markMissing(dlg, s, nameId) {
+  const empty = NEED.filter(([k]) => k in s && !(Array.isArray(s[k]) ? s[k].length : String(s[k] || '').trim()));
+  for (const [k] of NEED) {
+    const el = dlg.querySelector(k === 'name' ? '#' + nameId : '#ns-' + k);
+    if (!el) continue;
+    const label = el.labels[0], on = empty.some(([x]) => x === k), was = label.querySelector('.needed');
+    if (on) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    if (on && !was) label.append(h('span', { class: 'needed' }, 'Needed')); else if (!on) was?.remove();
+  }
+  return empty.map(([, w]) => w);
 }
 
 export function createdBlock(s, line) {
@@ -76,6 +102,7 @@ export function plainError(err) {
 }
 
 export function openNewStyle({ onCreated } = {}) {
+  const small = new Map();   // image -> its note (F-012); kept apart, so what is sent stays a list of images
   const st = { step: 1, images: [], name: '', notes: '', busy: 0, error: '', proposal: null, style: null, rec: null, key: '' };
   const body = h('div');
   const foot = h('footer');
@@ -107,9 +134,13 @@ export function openNewStyle({ onCreated } = {}) {
     const room = MAX - st.images.length;
     const pics = [...files].filter((f) => f.type.startsWith('image/'));
     if (!pics.length) return toast('Only images can be added.', { tone: 'error' });
-    if (pics.length > room) toast(`${MAX} images at most: ${room === 0 ? 'none' : room === 1 ? 'only the first one' : `the first ${room}`} added.`);
+    if (pics.length > room) {
+      const out = `left out ${fileNames(pics.slice(room))}`;
+      toast(room === 0 ? `${MAX} images at most: ${out}. Remove one to make room.`
+        : `${MAX} images at most: added the first${room === 1 ? '' : ` ${room}`}, ${out}.`, { timeout: 10000 });
+    }
     for (const f of pics.slice(0, room)) {
-      try { st.images.push(await shrink(f)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
+      try { const p = await readPicture(f); st.images.push(p.src); small.set(p.src, pictureNote(p)); } catch { toast(`${f.name || 'An image'} could not be read.`, { tone: 'error' }); }
     }
     draw();
   }
@@ -146,7 +177,8 @@ export function openNewStyle({ onCreated } = {}) {
       onDrop: (e) => { e.preventDefault(); zone.classList.remove('is-over'); if (!busy) add(e.dataTransfer.files); } },
       st.images.map((src, i) => h('figure', { class: 'ref-tile' }, h('img', { src, alt: `Reference ${i + 1}` }),
         h('button', { type: 'button', class: 'ref-remove', 'aria-label': `Remove reference ${i + 1}`, disabled: busy,
-          onClick: () => { st.images.splice(i, 1); draw(); } }, '×'))),
+          onClick: () => { st.images.splice(i, 1); draw(); } }, '×'),
+        small.get(src) && h('figcaption', { class: 'ref-note' }, small.get(src)))),
       st.images.length < MAX && h('button', { type: 'button', class: 'drop-add', disabled: busy, onClick: () => input.click() },
         h('strong', {}, st.images.length ? '+ Add another' : 'Choose images'),
         h('span', { class: 'muted small' }, st.images.length ? `up to ${MAX}` : `or drop them here, or paste a copied image · 1 to ${MAX}`)),
@@ -210,7 +242,7 @@ export function openNewStyle({ onCreated } = {}) {
     const lines = (k) => (s[k] || []).join('\n');
     const rows = (k) => Math.min(6, Math.max(2, (s[k] || []).length + 1));
     return [
-      h('div', { class: 'ref-strip', 'aria-label': 'Your references' }, st.images.map((src) => h('img', { src, alt: '' }))),
+      h('div', { class: 'ref-strip', role: 'group', 'aria-label': 'Your references' }, st.images.map((src) => h('img', { src, alt: '' }))),
       p.summary && h('p', { class: 'remix-summary' }, h('strong', {}, 'Codex: '), p.summary,
         p.dry_run ? '' : h('span', { class: 'muted' }, ` · ${p.seconds} s`)),
       h('p', { class: 'muted small' }, 'Nothing is written yet. Change any word; in the lists, one line is one option (light, composition and mood get one option picked per image).'),
@@ -225,8 +257,6 @@ export function openNewStyle({ onCreated } = {}) {
     ];
   }
 
-  const missing = () => missingFields(st.style);
-
   let hint;
   function footTwo() {
     mainBtn = h('button', { onClick: create }, 'Create style');
@@ -238,7 +268,7 @@ export function openNewStyle({ onCreated } = {}) {
 
   function drawCreate() {
     if (st.step !== 2 || !mainBtn) return;
-    const m = missing();
+    const m = markMissing(dlg, st.style, 'ns-final-name');
     mainBtn.disabled = m.length > 0;
     hint.textContent = m.length ? `Needs ${m.join(', ')}` : '';
   }
