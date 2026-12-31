@@ -2,7 +2,7 @@
 
 Usage (from the project root):
   .venv/Scripts/python -I scripts/batch.py --out generated/codex/<batch> --subjects <subjects.json>
-        [--styles a,b] [--n 4] [--start 0] [--wildcards 1] [--ratio mixed|wide|portrait|square] [--seed S] [--dry-run]
+        [--styles a,b] [--n 4] [--start 0] [--wildcards 1] [--ratio mixed|wide|portrait|square|teams] [--seed S] [--dry-run]
   --start K: begin at subject K (image names K+1...), to use a subjects file's later subjects in a second batch
   --only a-3,b-1: make only these images of the batch, with the same picks as the first run (Finish this batch,
         23 Nov 2026: the web app runs it for the images a stopped run never made)
@@ -40,7 +40,7 @@ ap.add_argument('--styles', default='')
 ap.add_argument('--n', type=int, default=4)
 ap.add_argument('--start', type=int, default=0)
 ap.add_argument('--wildcards', type=int, default=1)
-ap.add_argument('--ratio', default='mixed', choices=['mixed', 'wide', 'portrait', 'square'],
+ap.add_argument('--ratio', default='mixed', choices=['mixed', 'wide', 'portrait', 'square', 'teams'],
                 help='mixed (default): wide, portrait, square, wide in turn; or one ratio for every image')
 ap.add_argument('--seed', default='')
 ap.add_argument('--kept-refs', default='', help='JSON {style: [image paths]}: examples of each style, in turn order (scripts/examples.py), sent along as references (2 per image)')
@@ -75,12 +75,14 @@ for style in styles:
             cmd += ['--ref', p]
         if have:
             cmd.append('--refs-kept')
+        # Teams: a wildcard that moves the framing would fill the middle where the person sits
+        pool = ('light', 'mood', 'palette') if a.ratio == 'teams' else EXTREMES
         if a.experimental:
             cmd += ['--new-palette', '--no-lean']
             if i > a.start or a.n == 1:   # picked before the --only skip, so a finish gets the first run's wildcard
-                cmd += ['--extreme', rnd.choice(sorted(x for x in EXTREMES if x != 'palette'))]
+                cmd += ['--extreme', rnd.choice(sorted(x for x in pool if x != 'palette'))]
         elif i >= a.start + a.n - a.wildcards:   # picked before the --only skip, so a finish gets the first run's wildcard
-            cmd += ['--extreme', rnd.choice(sorted(EXTREMES))]
+            cmd += ['--extreme', rnd.choice(sorted(pool))]
         if only is not None and name not in only:
             continue
         if a.dry_run:

@@ -12,10 +12,11 @@ import { h, plural, toast, showError } from './ui.js';
 import { matchesStyle, sortControl, sortStyles, styleChip } from './stylepicker.js';
 
 const KEY = 'taste-newrun';
-const RATIOS = { mixed: 'Mixed', wide: 'Wide', portrait: 'Portrait', square: 'Square' };
+const RATIOS = { mixed: 'Mixed', wide: 'Wide', teams: 'Teams', portrait: 'Portrait', square: 'Square' };
 const RATIO_HINT = {
   mixed: 'Wide, portrait, square, wide in turn: one batch shows how the style holds up in each shape.',
-  wide: '16:9, desktop and Teams backgrounds.', portrait: '4:5, LinkedIn posts and phones.', square: '1:1, LinkedIn posts.',
+  wide: '16:9, desktop backgrounds.',
+  teams: 'Behind you on a call: calm in the middle, detail at the sides. 1920 × 1080.', portrait: '4:5, LinkedIn posts and phones.', square: '1:1, LinkedIn posts.',
 };
 const fresh = () => ({ styles: [], n: 4, ratio: 'mixed', wildcards: true, experimental: false, useKept: true, subjects: {}, hints: {}, name: '' });
 
@@ -143,7 +144,7 @@ function batchForm() {
         h('input', { type: 'checkbox', checked: state.experimental || state.wildcards, disabled: state.n < 2 || state.experimental, 'data-focus': 'wild',
           onChange: (e) => { state.wildcards = e.target.checked; save(); } }),
         h('span', {}, state.experimental ? 'Wildcards: on for every image after the first (Experimental)'
-          : 'Wildcard: the last image of each style pushes one thing to an extreme (light, framing, palette, scale, detail or mood)'))),
+          : `Wildcard: the last image of each style pushes one thing to an extreme (${state.ratio === 'teams' ? 'light, mood or palette' : 'light, framing, palette, scale, detail or mood'})`))),
 
     keptTick(state.styles),
     h('fieldset', { class: 'nr-block' },
@@ -272,7 +273,7 @@ function ratioSeg(value, options, set, id) {
   return h('div', { class: 'rseg', role: 'group', 'aria-label': 'Shape' },
     Object.entries(options).map(([k, label]) => h('button', {
       type: 'button', class: 'rseg-btn', 'aria-pressed': String(value === k), 'data-focus': `${id}-${k}`,
-      onClick: () => { set(k); save(); drawForm(`[data-focus="${id}-${k}"]`); } }, label)));
+      onClick: () => { set(k); save(); drawForm(`[data-focus="${id}-${k}"]`); drawSummary(); } }, label)));
 }
 
 // ---------------------------------------------------------------- summary, preview, start
@@ -290,7 +291,7 @@ function drawSummary() {
   summary.replaceChildren(
     h('h2', {}, 'This run'),
     h('p', { class: 'small' }, state.styles.length
-      ? `${state.experimental ? 'Experimental: ' : ''}${plural(state.styles.length, 'style')} × ${state.n} = ${plural(n, 'image')}, ${RATIOS[state.ratio].toLowerCase()} shapes${state.experimental ? ', new palettes, bolder subjects' : state.wildcards && state.n > 1 ? ', one wildcard each' : ''}.`
+      ? `${state.experimental ? 'Experimental: ' : ''}${plural(state.styles.length, 'style')} × ${state.n} = ${plural(n, 'image')}, ${state.ratio === 'teams' ? 'Teams backgrounds' : `${RATIOS[state.ratio].toLowerCase()} shapes`}${state.experimental ? ', new palettes, bolder subjects' : state.wildcards && state.n > 1 ? ', one wildcard each' : ''}.`
       : 'Pick at least one style.', state.styles.length ? modelsLine() : ''),
     costBlock(alw, n, { onRoute: drawSummary, style: runStyle(), multi: true,
       extra: codexStyles ? (isLocalOnly() ? `The local model writes the missing subjects first: about 20 s for each of ${plural(codexStyles, 'style')}, no tokens.`

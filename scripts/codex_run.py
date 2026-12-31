@@ -4,7 +4,7 @@ Usage (from the project root):
   .venv/Scripts/python -I scripts/codex_run.py gen --out generated/codex/<batch> --name <name> --prompt "<text>"
         [--ref <seed image>] [--ref <more> --refs-kept] [--style <style>] [--mode variations|text|test] [--change "<what this one changes>"]
   .venv/Scripts/python -I scripts/codex_run.py gen --out ... --name ... --style <style> --subject "<scene>"
-        [--ratio wide|square|portrait] [--look N]   # prompt from taste/taste.json; N picks one of the style's looks
+        [--ratio wide|square|portrait|teams] [--look N]   # prompt from taste/taste.json; N picks one of the style's looks
         [--mix SEED] [--extreme light|framing|palette|scale|detail|mood]
         # --mix: light, framing, mood and palette each picked on their own (seeded, so repeatable);
         # --extreme: push one dimension to an extreme, the rest of the style unchanged. Both go in "change".
@@ -148,6 +148,25 @@ def find_session(cwd, since):
 
 RATIOS = {'wide': 'Wide 16:9 desktop wallpaper.', 'square': 'Square 1:1 image for a LinkedIn post.',
           'portrait': 'Portrait 4:5 image for a LinkedIn post.'}
+# Teams (31 Dec 2026): 16:9 like wide, but composed to sit behind a person on a call, and saved at exactly TEAMS_SIZE.
+# One sentence, starting with TEAMS: Remix, Redo and the resize know a Teams image by it.
+TEAMS = 'Wide 16:9 video-call background'
+RATIOS['teams'] = (TEAMS + ': a person will sit in front of the middle, so keep the centre and lower middle calm, soft and '
+                   'uncluttered, and place the subject and the detail towards the left, the right and the upper corners, '
+                   'whatever the composition notes below say.')
+TEAMS_SIZE = (1920, 1080)
+
+
+def fit_teams(png, prompt):
+    """A Teams image, resized (and cropped a little if the model's shape differs) to exactly TEAMS_SIZE."""
+    if not (prompt.startswith(TEAMS) and png.exists()):
+        return
+    from PIL import Image, ImageOps
+    with Image.open(png) as im:
+        if im.size == TEAMS_SIZE:
+            return
+        out = ImageOps.fit(im.convert('RGB'), TEAMS_SIZE, Image.LANCZOS)
+    out.save(png, 'PNG')
 
 
 # One dimension pushed to an extreme (a wildcard image). Several concrete options per dimension; the seed picks one.
@@ -321,6 +340,7 @@ def gen(a):
     found = sorted((CODEX / 'generated_images' / sid).glob('*.png'), key=lambda p: p.stat().st_mtime) if sid else []
     if found:
         shutil.copy2(found[-1], png)
+        fit_teams(png, a.prompt)
     w = h = ''
     if png.exists():
         from PIL import Image
@@ -523,6 +543,7 @@ def gen_cloudflare(a, out, refs, ref):
     else:
         sent, people = flux_people(a, sent, refs, style_only)
     ok, spent, text, why = cf_run.make(sent, a.ratio, refs or examples, png)
+    fit_teams(png, a.prompt)
     if sent != (FLUX_STYLE_ONLY if style_only else '') + a.prompt:
         text = f'sent as {people or "an edit (FLUX_EDIT)"}: {sent}\n' + text
     secs = round(time.time() - start)
@@ -591,6 +612,7 @@ def gen_local(a, out, refs, ref):
     start = time.time()
     png = out / f'{a.name}.png'
     ok, why, text = local_run.make(model, sent, a.style, a.ratio, png, ref=seed)
+    fit_teams(png, a.prompt)
     secs = round(time.time() - start)
     if a.refs_kept and refs:
         text = 'kept examples not sent (local models take one seed image at most)\n' + text
@@ -651,7 +673,7 @@ if __name__ == '__main__':
     g.add_argument('--name', required=True)
     g.add_argument('--prompt', default='')
     g.add_argument('--subject', default='')
-    g.add_argument('--ratio', default='wide', choices=['wide', 'square', 'portrait'])
+    g.add_argument('--ratio', default='wide', choices=['wide', 'square', 'portrait', 'teams'])
     g.add_argument('--look', type=int, help='which look of the style (light, framing, mood, palette); 0 = default')
     g.add_argument('--slot', type=int, help='with --mix: image K of the style in this batch; spreads the options')
     g.add_argument('--mix', help='seed: pick light, framing, mood and palette each on their own')

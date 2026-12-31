@@ -146,7 +146,7 @@ def start_from(g, ref, w, h, vae, sampler):
     return g
 
 
-RATIO_LINE = re.compile(r'^(Wide 16:9 desktop wallpaper\.|Square 1:1 image for a LinkedIn post\.|Portrait 4:5 image for a LinkedIn post\.)\s*')
+RATIO_LINE = re.compile(r'^(Wide 16:9 desktop wallpaper\.|Square 1:1 image for a LinkedIn post\.|Portrait 4:5 image for a LinkedIn post\.|Wide 16:9 video-call background[^.]*\.)\s*')
 
 
 def prompts(model, style, prompt):
@@ -159,6 +159,8 @@ def prompts(model, style, prompt):
     pos = re.sub(r'Avoid:.*?(?=No text|$)', '', text, flags=re.S)
     pos = re.sub(r'Palette:[^.]*\.', '', pos)
     pos = RATIO_LINE.sub('', pos).replace('Subject: ', '', 1)
+    if prompt.startswith('Wide 16:9 video-call background'):   # the ratio line is dropped: keep what it asked for
+        pos = 'calm uncluttered centre, subject and detail at the left and right edges. ' + pos
     neg = (avoid.group(1).strip() if avoid else '') + '; text, logo, watermark, blurry, deformed hands'
     if style == 'erotic':
         neg += ', child, minor, explicit sex'

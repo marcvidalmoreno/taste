@@ -19,7 +19,7 @@
  "POST api/remix/plan": "test_remix_a_picture_of_yours",
  "POST api/run": "test_new_run_batch_queues_a_dry_run",
  "POST api/resume-all": "skip: not tested yet (27 Nov 2026)",
- "POST api/preview": "skip: not tested yet (27 Nov 2026)",
+ "POST api/preview": "test_new_run_offers_teams_and_previews_its_composition",
  "POST api/stop": "test_pause_resume_and_stop",
  "POST api/pause": "test_pause_resume_and_stop",
  "POST api/queue/cancel": "test_new_run_with_two_models_queues_one_batch_each",

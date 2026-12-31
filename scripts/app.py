@@ -795,7 +795,7 @@ def undo_removal(rid):
 PY = sys.executable
 CHANGES = ['palette', 'subject', 'composition', 'mood']   # the order scripts/variations.py makes them in
 PALETTE_MAX = 12          # colours a style palette may hold: 5-7 usually, more when Marc asks for them (19 Dec 2026)
-RATIO_CHOICES = ('mixed', 'wide', 'portrait', 'square')
+RATIO_CHOICES = ('mixed', 'wide', 'portrait', 'square', 'teams')
 DRY_RUN = False           # --dry-run: every run and text job is a dry run (no Codex, no allowance)
 QUEUE_FILE = BASE / 'app-queue.json'    # runs waiting: a restart of the app keeps them
 PAUSE_FILE = BASE / 'app-paused.json'   # Pause (26 Nov 2026): a restart keeps the queue paused (.dry.json in a dry run)
@@ -2177,7 +2177,7 @@ def spec_batch(body, preview=False):
         raise ApiError(400, 'images per style: 1 to 24')
     ratio = body.get('ratio') or 'mixed'
     if ratio not in RATIO_CHOICES:
-        raise ApiError(400, 'ratio: mixed, wide, portrait or square')
+        raise ApiError(400, 'ratio: mixed, wide, portrait, square or teams')
     experimental = bool(body.get('experimental'))
     wildcards = 1 if body.get('wildcards') and n > 1 and not experimental else 0
     subjects = {s: [clean(x) for x in (body.get('subjects') or {}).get(s, []) if clean(x)][:n] for s in styles}
@@ -2403,7 +2403,9 @@ def remix_plan(body, src, model=None):
 
 def seed_shape(src):
     """The ratio line for a remix that sends the seed: the seed's own shape, so a portrait stays a portrait
-    (before 20 Dec 2026 every seeded remix asked for wide 16:9)."""
+    (before 20 Dec 2026 every seeded remix asked for wide 16:9). A Teams image stays a Teams image."""
+    if str(batch_runs(src.parent.name).get(src.stem, {}).get('prompt') or '').startswith(TEAMS):
+        return RATIOS['teams'] + ' '
     try:
         from PIL import Image
         with Image.open(src) as im:
@@ -2594,7 +2596,7 @@ def spec_retry(body):
 # Redo, fix the body (27 Nov 2026): in erotic line about half the turned-down images were turned down for the body
 # (bent arms, merged legs). One click makes the image again: same prompt and model, a new random start, no
 # reference (FLUX copied a flawed seed's anatomy), plus an anatomy line and Marc's own reason as the fix.
-from codex_run import FLUX_ANATOMY as _ANATOMY, BODY_FIX, BODY_FIX_CHANGE  # noqa: E402
+from codex_run import FLUX_ANATOMY as _ANATOMY, BODY_FIX, BODY_FIX_CHANGE, RATIOS, TEAMS  # noqa: E402
 REDO_ANATOMY = _ANATOMY.strip()
 
 
