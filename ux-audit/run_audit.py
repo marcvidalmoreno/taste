@@ -1,11 +1,14 @@
 """UX audit capture for the taste web app (project-specific half of the ux-audit skill).
 
-    .venv/Scripts/python -I ux-audit/run_audit.py http://127.0.0.1:<port>
+    .venv/Scripts/python -I ux-audit/run_audit.py http://127.0.0.1:<port> [--flows land,extract] [--widths 1440] [--out <folder>]
+
+A re-check runs only the fixed flow and writes to its own folder (--out ux-audit/raw/recheck-<date>), so the first
+audit's screenshots stay. Two widths can run at the same time, each on its own copy of the app and its own --out.
 
 Run it ONLY against the fake-data copy (`scripts/e2e.py --serve`), never the real app on 8791: it creates a style
 and marks images. Writes ux-audit/screens/*.png and ux-audit/raw/*.json. Test images: ux-audit/.tools/test-images/.
 """
-import json, re, sys, time, traceback
+import argparse, json, re, sys, time, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,13 +16,20 @@ sys.path.insert(0, str(Path.home() / '.claude' / 'skills' / 'ux-audit' / 'script
 from capture_lib import Audit, slow_network   # noqa: E402
 from playwright.sync_api import sync_playwright   # noqa: E402
 
-URL = sys.argv[1].rstrip('/')
+args = argparse.ArgumentParser()
+args.add_argument('url')
+args.add_argument('--flows', default='')
+args.add_argument('--widths', default='1440,390')
+args.add_argument('--out', default=str(ROOT / 'ux-audit'))
+args = args.parse_args()
+URL = args.url.rstrip('/')
 assert ':8791' not in URL, 'never the real app'
-OUT = ROOT / 'ux-audit'
-IMG = OUT / '.tools' / 'test-images'
+OUT = Path(args.out).resolve()
+TOOLS = ROOT / 'ux-audit' / '.tools'
+IMG = TOOLS / 'test-images'
 B1 = '2026-01-01-quiet-meadow'
 WIDTHS = {1440: (1440, 900), 390: (390, 844)}
-a = Audit(out=OUT, axe=OUT / '.tools' / 'node_modules' / 'axe-core' / 'axe.min.js')
+a = Audit(out=OUT, axe=TOOLS / 'node_modules' / 'axe-core' / 'axe.min.js')
 extra = {'errors': [], 'tab_walks': {}, 'console': [], 'notes': [], 'blocked_clicks': []}
 
 
@@ -266,17 +276,23 @@ def sweep(page, w):
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    for w, (vw, vh) in WIDTHS.items():
+    flows = [f for f in (land, land_empty, land_error, land_slow, extract, extract_errors, rate, newrun, sweep)
+             if not args.flows or f.__name__ in args.flows.split(',')]
+    for w in (int(x) for x in args.widths.split(',')):
+        vw, vh = WIDTHS[w]
         ctx = browser.new_context(viewport={'width': vw, 'height': vh}, device_scale_factor=2,
                                   is_mobile=w < 768, has_touch=w < 768, color_scheme='dark')
         page = ctx.new_page()
         page.on('console', lambda m: extra['console'].append(f'{m.type}: {m.text}') if m.type == 'error' else None)
-        for f in (land, land_empty, land_error, land_slow, extract, extract_errors, rate, newrun, sweep):
+        for f in flows:
             print(f'{f.__name__} @ {w}', flush=True)
             f(page, w)
         ctx.close()
     browser.close()
 
+for step, flow_ in (('slow-network', 'land_slow'), ('forced-states', 'extract_errors')):
+    if flow_ in [f.__name__ for f in flows]:
+        a.step(step)
 a.save()
 (OUT / 'raw' / 'extra.json').write_text(json.dumps(extra, indent=1), encoding='utf-8')
 print('states', len(a.states), 'errors', len(extra['errors']))

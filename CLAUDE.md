@@ -44,17 +44,20 @@ messages. Images stay local (`generated/`, `taste/data/`), backed up by Google D
 - Files are the hand-off: images, `generated/codex/runs.csv`, `generated/codex/ratings.csv` (all git-ignored).
 
 ## UX review (Marc, 28 Dec 2026)
-"UX review" (or "UX review of my usage") in a Claude Code session here is the one start. Marc's part: say it, and
-pick A or B on a board. A friction he feels goes in the app as a Note for Claude, not a session.
+"UX review" (or "UX review of my usage") in a Claude Code session here is the one start. It is training for Marc's work
+as well as upkeep (Marc, 31 Dec 2026). His part: say it, name his own top 3, and pick A or B on a board. A friction
+he feels goes in the app as a Note for Claude, not a session.
 1. **Open work first:** build the open entries in `ux-audit/handoff/TO-CODE.md` (chosen designs) before new evidence.
 2. **Evidence:** `scripts/ux_report.py --json` (`--days N` if Marc names a period; link `generated/ux/report.html`)
    and his app notes (`scripts/notes.py`); name in chat the 1–3 flows worth a look.
-3. **Findings:** the `ux-audit` skill on those flows only, on a fake-data copy: `ux-audit/findings.json`, top-5
-   screenshots, an entry in `TO-CHAT.md`.
-4. **Design options:** Claude chat (Cowork or Design) makes the boards, Marc picks there, the chat answers in `TO-CODE.md`.
+3. **Findings:** first ask Marc for his own top 3 frictions in those flows, and wait. Then run the `ux-audit` skill on
+   those flows only, on a fake-data copy: `ux-audit/findings.json`, top-5 screenshots, an entry in `TO-CHAT.md`. Show
+   where his top 3 and the findings agree and differ.
+4. **Design options:** Claude chat (Cowork or Design) makes the boards, Marc picks there, the chat answers in `TO-CODE.md`
+   with a **Marc picked:** line. A recommendation is not a pick: if the line is missing, ask him before building.
 5. **Build:** the `new-feature` skill, one finding per run; set its mailbox entry to `done` with the commit.
-6. **Verify:** `new-feature`'s checks plus `ux-audit` again on that flow; add `"status": "closed"` and the commit to
-   the finding in `findings.json`.
+6. **Verify:** `new-feature`'s checks, then the capture and axe again on that flow (`ux-audit/run_audit.py --flows <flow>
+   --out ux-audit/raw/recheck-<date>`). Only then add `"status": "closed"`, the commit and a `recheck` line in `findings.json`.
 
 ## Codex runs
 - One attempt and one recovery per failure, then stop and report. Don't view each image: one contact sheet

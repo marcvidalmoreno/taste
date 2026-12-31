@@ -90,7 +90,10 @@
   "screen": "screens/newrun-3-started-1440.png",
   "location": "scripts/app.py:336",
   "why": "An empty item at the top of the main list reads as a broken or lost batch and costs a scan every visit.",
-  "fix": "Leave references/ out of list_batches (is_batch)."
+  "fix": "Leave references/ out of list_batches (is_batch).",
+  "status": "closed",
+  "commit": "436ba52",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Creating a style adds no \"References\" row to /api/batches or the Batches page (storage folders are left out in scripts/app.py). Full capture and axe rerun: nothing new on this flow."
  },
  {
   "id": "F-007",
@@ -103,7 +106,9 @@
   "screen": "screens/rate-1-grid-1440.png",
   "location": "app/js/grid.js:320",
   "why": "Voice-control users say what they see (\"click Quiet meadow 1\") and nothing responds; WCAG 2.5.3.",
-  "fix": "Start the aria-label with the visible caption, or drop it and let the caption name the link."
+  "fix": "Start the aria-label with the visible caption, or drop it and let the caption name the link.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. axe label-content-name-mismatch on 16 gallery tiles; a batch tile shows \"1 Quiet meadow GPT Image batch\" but is named \"1. Quiet meadow, batch\"."
  },
  {
   "id": "F-008",
@@ -116,7 +121,9 @@
   "screen": "screens/extract-5-missing-field-1440.png",
   "location": "app/js/newstyle.js:198",
   "why": "Cause and effect are in different regions (proximity), so a disabled button reads as broken rather than \"fill this in\".",
-  "fix": "Mark the empty field inline (\"Needed\") and keep the dialog footer sticky so button and hint stay in view."
+  "fix": "Mark the empty field inline (\"Needed\") and keep the dialog footer sticky so button and hint stay in view.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. With Description empty the field has no mark or aria-invalid; the footer with \"Needs a description\" is 1,144 px below it and out of view (footer position static)."
  },
  {
   "id": "F-009",
@@ -129,7 +136,9 @@
   "screen": "screens/rate-4-remix-1440.png",
   "location": "app/js/remix.js:114",
   "why": "Every option has the same weight, so a quick \"more like this\" becomes a form; decision time grows with option count (Hick).",
-  "fix": "Show the defaults as one sentence (\"3 images, close, Codex · change\") and open ideas and models on demand."
+  "fix": "Show the defaults as one sentence (\"3 images, close, Codex · change\") and open ideas and models on demand.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there, and larger: 55 controls in the Remix dialog, 43 in view at 1440 x 900 (about 48 on 28 Nov). \"More options\" hides two prompt settings only. Needs design boards."
  },
  {
   "id": "F-010",
@@ -142,7 +151,9 @@
   "screen": "screens/land-server-error-1440.png",
   "location": "app/js/batches.js:22",
   "why": "The home page is where every session starts; a dead end with no next step makes a short outage feel like lost data.",
-  "fix": "Say what happened and that the images are safe, offer Retry, keep the page heading."
+  "fix": "Say what happened and that the images are safe, offer Retry, keep the page heading.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. Forced 500: \"Could not load the batches.\" and the toast \"server error\"; no heading, no button."
  },
  {
   "id": "F-011",
@@ -155,7 +166,9 @@
   "screen": "screens/page-styles-1440.png",
   "location": "app/app.css:202",
   "why": "Dimming with opacity makes secondary text drop below legibility instead of just lower in the hierarchy; small text at 2.3–2.8:1 is effectively missing for many eyes.",
-  "fix": "Use one muted colour token that passes 4.5:1 (e.g. #9a9a9a) instead of opacity on text."
+  "fix": "Use one muted colour token that passes 4.5:1 (e.g. #9a9a9a) instead of opacity on text.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. Archived styles 2.29:1, viewer arrows 2.8:1, small counts in Styles 2.82:1 and in New run 3.76:1; filter counts still dimmed with opacity .75."
  },
  {
   "id": "F-012",
@@ -168,7 +181,9 @@
   "screen": "screens/extract-edge-too-many-odd-tiny-1440.png",
   "location": "app/js/newstyle.js:94",
   "why": "Codex can't read a look from 8 pixels; the person learns this only after a 30–60 s wait.",
-  "fix": "Note under the tile when the short side is under ~256 px or the ratio is past 1:6."
+  "fix": "Note under the tile when the short side is under ~256 px or the ratio is past 1:6.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. An 8 x 8 px and a 4000 x 200 px picture are added with no hint."
  },
  {
   "id": "F-013",
@@ -181,7 +196,9 @@
   "screen": "screens/extract-edge-too-many-odd-tiny-1440.png",
   "location": "app/js/newstyle.js:98",
   "why": "The person has to work out which file is missing.",
-  "fix": "\"Room for 3 more: added the first 3, left out <file name>.\""
+  "fix": "\"Room for 3 more: added the first 3, left out <file name>.\"",
+  "status": "partly fixed",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: partly fixed: the grammar is right (\"8 images at most: the first 6 added.\") and the limit is now 8, but the files left out are not named."
  },
  {
   "id": "F-014",
@@ -194,20 +211,24 @@
   "screen": "screens/newrun-1-form-fold-1440.png",
   "location": "scripts/codex_run.py:537",
   "why": "Paths and tool instructions are noise at the moment of deciding to spend allowance; the About page's principle is tech out of sight.",
-  "fix": "\"Allowance not known right now\" with a link to the details; drop the folder path or put it behind \"Where do images go?\"."
+  "fix": "\"Allowance not known right now\" with a link to the details; drop the folder path or put it behind \"Where do images go?\".",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. New run shows \"No usage reading found under ~/.codex/sessions; report usage as unknown.\" and the folder path generated/codex/<date>-<name>/."
  },
  {
   "id": "F-015",
   "title": "Minor ARIA misuse in dialogs and strips",
   "criterion": "a11y",
-  "severity": 1,
+  "severity": 2,
   "reach": 2,
-  "priority": 2,
+  "priority": 4,
   "evidence": "axe: aria-prohibited-attr on div[aria-label=\"Your references\"] (6 states, serious); aria-allowed-role, role=listitem on .similar-thumb anchors (50 nodes, minor).",
   "screen": "screens/extract-4-proposal-1440.png",
   "location": "app/js/newstyle.js:172",
   "why": "Screen readers ignore or misreport these names; low impact but cheap to fix.",
-  "fix": "role=\"group\" (or \"list\" with real items) on the strip; wrap thumbs in li or drop the role."
+  "fix": "role=\"group\" (or \"list\" with real items) on the strip; wrap thumbs in li or drop the role.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there. axe: aria-prohibited-attr on the reference strip (serious), role listitem on 8 \"More like this\" buttons (minor). Severity corrected from 1 to 2: the rubric sets at least 2 for a WCAG 2.1 AA failure (4.1.2); priority 2 -> 4."
  },
  {
   "id": "F-016",
@@ -220,7 +241,9 @@
   "screen": "screens/land-slow3g-first-paint-1440.png",
   "location": "app/index.html:12",
   "why": "Local use is fast, so impact is low; but an empty body with no placeholder reads as broken whenever the API is slow (large libraries).",
-  "fix": "A static \"Loading batches…\" line in #view in index.html, replaced on first render."
+  "fix": "A static \"Loading batches…\" line in #view in index.html, replaced on first render.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there, and slower: on Slow 3G the first paint is at 9.4 s and content at 25.2 s (8.9 and 17.3 s on 28 Nov), with an empty page body in between."
  },
  {
   "id": "F-017",
@@ -233,7 +256,9 @@
   "screen": "screens/land-batches-fold-1440.png",
   "location": "app/app.css:466",
   "why": "Near-identical values read as accidents and make hierarchy steps unclear; each new screen adds another.",
-  "fix": "Map to a small scale: 4 text sizes, 5 spacings, 2 radii, and colour tokens for every hex."
+  "fix": "Map to a small scale: 4 text sizes, 5 spacings, 2 radii, and colour tokens for every hex.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there, and growing (counted in the code): 183 hex literals in app.css, 50 distinct, 32 font sizes (121, 31 and 24 on 28 Nov)."
  },
  {
   "id": "F-018",
@@ -246,6 +271,8 @@
   "screen": "screens/newrun-1-form-fold-1440.png",
   "location": "app/app.css:384",
   "why": "Same function, different look breaks similarity: people re-learn which state is \"on\" on every screen.",
-  "fix": "One segmented control (single choice) and one chip (multi choice) with shared pressed styles."
+  "fix": "One segmented control (single choice) and one chip (multi choice) with shared pressed styles.",
+  "status": "open",
+  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there (read in the code): .filters, .rseg, .chips, .style-chip, .chip-btn and .rx-chip are still separate patterns."
  }
 ]
