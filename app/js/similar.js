@@ -35,7 +35,9 @@ export function similarRow(im, batch, hasStyle) {
       const ctl = new AbortController();
       inFlight?.abort(); inFlight = ctl;
       try {
-        cache.set(k, (await api(`similar/${encodeURIComponent(batch)}/${encodeURIComponent(im.name)}${sameStyle ? '/same' : ''}`, { signal: ctl.signal })).items);
+        const r = await api(`similar/${encodeURIComponent(batch)}/${encodeURIComponent(im.name)}${sameStyle ? '/same' : ''}`, { signal: ctl.signal });
+        if (r.gone) return;   // removed meanwhile: nothing to show, and not kept, so Undo reads it afresh
+        cache.set(k, r.items);
       } catch (err) {
         if (err.name === 'AbortError') return;
         // A server started before this feature existed doesn't know the route: say so once, quietly, no toast.

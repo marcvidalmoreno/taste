@@ -4,7 +4,7 @@ import re
 import types
 from pathlib import Path
 
-from conftest import B1, COPY, URL, api, go
+from conftest import B1, BASE, COPY, URL, api, go, post
 
 CONTRAST = """sel => {
   const rgb = s => (s.match(/[\\d.]+/g) || []).map(Number);
@@ -50,6 +50,23 @@ def test_more_like_this_leaves_out_an_image_removed_meanwhile(monkeypatch):
         update_index=lambda cache, items: measured.extend(k for k, _, _ in items) or {}, nearest=lambda *a: []))
     assert app.Handler.get_similar(page, B1, names[0]) == {'items': []}
     assert f'{B1}/{names[0]}' in measured and f'{B1}/gone-meanwhile' not in measured
+
+
+def test_asking_about_an_image_just_removed_is_not_an_error(page, watch):
+    """Remove takes the image while the large view still asks about it: 'gone', no error; after Undo it answers again."""
+    import shutil
+    name = 'quiet-meadow-92'
+    mine = BASE / B1 / f'{name}.png'
+    shutil.copy(BASE / B1 / 'quiet-meadow-4.png', mine)
+    try:
+        status, res = post(page, 'remove', {'batch': B1, 'name': name})
+        assert status == 200, res
+        assert api(page, f'similar/{B1}/{name}') == api(page, f'history/{B1}/{name}') == {'gone': True}
+        assert page.request.get(f'{URL}/api/similar/{B1}/never-was').status == 404
+        post(page, 'remove/undo', {'id': res['id']})
+        assert api(page, f'similar/{B1}/{name}')['items'] and api(page, f'history/{B1}/{name}')['steps']
+    finally:
+        mine.unlink(missing_ok=True)
 
 
 def test_tiles_are_named_by_what_they_show(page, watch):

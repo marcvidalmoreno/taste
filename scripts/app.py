@@ -584,6 +584,13 @@ def hold_root():
     return BASE / ('.removing-dry' if DRY_RUN else '.removing')
 
 
+def just_removed(batch, name):
+    """True while Remove holds this image for Undo. The large view may ask about an image just as it goes (31 Dec 2026):
+    that gets {'gone': True}, not an error; a name that never existed still gets a 404."""
+    folder = hold_root() / batch
+    return bool(name) and is_batch(batch) and folder.is_dir() and any((d / f'{name}.png').is_file() for d in folder.iterdir())
+
+
 def to_recycle_bin(paths):
     """Send files to the Windows Recycle Bin (SHFileOperationW with FOF_ALLOWUNDO; no dependency). Raises OSError when
     Windows says no. FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI: nothing is asked or shown."""
@@ -4687,6 +4694,8 @@ class Handler(BaseHTTPRequestHandler):
         mode 'same': only this image's style. Free: reads thumbnails, spends nothing."""
         from similar import update_index, nearest
         if not is_batch(batch) or name not in image_names(batch):
+            if just_removed(batch, name):
+                return {'gone': True}
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
         imgs = {f"{x['batch']}/{x['name']}": x for x in self.gallery_images()}
         me = f'{batch}/{name}'
@@ -4697,7 +4706,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 found.append((k, thumbnail(x['batch'], x['file']), x['mtime']))
             except OSError:   # removed since the list was read (31 Dec 2026: Delete right after opening gave a 500)
-                pass
+                if k == me:
+                    return {'gone': True}
         with LOCK_SIMILAR:
             vectors = update_index(BASE / '.look-index.json', found)
         allowed = {k for k, x in imgs.items() if x['style'] == imgs[me]['style']} if mode == 'same' else None
@@ -4817,6 +4827,8 @@ class Handler(BaseHTTPRequestHandler):
         change). A reference image Marc gave (a seed with no earlier image found) is the first step, with
         'given': True. Walks lineage() up from the batch; a loop or a missing batch ends the walk."""
         if not is_batch(batch) or name not in image_names(batch):
+            if just_removed(batch, name):
+                return {'gone': True}
             raise ApiError(404, f'no image "{name}" in batch "{batch}"')
         lin, steps, seen, cur = lineage(), [history_step(batch, f'{name}.png')], {batch}, batch
         while True:
