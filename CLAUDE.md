@@ -66,6 +66,8 @@ pick A or B on a board. A friction he feels goes in the app as a Note for Claude
 - `../taste-gallery` holds the public site (`docs/`) and a slimmed starter kit (`kit/`). The site syncs by itself
   (`scripts/gallery_sync.py`, from post-commit hooks and the app's Publish button); reinstall the hooks with
   `gallery_sync.py --install-hooks` if they go missing.
+- While live updates are on (`scripts/gallery_sync.py --switch on|off`), each sync also deploys `public/` to Vercel
+  with the CLI and reads the live site back; only images Marc published go there.
 - When `scripts/build_taste.py` or `scripts/pack.py` change, bring the same change to `taste-gallery/kit/scripts/`
   in the same session if it applies (a hook notes it in `generated/kit-update-needed.md`). The kit never holds
   Marc's styles.
