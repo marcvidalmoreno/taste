@@ -2226,16 +2226,24 @@ REMIX_MOVES = {
                 'part is visible at once, neatly arranged'),
     'vintage': ('Fake photography', 'Make it look like a found photograph: a faded 1970s film slide with soft grain, '
                 'shifted colours and worn edges, as if from an old archive'),
-    'illusion': ('Hidden image', 'Hide a second image in it: paths, shapes or shadows form one large spiral or figure '
-                 'that appears when you squint'),
-    'scale': ('Scale play', 'Play with scale: the whole scene fits inside a small everyday object such as a teacup, '
-              'a lightbulb or a jar'),
-    'material': ('Material swap', 'Swap the material: the main subject is made entirely of an unexpected material such '
-                 'as knitted wool, glass, clay, marble or inflatable plastic'),
+    # 31 Dec 2026, from the atlas's movements, all kept realistic: an idea such as "human in the loop" is turned into
+    # something the picture can show.
+    'latent': ('Latent-space motion', 'Show motion between two states: the main subject flows into something else across '
+               'the frame, every in-between stage visible in one continuous movement, with realistic light and materials'),
+    'photoreal': ('Photorealism', 'Make it photorealistic: a sharp modern photograph of a real place, with true materials, '
+                  'natural light and small believable flaws, and nothing that looks drawn or rendered'),
+    'medium': ('Model as medium', 'Let the model show how it sees: one ordinary thing is read as another (a crumpled cloth '
+               'seen as a stormy sea), convincing at first glance and clearly both things at once, in realistic light'),
+    'synth': ('Synthography', 'Make it a photograph of a moment that never happened: a candid documentary picture with lens '
+              'blur, grain and honest light, and one quiet detail that no camera could have caught'),
+    'neosurreal': ('Neo-surrealism', 'Make it a dream that looks real: one calm contradiction with its own logic (a sofa in '
+                   'the jungle), shown precisely and realistically, and never explained'),
+    'loop': ('Human in the loop', 'Show the human hand in the making: the scene is half finished on a real work table, with '
+             'pencil lines, corrections and rejected versions left beside the chosen one, photographed as it lies'),
+    'counter': ('The counter-current', 'Go against polish: keep one strict limit (two colours, one object or a single light), '
+                'few things, plain honest materials, and handwork or a mended flaw left visible'),
     'liminal': ('Liminal', 'Make it liminal: an empty, quiet, slightly uncanny place meant for people, with nobody '
                 'there, still light and an eerie nostalgia'),
-    'double': ('Double exposure', 'Double exposure: one large silhouette of the main subject, filled with another '
-               'scene such as a landscape, a forest or a city'),
     # One break only, small and unexplained: a second one, or a loud one, reads as chaos instead of a story.
     'dissonant': ('Dissonant figure', 'Add a dissonant figure: the whole scene shares one clear rhythm and one single '
                   'figure or object quietly breaks it (everyone runs and one person stands still, every window is dark '

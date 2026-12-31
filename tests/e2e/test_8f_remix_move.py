@@ -53,6 +53,45 @@ def test_remix_with_a_move(page, watch):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def test_the_new_moves_and_the_removed_ones(page, watch):
+    """31 Dec 2026: seven realistic moves in, four out. Each new one has its card and its sentence reaches the prompt; a
+    removed one still sent by an open page is ignored, not an error; an example picture shows on the Dissonant card."""
+    new = {'latent': 'Latent-space motion', 'photoreal': 'Photorealism', 'medium': 'Model as medium', 'synth': 'Synthography',
+           'neosurreal': 'Neo-surrealism', 'loop': 'Human in the loop', 'counter': 'The counter-current'}
+    gone = ('illusion', 'scale', 'material', 'double')
+    moves = {m['key']: m for m in api(page, 'moves')['moves']}
+    assert {k: moves[k]['name'] for k in new if k in moves} == new
+    assert not [k for k in gone if k in moves]
+    ask = {'batch': B1, 'file': 'quiet-meadow-4.png', 'close': 'balanced', 'n': 1}
+    for key in new:
+        status, plan = post(page, 'remix/plan', {**ask, 'move': key})
+        assert status == 200 and [k['key'] for k in plan['kinds']] == [key], (key, plan)
+        assert moves[key]['sentence'] in plan['kinds'][0]['prompt'], key
+    _, plain = post(page, 'remix/plan', {**ask, 'extra': 'more fog'})
+    for key in gone:
+        status, plan = post(page, 'remix/plan', {**ask, 'extra': 'more fog', 'move': key})
+        assert status == 200 and plan['kinds'][0]['prompt'] == plain['kinds'][0]['prompt'], key
+
+    folder = BASE / '2026-01-05-moves'
+    folder.mkdir(exist_ok=True)
+    shutil.copy(BASE / B1 / 'quiet-meadow-4.png', folder / 'dissonant-quiet-meadow.png')
+    try:
+        go(page, f'/b/{B1}/quiet-meadow-4')
+        page.wait_for_selector('dialog[open]')
+        # Counts saved for a removed move before this change must not break the row or bring its card back.
+        page.evaluate("localStorage.setItem('taste-remix-moves', JSON.stringify({double: 9, counter: 1}))")
+        page.keyboard.press('r')
+        page.wait_for_selector(f'{DLG} button.make')
+        cards = page.locator(f'{DLG} button.rx-move')
+        assert cards.count() == len(moves)
+        assert 'The counter-current' in cards.first.inner_text(), 'the most picked move comes first'
+        assert page.locator(f'{DLG} button.rx-move[data-focus="move-dissonant"] img').count() == 1
+        watch.assert_clean('the new moves')
+    finally:
+        page.evaluate("localStorage.removeItem('taste-remix-moves')")
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def test_the_dissonant_figure_move(page, watch):
     """29 Dec 2026: one element breaks the rhythm the rest of the scene shares. Its card is in the row, and its
     sentence reaches the prompt, after which the changes and your words still count."""
