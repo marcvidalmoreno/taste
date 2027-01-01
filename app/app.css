@@ -124,6 +124,20 @@ input.title-input { font: inherit; font-weight: inherit; width: min(32rem, 100%)
                             border: 0; color: var(--pico-muted-color, #999); }
 .toast button.toast-close:hover, .toast button.toast-close:focus-visible { color: inherit; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+/* The one tooltip (js/tooltip.js, 1 Jan 2027): Bootstrap's look, black with white text and an arrow. The thin edge
+   keeps it apart from a page this dark. It never takes the pointer, so it can't block the button beside it. */
+#tooltip { position: fixed; inset: 0 auto auto 0; margin: 0; padding: .3rem .6rem; width: max-content; max-width: min(18rem, calc(100vw - 16px));
+           overflow: visible; pointer-events: none; background: #000; color: #fff; border: 1px solid #555; border-radius: .375rem;
+           font-size: .875rem; font-weight: 400; line-height: 1.45; text-align: center; white-space: pre-line; overflow-wrap: anywhere;
+           opacity: 0; transition: opacity .15s; }
+#tooltip.on { opacity: 1; }
+/* Pico takes the mouse off a disabled button; with a hint it must be reachable, since the hint says why it is off. */
+button:disabled[title]:not(.nav) { pointer-events: auto; cursor: not-allowed; }
+.tip-arrow { position: absolute; bottom: -5px; width: 8px; height: 8px; background: #000; transform: rotate(45deg);
+             border: solid #555; border-width: 0 1px 1px 0; }
+#tooltip[data-side=bottom] .tip-arrow { bottom: auto; top: -5px; border-width: 1px 0 0 1px; }
+#tooltip[data-side=left] .tip-arrow { bottom: auto; right: -5px; border-width: 1px 1px 0 0; }
+#tooltip[data-side=right] .tip-arrow { bottom: auto; left: -5px; border-width: 0 0 1px 1px; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 
 /* 5. One batch: head, filters, grid ------------------------------------------------------------- */
