@@ -8,6 +8,8 @@
 // pictures join the style's reference images. Words are optional then. Undo takes the pictures out again.
 // Widen (28 Dec 2026, the default with pictures): nothing in the style is rewritten, Codex only adds lines, each with its
 // own tick; the palette stays. "Move it towards them" is the shift above.
+// Edit (1 Jan 2027): every proposed field, and every added line, can be reworded before Apply. The style's page edits its
+// whole recipe with the same fields (wordsField, recipeProblem below).
 import { api, styles, archivedStyles, refreshStyles } from './api.js';
 import { shrink, readPicture, pictureNote, toastLeftOut } from './newstyle.js';
 import { wordDiff } from './remix.js';
@@ -31,7 +33,7 @@ export async function openStyleEdit(ctx) {
     return showError(new Error(off ? `${off.name} is switched off. Switch it on in Styles to change it.` : 'This image has no style on record.'));
   }
   const st = { step: 1, change: '', busy: 0, proposal: null, how: 'codex', words: 'prefer', skip: new Set(), images: [], useThis: false, shown: [],
-    mode: 'widen', skipLines: new Set() };
+    mode: 'widen', skipLines: new Set(), editing: new Set(), codex: null };   // editing: fields and lines open as text; codex: the proposal as it came
   const body = h('div');
   const foot = h('footer');
   let mainBtn;
@@ -56,7 +58,7 @@ export async function openStyleEdit(ctx) {
     body.replaceChildren(...(st.step === 1 ? stepOne() : stepTwo()).filter(Boolean));
     foot.replaceChildren(...(st.step === 1 ? footOne() : footTwo()).filter(Boolean));
     const el = focus && dlg.querySelector(focus);
-    if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); }
+    if (el) { el.focus(); if (el.tagName === 'TEXTAREA') el.setSelectionRange(el.value.length, el.value.length); }
   }
 
   // ------------------------------------------------------------ step 1: what should change
@@ -162,6 +164,8 @@ export async function openStyleEdit(ctx) {
       st.shown = images;
       st.skip = new Set();
       st.skipLines = new Set();
+      st.editing = new Set();
+      st.codex = structuredClone({ changes: st.proposal.changes || {}, added: st.proposal.added || {} });
       st.step = 2;
     } catch (err) {
       showError(err);
@@ -187,12 +191,12 @@ export async function openStyleEdit(ctx) {
     }
     if (st.proposal.added) {   // widen: today's value first, then the ticked lines
       return Object.fromEntries(Object.entries(st.proposal.added).map(([k, lines]) => {
-        const keep = lines.filter((_, i) => !st.skipLines.has(`${k}:${i}`));
+        const keep = lines.filter((x, i) => x && !st.skipLines.has(`${k}:${i}`));   // a line edited to nothing is left out
         const now = st.proposal.before[k];
         return [k, keep, typeof now === 'string' ? joinText(now, keep) : [...(now || []), ...keep]];
       }).filter(([, keep]) => keep.length).map(([k, , v]) => [k, v]));
     }
-    return Object.fromEntries(Object.entries(st.proposal.changes).filter(([k]) => !st.skip.has(k)));
+    return Object.fromEntries(Object.entries(st.proposal.changes).filter(([k, v]) => !st.skip.has(k) && !sameWords(v, st.proposal.before[k])));
   }
 
   function stepTwo() {
@@ -212,8 +216,8 @@ export async function openStyleEdit(ctx) {
       st.how === 'pictures' && h('div', { class: 'ref-strip', role: 'group', 'aria-label': 'Your pictures' }, st.shown.map((src) => h('img', { src, alt: '' }))),
       st.how === 'pictures' && h('p', { class: 'muted small' }, `${plural(st.shown.length, 'picture')} will join ${s.name}'s reference images. Undo takes them out again.`),
       p.summary && h('p', { class: 'remix-summary' }, h('strong', {}, 'Codex: '), p.summary, p.dry_run ? '' : h('span', { class: 'muted' }, ` · ${p.seconds} s`)),
-      h('p', { class: 'muted small' }, p.added ? 'Nothing is removed. Untick a line you don\'t want.'
-        : 'Added words marked, removed ones struck through. Untick a field to leave it as it is.'),
+      h('p', { class: 'muted small' }, p.added ? 'Nothing is removed. Untick a line you don\'t want, or edit its words.'
+        : 'Added words marked, removed ones struck through. Untick a field to leave it as it is, or edit its words.'),
       ...(p.added ? Object.entries(p.added).map(([k, lines]) => fieldAdds(k, p.before[k], lines)) : []),
       ...Object.entries(p.changes || {}).map(([k, v]) => fieldDiff(k, p.before[k], v, true)),
     ];
@@ -229,26 +233,54 @@ export async function openStyleEdit(ctx) {
         h('ul', {}, kept.map((x) => h('li', {}, x)))),
       lines.map((x, i) => {
         const id = `${k}:${i}`;
-        return h('label', { class: 'nr-check se-line' }, h('input', { type: 'checkbox', checked: !st.skipLines.has(id), 'data-line': id,
-          onChange: (e) => { e.target.checked ? st.skipLines.delete(id) : st.skipLines.add(id); mainBtn.disabled = !Object.keys(changes()).length; } }), h('span', {}, x));
+        const on = !st.skipLines.has(id), open = on && st.editing.has(id), area = `se-edit-${k}-${i}`;
+        const tick = h('input', { type: 'checkbox', checked: on, 'data-line': id, 'aria-label': open ? `Keep this line in ${fieldLabel(k)}` : null,
+          onChange: (e) => { e.target.checked ? st.skipLines.delete(id) : st.skipLines.add(id); draw(`[data-line="${id}"]`); } });
+        return h('div', { class: 'se-line-row' },
+          h('label', { class: 'nr-check se-line' }, tick, !open && h('span', { class: x ? '' : 'muted' }, x || 'Empty: left out')),
+          open && h('textarea', { id: area, rows: 1, maxlength: LINE_MAX, 'aria-label': `New line in ${fieldLabel(k)}`,
+            onInput: (e) => { lines[i] = oneLine(e.target.value); drawApply(); } }, x),
+          on && editButtons(id, `${fieldLabel(k)}, line ${i + 1}`, area, x !== st.codex.added[k][i], () => { lines[i] = st.codex.added[k][i]; }));
       }));
   }
 
+  // Edit opens the words as text, Done shows them marked again; once they differ from Codex's, one click brings those back.
+  function editButtons(id, name, area, edited, reset) {
+    const open = st.editing.has(id), sel = `[data-edit="${id}"]`;
+    return h('span', { class: 'se-edit' },
+      edited && !open && h('button', { type: 'button', class: 'ghost small', 'data-reset': id, title: 'Put back what Codex wrote', 'aria-label': `Undo my edit: ${name}`,
+        onClick: () => { reset(); draw(sel); } }, 'Undo my edit'),
+      h('button', { type: 'button', class: 'ghost small', 'data-edit': id, 'aria-label': `${open ? 'Done' : 'Edit'}: ${name}`,
+        onClick: () => { if (open) st.editing.delete(id); else st.editing.add(id); draw(open ? sel : '#' + area); } }, open ? 'Done' : 'Edit'));
+  }
+
+  function drawApply() {   // Apply waits while nothing would change, or a field could not be saved; the footer says which
+    const c = changes(), problem = recipeProblem(c);
+    mainBtn.disabled = !Object.keys(c).length || !!problem;
+    hint.textContent = problem;
+  }
+
   function fieldDiff(k, before, after, tickable) {
-    const on = !st.skip.has(k);
+    const on = !st.skip.has(k), can = tickable && on && k !== 'palette', open = can && st.editing.has(k);
     return h('section', { class: 'field-diff' + (on ? '' : ' is-off') },
       h('div', { class: 'field-head' },
         tickable ? h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', checked: on, 'data-field': k,
-          onChange: (e) => { e.target.checked ? st.skip.delete(k) : st.skip.add(k); draw(); } }), h('strong', {}, fieldLabel(k)),
+          onChange: (e) => { e.target.checked ? st.skip.delete(k) : st.skip.add(k); draw(`[data-field="${k}"]`); } }), h('strong', {}, fieldLabel(k)),
           k === 'palette' && h('span', { class: 'muted small' }, ' · about 60% of the way towards the pictures'))
-          : h('strong', {}, fieldLabel(k))),
-      changeDiff(k, before, after));
+          : h('strong', {}, fieldLabel(k)),
+        can && editButtons(k, fieldLabel(k), `se-edit-${k}`, !sameWords(after, st.codex.changes[k]), () => { st.proposal.changes[k] = structuredClone(st.codex.changes[k]); })),
+      open ? wordsField(k, `se-edit-${k}`, after, before, (v) => { st.proposal.changes[k] = v; drawApply(); })
+        : sameWords(after, before) ? h('p', { class: 'muted small' }, 'As it is today: nothing changes here.') : changeDiff(k, before, after));
   }
 
+  let hint;
+
   function footTwo() {
-    mainBtn = h('button', { onClick: apply, disabled: !Object.keys(changes()).length }, 'Apply to the style');
+    mainBtn = h('button', { onClick: apply }, 'Apply to the style');
+    hint = h('span', { class: 'muted small se-hint', role: 'status' });
+    drawApply();
     return [h('button', { class: 'secondary', onClick: () => { st.step = 1; draw('#se-change'); } }, '← Back'),
-      h('span', { class: 'spacer' }), mainBtn];
+      h('span', { class: 'spacer' }), hint, mainBtn];
   }
 
   async function apply() {
@@ -268,6 +300,39 @@ export async function openStyleEdit(ctx) {
       showError(err);
     }
   }
+}
+
+// ------------------------------------------------------------ a field's words as text (1 Jan 2027), here and on the style's page
+
+const NL = String.fromCharCode(10);
+const LINE_MAX = 600, TEXT_MAX = 1200;   // LINE_MAX and check_changes in app.py
+const MAY_BE_EMPTY = ['prefer', 'subjects'];
+const oneLine = (v) => v.trim().replace(/\s+/g, ' ');
+export const sameWords = (a, b) => JSON.stringify(a?.length ? a : null) === JSON.stringify(b?.length ? b : null);
+
+// A text box for one field (a list: one line is one option), with the changed words marked under it as you type.
+// onChange gets the value as the style file keeps it: one text, or a list without empty lines.
+export function wordsField(k, id, value, before, onChange) {
+  const list = Array.isArray(value), box = h('div', { class: 'words-diff' }), note = list && h('p', { class: 'muted small words-note' });
+  const mark = (v) => {
+    box.replaceChildren(...(sameWords(v, before) ? [] : [diffValue(before, v)]));
+    for (const li of box.querySelectorAll('li:not(:has(ins, del))')) li.remove();   // the whole list is in the box above: only what changes
+    if (list) note.textContent = `${plural(v.length, 'option')}, one per line`;   // long lines wrap: the count says where one ends
+  };
+  mark(value);
+  return [h('textarea', { id, class: 'words-field', rows: list ? Math.min(8, Math.max(2, value.length)) : 2, maxlength: list ? null : TEXT_MAX, 'aria-label': fieldLabel(k),
+    onInput: (e) => { const v = list ? e.target.value.split(NL).map(oneLine).filter(Boolean) : oneLine(e.target.value); mark(v); onChange(v); } },
+    list ? value.join(NL) : value || ''),
+  note, box];
+}
+
+// Why these changes can't be saved yet, in words for the footer; '' when they can. The server checks again.
+export function recipeProblem(changes) {
+  for (const [k, v] of Object.entries(changes)) {
+    if (!v?.length && !MAY_BE_EMPTY.includes(k)) return `${fieldLabel(k)} can't be empty`;
+    if (k !== 'palette' && Array.isArray(v) && v.some((x) => x.length > LINE_MAX)) return `${fieldLabel(k)}: a line is over ${LINE_MAX} characters`;
+  }
+  return '';
 }
 
 // One more sentence (or phrase) at the end of a text field.

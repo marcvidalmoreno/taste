@@ -8,7 +8,7 @@ import { api, allStyles, refreshStyles } from './api.js';
 import { h, thumbUrl, batchTitle, batchHref, shortDate, plural, toast, showError } from './ui.js';
 import { loadGallery, openLarge, galleryHref } from './gallery.js';
 import { openNote } from './notes.js';
-import { FIELDS, fieldLabel, diffValue, openStyleEdit, undoEdit } from './styleedit.js';
+import { FIELDS, fieldLabel, diffValue, openStyleEdit, undoEdit, wordsField, recipeProblem, sameWords } from './styleedit.js';
 import { openFork } from './forkstyle.js';
 import { openMerge } from './mergestyle.js';
 import { setKept } from './marks.js';
@@ -22,6 +22,7 @@ const KIND = { created: 'Created', fork: 'Forked from', 'fork-out': 'Forked into
 const CREATION = { created: 'new', fork: 'fork', merge: 'merge' };   // undoing one of these takes the whole style away
 const SHOWN = { examples: 8, up: 6, down: 2, alone: 8, almost: 4, versions: 3, runs: 5 };
 const allOpen = new Set();   // styles whose examples are all shown: the star is the way to take one out
+const drafts = new Map();    // style -> {base, words}: a recipe being edited; it outlives a redraw and a look at another page
 let turn = 0;                // the newest draw wins: an older one that lands late is dropped
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -261,6 +262,7 @@ function stylePage(key, s, stale, viewing) {
   // ---- recipe: as it is now, or as it was in the version being looked at
   function drawRecipe() {
     const v = seen()?.version, now = d?.recipe || s, r = v ? v.recipe : now;
+    if (!v && on && drafts.has(key)) return drawEditor(now);
     const has = (x) => x != null && x.length > 0;
     const body = (x) => (Array.isArray(x) ? h('ul', {}, x.map((t) => h('li', {}, t))) : h('p', {}, x));
     const fields = Object.entries(FIELDS).filter(([k]) => has(r[k]) || (v && has(now[k]))).map(([k, label]) => {
@@ -273,7 +275,55 @@ function stylePage(key, s, stale, viewing) {
     const full = v ? r : { ...s, ...r, palette: d?.palette || s.palette, palettes: s.palettes };
     const copy = h('button', { type: 'button', class: 'btn sp-copy', onClick: () => copyPrompt(full),
       title: 'One text to paste into ChatGPT or Gemini: write your subject where it says so' }, 'Copy prompt');
-    recipe.replaceChildren(h('div', { class: 'sp-recipe-head' }, h('h2', {}, 'Recipe'), fields.length > 0 && copy), fields.length ? h('div', { class: 'sp-fields' }, fields) : h('p', { class: 'muted' }, 'No recipe on record.'));
+    const edit = !v && h('button', { type: 'button', class: 'btn sp-edit', disabled: !on, title: on ? 'Change the words yourself, here' : 'Switch the style on first',
+      onClick: () => { drafts.set(key, { base: wordsOf(now), words: wordsOf(now) }); drawRecipe(); recipe.querySelector('textarea').focus({ preventScroll: true }); } }, 'Edit');
+    recipe.replaceChildren(h('div', { class: 'sp-recipe-head' }, h('h2', {}, 'Recipe'), fields.length > 0 && copy, edit), fields.length ? h('div', { class: 'sp-fields' }, fields) : h('p', { class: 'muted' }, 'No recipe on record.'));
+  }
+
+  // Edit the recipe in place (1 Jan 2027): every field as text, saved together as one version with Undo. The colours are not
+  // words: they change with pictures ("Change this style…").
+  function wordsOf(r) { return Object.fromEntries(Object.keys(FIELDS).map((k) => [k, structuredClone(r[k] ?? (k === 'prefer' ? [] : null))]).filter(([, x]) => x != null)); }
+  function drawEditor(r) {
+    const draft = drafts.get(key), now = wordsOf(r);
+    if (recipe.querySelector('.sp-editor') && same(draft.base, now)) return;   // the history landing must not take the cursor away
+    for (const k of Object.keys(now)) if (same(draft.words[k], draft.base[k])) draft.words[k] = structuredClone(now[k]);   // changed elsewhere meanwhile: untouched fields follow
+    draft.base = now;
+    const edited = () => Object.fromEntries(Object.entries(draft.words).filter(([k, x]) => !sameWords(x, now[k])));
+    const hint = h('span', { class: 'muted', role: 'status' });
+    const save = h('button', { type: 'button', class: 'btn main', onClick: () => saveWords(edited(), save) }, 'Save');
+    const check = () => {
+      const c = edited(), keys = Object.keys(c), problem = recipeProblem(c);
+      save.disabled = !keys.length || !!problem;
+      hint.textContent = problem || (keys.length ? `Changes ${words(keys.map(fieldLabel))}` : 'Nothing changed yet');
+    };
+    const cancel = () => {
+      const lost = Object.keys(edited()).length > 0;
+      drafts.delete(key);
+      drawRecipe();
+      recipe.querySelector('.sp-edit').focus({ preventScroll: true });
+      if (lost) toast('Your edits were dropped.', { action: 'Undo', timeout: 12000, onAction: () => { drafts.set(key, draft); if (styleOnScreen() === key) redo(); } });
+    };
+    const editor = h('div', { class: 'sp-editor', onKeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !save.disabled) { e.preventDefault(); save.click(); } } },
+      Object.keys(FIELDS).filter((k) => k in now).map((k) => h('div', { class: 'sp-field' }, h('h3', {}, fieldLabel(k)),
+        wordsField(k, `sp-edit-${k}`, draft.words[k], now[k], (x) => { draft.words[k] = x; check(); }))),
+      h('div', { class: 'sp-editor-foot' }, hint, h('button', { type: 'button', class: 'btn', onClick: cancel }, 'Cancel'), save));
+    recipe.replaceChildren(h('div', { class: 'sp-recipe-head' }, h('h2', {}, 'Recipe')), editor);
+    check();
+  }
+  async function saveWords(changes, btn) {
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      const rec = await api('style/apply', { method: 'POST', body: { style: key, changes, change: 'Edited by hand', summary: '', how: 'words' } });
+      drafts.delete(key);
+      await refreshStyles();
+      toast(`${s.name} updated: the next images use it.`, { action: 'Undo', timeout: 12000, onAction: () => undoEdit(rec, () => redo()) });
+      redo();
+    } catch (err) {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      showError(err);
+    }
   }
 
   async function copyPrompt(r) {

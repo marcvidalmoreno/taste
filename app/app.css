@@ -709,6 +709,15 @@ dialog.style-edit article { max-width: 46rem; }
 .field-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .35rem; }
 .field-head .nr-check { margin: 0; }
 .field-diff .prompt { margin: 0; background: none; padding: 0; }
+/* A field's words as text, in the dialog and on the style's page (1 Jan 2027): the box grows with what is in it */
+.field-head .se-edit { margin-left: auto; }
+.se-edit { display: inline-flex; gap: .25rem; flex: none; }
+.se-edit button { margin: 0; width: auto; }
+.se-line-row { display: flex; align-items: flex-start; gap: .5rem; }
+.se-line-row .se-line { flex: 0 1 auto; } .se-line-row > .se-edit { margin-left: auto; }
+.se-line-row textarea, textarea.words-field { flex: 1; min-width: 0; margin: 0; font-size: .9rem; line-height: 1.5; field-sizing: content; }
+.words-note { margin: .2rem 0 0; }
+.words-diff:not(:empty) { margin-top: .5rem; padding-left: .8rem; border-left: 2px solid var(--line); }
 .diff-list { padding-left: 1.1rem; margin: 0; }
 .diff-list li { list-style: disc; margin-bottom: .2rem; }
 .facts-mini { display: grid; grid-template-columns: 7rem 1fr; gap: .3rem 1rem; margin: .5rem 0 0; }
@@ -1227,6 +1236,11 @@ main:has(> .style-page) { padding-top: 12px; }
 .style-page .sp-field :is(p, li) { font-size: .93rem; line-height: 1.55; }
 .style-page .sp-field li + li { margin-top: 2px; }
 .style-page .sp-field .prompt { padding: 0; background: none; color: inherit; font-family: inherit; }
+.sp-editor { max-width: 46rem; padding-top: 12px; }
+.sp-editor .sp-field { scroll-margin: calc(var(--topbar-h, 3.4rem) + 16px) 0 88px; }
+.style-page .sp-editor .words-note { font-size: .87rem; }
+.sp-editor-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; background: var(--pico-background-color); border-top: 1px solid var(--line); }
+.sp-editor-foot > span { flex: 1 1 10rem; }
 .sp-tag { margin-left: 6px; padding: 1px 8px; border: 1px solid var(--pico-muted-color); border-radius: 10px; font-size: .87rem; color: var(--text); white-space: nowrap; }
 .sp-tag.quiet { border-color: #3a3a3a; color: var(--pico-muted-color); }
 .style-page .leaning { margin-top: 16px; border-top: 1px solid var(--line); font-size: .93rem; }

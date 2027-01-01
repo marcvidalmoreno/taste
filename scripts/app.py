@@ -2818,6 +2818,9 @@ FIELD_NAMES = {'name': 'Name', 'palette': 'Palette', 'palettes': 'Palettes', 'de
                'mood': 'Mood', 'texture_detail': 'Detail', 'prefer': 'Lean towards', 'avoid': 'Avoid', 'subjects': 'Subjects'}
 
 
+LINE_MAX = 600   # one line of a list (300 until 1 Jan 2027: a longer line of today was cut when another line of its list changed)
+
+
 def check_changes(style, changes, pictures=False):
     """Only known fields, same type as now (a list stays a list of short phrases), something really different.
     pictures: the edit came from pictures, so the palette may change too; palettes[0] then follows it (never taken
@@ -2839,7 +2842,7 @@ def check_changes(style, changes, pictures=False):
         if k not in EDITABLE:
             raise ApiError(400, f'"{k}" cannot be edited here')
         if isinstance(v, list):
-            v = [clean(x, 300) for x in v if clean(x, 300)]
+            v = [clean(x, LINE_MAX) for x in v if clean(x, LINE_MAX)]
             if k in now and isinstance(now[k], str) and k != 'texture_detail':
                 raise ApiError(400, f'"{k}" must stay one text')
         elif isinstance(v, str):
