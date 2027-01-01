@@ -1019,8 +1019,7 @@ dialog.remix .rx-costs { margin-top: .6rem; } dialog.remix .rx-costs p { margin:
 dialog.remix .rx-body > .meters { margin-top: 1rem; }
 dialog.remix > article > footer { display: flex; gap: 1.25rem; align-items: center; text-align: left; }
 dialog.remix .rx-sum { flex: 1; min-width: 0; }
-dialog.remix .rx-will { margin: 0; font-size: .9rem; line-height: 1.4; }
-dialog.remix .rx-cost { margin: .15rem 0 0; font-size: .83rem; line-height: 1.4; color: #b4b4b4; } dialog.remix .rx-cost p { margin: 0; font-size: inherit; color: inherit; } dialog.remix .rx-cost p.over { color: #d9a53a; }
+dialog.remix .rx-cost { margin: 0; font-size: .83rem; line-height: 1.4; color: #b4b4b4; } dialog.remix .rx-cost p { margin: 0; font-size: inherit; color: inherit; } dialog.remix .rx-cost p.over { color: #d9a53a; }
 dialog.remix .rx-btns { flex: none; display: flex; gap: .5rem; } dialog.remix .rx-btns button { min-height: 44px; }
 dialog.remix [role=group] > * { flex: 0 0 auto; }
 /* Pico stretches a group and rings all of it when one button has the focus: here the button itself carries the ring. */

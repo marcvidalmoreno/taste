@@ -52,10 +52,11 @@ def test_remix_with_a_move(page, watch):
         page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')
         assert page.get_attribute(f'{DLG} button.rx-move[data-focus="move-ordered"]', 'aria-pressed') == 'true'
         assert page.get_attribute(f'{DLG} [data-focus="close-close"]', 'aria-pressed') == 'true', 'the level stays'
-        assert 'Ordered view' in page.inner_text(ROW) and 'with Ordered view' in page.inner_text(f'{DLG} .rx-will')
         assert page.evaluate("document.activeElement.dataset.focus") == 'move-ordered', 'the focus stays on the card'
         page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')   # take it off
-        assert 'None' in page.inner_text(ROW) and 'Ordered view' not in page.inner_text(f'{DLG} .rx-will')
+        page.click(ROW)
+        assert 'None' in page.inner_text(ROW), 'folded: nothing picked'
+        page.click(ROW)
 
         page.click(f'{DLG} button.rx-move[data-focus="move-vintage"]')
         page.click(f'{DLG} button.make')
@@ -126,7 +127,8 @@ def test_the_dissonant_figure_move(page, watch):
     assert 'Dissonant figure' in page.inner_text(card)
     page.click(card)
     assert page.get_attribute(card, 'aria-pressed') == 'true'
-    assert 'Dissonant figure' in page.inner_text(f'{DLG} .rx-will')
+    page.click(ROW)
+    assert 'Dissonant figure' in page.inner_text(ROW), 'folded: the row says the move'
     watch.assert_clean('the dissonant figure move')
 
 

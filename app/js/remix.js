@@ -1,6 +1,6 @@
 // Remix (25 Nov 2026; calmer since 1 Jan 2027, UX review F-009): more images from one image, in its own style.
 // Two choices in front: how close (one level or several: the count is made for each), how many. The rest waits in four folded rows that say their current value (what
-// changes, move, words and ideas, made with), one open at a time; the footer says in a line what Make will do and cost.
+// changes, move, words and ideas, made with), one open at a time (an open row shows no value: its panel does); the footer says what it costs.
 // Template prompts, nothing spent before Make. "Words and ideas" also holds: read and edit the prompts first (Codex
 // writes them, ~15 s each), or write them yourself. Palette and light are in Adjust (large view), not here.
 // wordDiff is also used by the style editor.
@@ -9,7 +9,7 @@ import { allowance, allowanceUnknown, meter, imageWarning, localSeconds, COST, M
 import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
 
-const AXES = { subject: ['Scene', 'a new scene'], composition: ['Framing', 'a new framing'] };   // the keys are the server's
+const AXES = { subject: 'Scene', composition: 'Framing' };   // the keys are the server's
 // Ideas: one flat list (1 Jan 2027). A few at random each time the window opens, all of them behind "See more".
 const IDEAS = [...new Set([
   'at night', 'warmer light', 'golden hour', 'blue hour', 'at dawn', 'midday sun', 'overcast, soft light', 'backlit', 'rim light',
@@ -93,7 +93,6 @@ export async function openRemix(src) {
   const dlg = h('dialog', { class: 'variations remix' });
   const body = h('div', { class: 'rx-body' });
   const foot = h('footer');
-  const will = h('p', { class: 'rx-will', 'aria-live': 'polite' });   // one node for the whole dialog: read out only when its words change
   dlg.append(h('article', {},
     h('header', { class: 'var-head' },
       h('img', { src: thumbUrl(src.batch, src.file), alt: '' }),
@@ -117,7 +116,6 @@ export async function openRemix(src) {
   const only = (c) => st.close.length === 1 && st.close[0] === c;
   const perSet = () => st.n * st.close.length;
   const axes = () => Object.keys(AXES).filter((a) => st.axes.includes(a));
-  const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
   // ------------------------------------------------------------ the form
   function draw(focus) {
@@ -147,8 +145,11 @@ export async function openRemix(src) {
       windowMeters(),
     ].filter(Boolean));
     drawFootOne();
-    if (focus) body.querySelector(focus)?.focus();
-    else if (keep) { const t = body.querySelector('#rx-extra'); t.focus(); t.setSelectionRange(...keep); }
+    if (focus) {
+      const t = body.querySelector(focus);
+      t?.focus();
+      if (t?.id === 'rx-extra') t.setSelectionRange(t.value.length, t.value.length);   // go on after the words already there
+    } else if (keep) { const t = body.querySelector('#rx-extra'); t.focus(); t.setSelectionRange(...keep); }
   }
 
   // One choice out of a few, side by side. items: [focus key, label, on, set]
@@ -156,19 +157,20 @@ export async function openRemix(src) {
     type: 'button', 'aria-pressed': String(on), 'data-focus': key, onClick: () => { set(); draw(`[data-focus="${key}"]`); } }, label)));
 
   // A folded row: its name and its value now. Opening one closes the other, so there is one thing to look at.
+  // An open row leaves its value out (the panel under it says the same), and Words opens ready to type.
   function fold(key, name, value, panel) {
     const open = st.open === key;
     return h('div', { class: 'rx-fold' },
       h('button', { type: 'button', class: 'rx-fold-head', 'aria-expanded': String(open), 'aria-controls': open ? `rx-p-${key}` : null, 'data-focus': `row-${key}`,
-        onClick: () => { st.open = open ? '' : key; draw(`[data-focus="row-${key}"]`); body.querySelector('.rx-fold-body')?.parentElement.scrollIntoView({ block: 'nearest' }); } },
-      h('span', { class: 'rx-fold-name' }, name), h('span', { class: 'rx-fold-value' }, value), h('span', { class: 'rx-fold-mark', 'aria-hidden': 'true' })),
+        onClick: () => { st.open = open ? '' : key; draw(!open && key === 'words' ? '#rx-extra' : `[data-focus="row-${key}"]`); body.querySelector('.rx-fold-body')?.parentElement.scrollIntoView({ block: 'nearest' }); } },
+      h('span', { class: 'rx-fold-name' }, name), h('span', { class: 'rx-fold-value' }, open ? '' : value), h('span', { class: 'rx-fold-mark', 'aria-hidden': 'true' })),
       open && h('div', { class: 'rx-fold-body', id: `rx-p-${key}` }, panel()));
   }
 
   // ------------------------------------------------------------ what changes
   const idle = () => !st.axes.length && !st.extra.trim() && !st.move;   // nothing picked anywhere
   function changeValue() {
-    const names = axes().map((a) => AXES[a][0]);
+    const names = axes().map((a) => AXES[a]);
     if (names.length > 1) return st.combo === 'together' ? 'Scene and framing, together' : 'Scene and framing, in turn';
     if (names.length) return names[0];
     if (only('wild')) return 'One bold turn in each image';
@@ -178,7 +180,7 @@ export async function openRemix(src) {
   function changePanel() {
     const two = st.axes.length > 1;
     return [
-      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'What changes' }, Object.entries(AXES).map(([a, [label]]) => h('button', {
+      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'What changes' }, Object.entries(AXES).map(([a, label]) => h('button', {
         type: 'button', class: 'rx-chip', 'aria-pressed': String(st.axes.includes(a)), 'data-focus': `axis-${a}`,
         onClick: () => { st.axes = st.axes.includes(a) ? st.axes.filter((x) => x !== a) : [...st.axes, a]; draw(`[data-focus="axis-${a}"]`); } }, label))),
       two && h('div', { class: 'rx-combine' }, h('div', { class: 'rx-seg', role: 'group', 'aria-label': 'How the changes combine' },
@@ -257,41 +259,14 @@ export async function openRemix(src) {
     ];
   }
 
-  // ------------------------------------------------------------ the footer: what Make does, what it costs, Make
-  function willText() {
-    const k = st.models.length, levels = st.close.map((c) => [CLOSE[c][0].toLowerCase(), willChange(c)]);
-    if (!levels.length) return 'Nothing to make yet.';
-    const total = `${plural(perSet() * Math.max(1, k), 'image')}${k > 1 ? ` (${perSet()} from each of ${k} models)` : ''}`;
-    const same = levels.every(([, what]) => what === levels[0][1]);
-    return (levels.length === 1 ? `${total}, ${levels[0][0]}: ${levels[0][1]}.`
-      : same ? `${total}, ${levels.map(([name]) => `${st.n} ${name}`).join(' and ')}: ${levels[0][1]}.`
-        : `${total}. ${levels.map(([name, what]) => `${st.n} ${name}: ${what}.`).join(' ')}`)
-      + (!src.prompt && !st.own && !st.base ? ' Codex looks at the picture first (about 30 s).' : '');
-  }
-
-  function willChange(level) {   // what the images of one level change
-    const names = axes().map((a) => AXES[a][1]);
-    const extra = st.extra.trim();
-    const withs = [moveOf()?.name, extra && `“${short(extra, 60)}”`].filter(Boolean).join(' and ');
-    const turn = level === 'wild';
-    if (!names.length && !withs && !turn) names.push(...Object.values(AXES).map((x) => x[1]));
-    const together = st.combo === 'together' && st.axes.length > 1;
-    const change = names.length < 2 ? names[0] || '' : together ? names.join(' and ') + (st.n > 1 ? ' in every image' : '') : st.n === 1 ? names[0] : `${names.join(' and ')}, in turn`;
-    return [change, withs && `with ${withs}`, turn && (st.n > 1 ? 'one bold turn in each image' : 'one bold turn')].filter(Boolean).join(', ');
-  }
-
+  // ------------------------------------------------------------ the footer: what it costs, Make
   function drawFootOne() {
     const blocked = blocker();
-    const text = willText();
-    if (will.textContent !== text) will.textContent = text;
     const run = !st.review && !st.own && !blocked && !st.busy && runNowButton(() => make(true));
     const btn = h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked || 'Ctrl + Enter', 'aria-keyshortcuts': 'Control+Enter', 'aria-busy': st.busy ? 'true' : 'false', onClick: () => make() },
       st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(perSet() * st.models.length, 'image')}`));
     const row = h('div', { class: 'rx-btns' }, run, btn);   // h() skips false / null; the DOM's own replaceChildren prints them
-    if (will.isConnected) {   // the summary stays in place, so a screen reader hears it only when it changes
-      will.nextElementSibling.replaceWith(costBox(blocked));
-      foot.querySelector('.rx-btns').replaceWith(row);
-    } else foot.replaceChildren(h('div', { class: 'rx-sum' }, will, costBox(blocked)), row);
+    foot.replaceChildren(h('div', { class: 'rx-sum' }, costBox(blocked)), row);
   }
 
   function blocker() {
@@ -349,6 +324,7 @@ export async function openRemix(src) {
     const wait = imageWarning(a.image_day, gpt ? perSet() : 0);   // the daily image limit (28 Dec 2026)
     const w = tight();
     return box(h('p', {}, !many ? [what, more] : gpt ? `${what} for ${MODELS.codex.badge}, the rest free` : 'Free, no tokens'),
+      needsBase() && !st.own && h('p', {}, 'Codex looks at the picture first (about 30 s).'),
       wait && h('p', { class: 'over image-note' }, wait),
       w && w.now + w.add > 90 && h('p', { class: 'over' }, 'This would bring the five-hour window close to full. FLUX or a laptop model is free.'),
       a.dry_run && h('p', {}, 'Dry run: nothing will be generated or spent.'));
@@ -436,7 +412,7 @@ export async function openRemix(src) {
         const area = st.editing[k.key] || !st.base;
         return h('div', { class: 'rx-row' },
           h('div', { class: 'prompt-head' },
-            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a][0]).join(' + ') : k.level === 'wild' ? 'a bold turn' : 'your words'),
+            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a]).join(' + ') : k.level === 'wild' ? 'a bold turn' : 'your words'),
               h('span', { class: 'muted' }, ` · ${k.change.slice(0, 90)}${k.change.length > 90 ? '…' : ''}`)),
             st.base && h('button', { class: 'ghost small', type: 'button', onClick: () => { st.editing[k.key] = !st.editing[k.key]; drawPrompts(); } }, area ? 'Show the changes' : 'Edit')),
           area ? h('textarea', { rows: 6, maxlength: 4000, 'aria-label': `Prompt: ${k.key}`, onInput: (e) => { st.prompts[k.key] = e.target.value; } }, st.prompts[k.key])

@@ -1,5 +1,5 @@
 """The calmer Remix window (1 Jan 2027, UX review F-009): how close and how many in front, the rest in four folded rows
-that say their value, one open at a time; three levels that differ in what the model gets; one flat list of ideas."""
+that say their value while folded, one open at a time; three levels that differ in what the model gets; one flat list of ideas."""
 import importlib.util
 import re
 import sys
@@ -30,8 +30,14 @@ def pressed(page, key):
     return page.get_attribute(f'{DLG} [data-focus="{key}"]', 'aria-pressed') == 'true'
 
 
-def will(page):
-    return page.inner_text(f'{DLG} .rx-will')
+def value(page, key):
+    return page.inner_text(f'{DLG} [data-focus="row-{key}"] .rx-fold-value')
+
+
+def folded(page, key):
+    """Fold the open row and read its value."""
+    row(page, key).click()
+    return value(page, key)
 
 
 def test_remix_opens_calm(page, watch):
@@ -39,15 +45,15 @@ def test_remix_opens_calm(page, watch):
     assert page.locator(f'{DLG} .rx-body button').count() == 3 + 7 + 4, 'three levels, seven counts, four folded rows'
     assert page.locator(f'{DLG} [data-focus^="close-"]').all_inner_texts() == ['Close', 'Loose', 'Wild']
     assert pressed(page, 'close-close') and pressed(page, 'n-4')
-    assert will(page) == '4 images, close: a new scene and a new framing, in turn.'
     assert page.inner_text(f'{DLG} button.make') == 'Make 4 images'
     assert 'Scene and framing, in turn' in row(page, 'change').inner_text()
     assert 'None' in row(page, 'move').inner_text() and 'None' in row(page, 'words').inner_text()
-    for key in ROWS:   # one open at a time, the focus stays on the row
+    for key in ROWS:   # one open at a time; the focus stays on the row, or goes to the text field in Words
         row(page, key).click()
         assert [k for k in ROWS if row(page, k).get_attribute('aria-expanded') == 'true'] == [key]
         assert page.locator(f'{DLG} .rx-fold-body').count() == 1
-        assert page.evaluate('document.activeElement.dataset.focus') == f'row-{key}'
+        assert page.evaluate('document.activeElement.id || document.activeElement.dataset.focus') == ('rx-extra' if key == 'words' else f'row-{key}')
+        assert [k for k in ROWS if not value(page, k)] == [key], 'only the open row leaves its value out'
     row(page, 'model').click()
     assert page.locator(f'{DLG} .rx-fold-body').count() == 0
     watch.assert_clean('the calm Remix')
@@ -58,11 +64,11 @@ def test_scene_and_framing_combine(page, watch):
     row(page, 'change').click()
     assert page.locator(f'{DLG} .rx-fold-body .rx-chip').all_inner_texts() == ['Scene', 'Framing']
     page.click(f'{DLG} [data-focus="axis-composition"]')
-    assert will(page) == '4 images, close: a new framing.' and 'Framing' in row(page, 'change').inner_text()
+    assert folded(page, 'change') == 'Framing'
+    row(page, 'change').click()
     page.click(f'{DLG} [data-focus="axis-subject"]')
-    assert will(page) == '4 images, close: a new scene and a new framing, in turn.'
     page.click(f'{DLG} [data-focus="combo-together"]')
-    assert 'in every image' in will(page) and 'together' in row(page, 'change').inner_text()
+    assert folded(page, 'change') == 'Scene and framing, together'
     page.click(f'{DLG} button.make')
     wait_until(lambda: any('scene, framing' in t for t in queued_titles(page)), 'the remix to be named in the words of the window')
     watch.assert_clean('scene and framing')
@@ -89,8 +95,24 @@ def test_ideas_are_one_flat_list(page, watch):
     assert ideas.all_inner_texts() == [*some, comma], 'the same few as before, and the one picked stays in sight'
     chip.click()
     assert page.input_value(f'{DLG} #rx-extra') == 'a red boat' and ideas.all_inner_texts() == some
-    assert 'a red boat' in row(page, 'words').inner_text() and 'a red boat' in will(page)
+    assert folded(page, 'words') == 'a red boat'
     watch.assert_clean('ideas')
+
+
+def test_words_open_ready_to_type_and_show_once(page, watch):
+    """Opening Words puts the cursor in the field; what is typed shows there only, and in the row once it is folded."""
+    open_remix(page)
+    times = f"document.querySelector('{DLG}').innerText.split('a red boat').length - 1"   # innerText leaves the field itself out
+    row(page, 'words').click()
+    page.keyboard.type('a red boat', delay=20)
+    assert page.input_value(f'{DLG} #rx-extra') == 'a red boat'
+    assert page.evaluate(times) == 0, 'not repeated while typing'
+    assert folded(page, 'words') == 'a red boat' and page.evaluate(times) == 1, 'folded: once, in the row'
+    row(page, 'words').focus()
+    page.keyboard.press('Enter')   # by keyboard too, and the typing goes on at the end
+    page.keyboard.type(' at sea', delay=20)
+    assert page.input_value(f'{DLG} #rx-extra') == 'a red boat at sea'
+    watch.assert_clean('words')
 
 
 def test_three_levels_send_different_things(page):
@@ -141,18 +163,17 @@ def test_wild_in_the_window_and_reviewed_prompts(page, watch):
     page.click(f'{DLG} [data-focus="close-wild"]')
     page.click(f'{DLG} [data-focus="close-close"]')
     page.click(f'{DLG} [data-focus="n-2"]')
-    assert will(page) == '2 images, wild: one bold turn in each image.'
     assert 'One bold turn in each image' in row(page, 'change').inner_text()
     row(page, 'words').click()
     page.check(f'{DLG} #rx-own')
-    assert 'you write the prompt' in row(page, 'words').inner_text()
+    assert folded(page, 'words') == 'you write the prompt'
     page.click(f'{DLG} button.make')
     page.wait_for_selector(f'{DLG} textarea[aria-label^="Prompt: "]')
     assert page.locator(f'{DLG} textarea[aria-label^="Prompt: "]').count() == 2
     foot = page.inner_text(f'{DLG} footer')
     assert 'false' not in foot and 'null' not in foot, foot
     page.click(f'{DLG} footer button:has-text("Back")')
-    assert will(page) == '2 images, wild: one bold turn in each image.', 'Back shows the window as it was'
+    assert pressed(page, 'close-wild') and pressed(page, 'n-2') and value(page, 'words') == 'you write the prompt', 'Back shows the window as it was'
     page.keyboard.press('Control+Enter')
     page.wait_for_selector(f'{DLG} textarea[aria-label^="Prompt: "]')
     page.click(f'{DLG} button.make')
@@ -166,14 +187,14 @@ def test_several_levels_multiply_the_images(page, watch):
     open_remix(page)
     make = page.locator(f'{DLG} button.make')
     page.click(f'{DLG} [data-focus="close-loose"]')
-    assert will(page) == '8 images, 4 close and 4 loose: a new scene and a new framing, in turn.', 'the same change is said once'
+    assert make.inner_text() == 'Make 8 images'
     page.click(f'{DLG} [data-focus="close-loose"]')
     page.click(f'{DLG} [data-focus="close-wild"]')
     assert pressed(page, 'close-close') and pressed(page, 'close-wild') and not pressed(page, 'close-loose')
     assert 'How many images of each' in page.inner_text(f'{DLG} #rx-lbl-n')
     page.click(f'{DLG} [data-focus="n-2"]')
     assert make.inner_text() == 'Make 4 images'
-    assert will(page) == '4 images. 2 close: a new scene and a new framing, in turn. 2 wild: one bold turn in each image.'
+    assert value(page, 'change') == 'Scene and framing, in turn; a bold turn in Wild'
     page.click(f'{DLG} [data-focus="close-close"]')
     page.click(f'{DLG} [data-focus="close-wild"]')
     assert make.is_disabled() and 'Pick how close' in page.inner_text(f'{DLG} .rx-cost')
