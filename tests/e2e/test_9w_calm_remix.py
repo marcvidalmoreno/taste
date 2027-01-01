@@ -1,4 +1,4 @@
-"""The calmer Remix window (1 Jan 2027, UX review F-009): how close and how many in front, the rest in five folded rows
+"""The calmer Remix window (1 Jan 2027, UX review F-009): how close, how many and what changes in front, the rest in four folded rows
 that say their value while folded, one open at a time; three levels that differ in what the model gets; one flat list of ideas."""
 import importlib.util
 import re
@@ -10,7 +10,7 @@ from conftest import B1, COPY, go, post
 from test_2_actions import queued_titles, quiet, wait_until
 
 DLG = 'dialog.remix[open]'
-ROWS = ('change', 'move', 'shape', 'words', 'model')
+ROWS = ('move', 'shape', 'words', 'model')
 ASK = {'batch': B1, 'file': 'quiet-meadow-4.png'}
 
 
@@ -34,6 +34,11 @@ def value(page, key):
     return page.inner_text(f'{DLG} [data-focus="row-{key}"] .rx-fold-value')
 
 
+def changes(page):
+    """The line under the three choices that says what changes now."""
+    return page.inner_text(f'{DLG} #rx-change-now')
+
+
 def folded(page, key):
     """Fold the open row and read its value."""
     row(page, key).click()
@@ -42,11 +47,11 @@ def folded(page, key):
 
 def test_remix_opens_calm(page, watch):
     open_remix(page)
-    assert page.locator(f'{DLG} .rx-body button').count() == 3 + 7 + 5, 'three levels, seven counts, five folded rows'
+    assert page.locator(f'{DLG} .rx-body button').count() == 3 + 7 + 2 + 4, 'three levels, seven counts, two changes, four folded rows'
     assert page.locator(f'{DLG} [data-focus^="close-"]').all_inner_texts() == ['Close', 'Loose', 'Wild']
     assert pressed(page, 'close-close') and pressed(page, 'n-4')
     assert page.inner_text(f'{DLG} button.make') == 'Make 4 images'
-    assert 'Scene and framing, in turn' in row(page, 'change').inner_text()
+    assert 'Scene and framing, in turn' in changes(page)
     assert value(page, 'shape') == 'Same as the original'
     assert 'None' in row(page, 'move').inner_text() and 'None' in row(page, 'words').inner_text()
     for key in ROWS:   # one open at a time; the focus stays on the row, or goes to the text field in Words
@@ -74,14 +79,12 @@ def test_each_level_has_a_tooltip(page, watch):
 
 def test_scene_and_framing_combine(page, watch):
     open_remix(page)
-    row(page, 'change').click()
-    assert page.locator(f'{DLG} .rx-fold-body .rx-chip').all_inner_texts() == ['Scene', 'Framing']
+    assert page.locator(f'{DLG} .rx-front [data-focus^="axis-"]').all_inner_texts() == ['Scene', 'Framing'], 'in view, nothing to open'
     page.click(f'{DLG} [data-focus="axis-composition"]')
-    assert folded(page, 'change') == 'Framing'
-    row(page, 'change').click()
+    assert 'What changes: Framing.' in changes(page) and not page.locator(f'{DLG} [data-focus^="combo-"]').count()
     page.click(f'{DLG} [data-focus="axis-subject"]')
     page.click(f'{DLG} [data-focus="combo-together"]')
-    assert folded(page, 'change') == 'Scene and framing, together'
+    assert 'Scene and framing, together' in changes(page)
     page.click(f'{DLG} button.make')
     wait_until(lambda: any('scene, framing' in t for t in queued_titles(page)), 'the remix to be named in the words of the window')
     watch.assert_clean('scene and framing')
@@ -97,7 +100,7 @@ def test_shape_is_a_row_and_goes_with_the_remix(page, watch):
     page.click(f'{DLG} [data-focus="shape-teams"]')
     assert '1920 × 1080' in page.inner_text(f'{DLG} .rx-fold-body')
     page.click(f'{DLG} [data-focus="shape-portrait"]')
-    assert folded(page, 'shape') == 'Portrait' and value(page, 'change') == 'Only the shape'
+    assert folded(page, 'shape') == 'Portrait' and 'Only the shape' in changes(page)
     with page.expect_request(lambda r: r.url.endswith('/api/remix')) as sent:
         page.click(f'{DLG} button.make')
     assert sent.value.post_data_json['shape'] == 'portrait'
@@ -229,7 +232,7 @@ def test_wild_in_the_window_and_reviewed_prompts(page, watch):
     page.click(f'{DLG} [data-focus="close-wild"]')
     page.click(f'{DLG} [data-focus="close-close"]')
     page.click(f'{DLG} [data-focus="n-2"]')
-    assert 'One bold turn in each image' in row(page, 'change').inner_text()
+    assert 'One bold turn in each image' in changes(page)
     row(page, 'words').click()
     page.check(f'{DLG} #rx-own')
     assert folded(page, 'words') == 'you write the prompt'
@@ -260,7 +263,7 @@ def test_several_levels_multiply_the_images(page, watch):
     assert 'How many images of each' in page.inner_text(f'{DLG} #rx-lbl-n')
     page.click(f'{DLG} [data-focus="n-2"]')
     assert make.inner_text() == 'Make 4 images'
-    assert value(page, 'change') == 'Scene and framing, in turn; a bold turn in Wild'
+    assert 'Scene and framing, in turn; a bold turn in Wild' in changes(page)
     page.click(f'{DLG} [data-focus="close-close"]')
     page.click(f'{DLG} [data-focus="close-wild"]')
     assert make.is_disabled() and 'Pick how close' in page.inner_text(f'{DLG} .rx-cost')
@@ -271,6 +274,7 @@ def test_several_levels_multiply_the_images(page, watch):
     make.click()
     page.wait_for_selector(f'{DLG} textarea[aria-label^="Prompt: wild:"]')
     heads = page.locator(f'{DLG} .prompt-head').all_inner_texts()
+    assert sum(', close: Scene' in x for x in heads) == 1 == sum(', close: Framing' in x for x in heads), heads   # Wild has its bold turns
     assert len(heads) == 4 and sum(', close:' in x for x in heads) == 2 == sum(', wild:' in x for x in heads), heads
     assert make.inner_text() == 'Make 4 images'
     with page.expect_request(lambda r: r.url.endswith('/api/remix')) as sent:
@@ -304,11 +308,12 @@ def test_remix_fits(page, watch, width, height):
     """No sideways scroll with any row open, Make always in view, 44 px controls on a phone."""
     page.set_viewport_size({'width': width, 'height': height})
     open_remix(page)
+    tops = page.locator(f'{DLG} .rx-front .rx-row').evaluate_all('(rows) => rows.map((e) => Math.round(e.getBoundingClientRect().top))')
+    assert len(tops) == 3 and len(set(tops)) == (3 if width == 390 else 1), (tops, 'one line, stacked on a phone')
+    page.click(f'{DLG} [data-focus="axis-subject"]')   # both picked: the extra choice shows too
+    page.click(f'{DLG} [data-focus="axis-composition"]')
     for key in ROWS:
         row(page, key).click()
-        if key == 'change':
-            page.click(f'{DLG} [data-focus="axis-subject"]')
-            page.click(f'{DLG} [data-focus="axis-composition"]')
         for sel in (DLG, f'{DLG} article', f'{DLG} .rx-body'):
             assert page.evaluate("(s) => { const e = document.querySelector(s); return e.scrollWidth - e.clientWidth; }", sel) <= 0, (key, sel)
         box = page.locator(f'{DLG} button.make').bounding_box()

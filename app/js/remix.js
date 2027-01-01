@@ -1,6 +1,6 @@
 // Remix (25 Nov 2026; calmer since 1 Jan 2027, UX review F-009): more images from one image, in its own style.
-// Two choices in front: how close (one level or several: the count is made for each), how many. The rest waits in five folded rows that say their current value (what
-// changes, move, words and ideas, made with), one open at a time (an open row shows no value: its panel does); the footer says what it costs.
+// Three choices in front, on one line where it fits: how close (one level or several: the count is made for each), how many, what
+// changes. The rest waits in four folded rows that say their current value (move, shape, words and ideas, made with), one open at a time (an open row shows no value: its panel does); the footer says what it costs.
 // Template prompts, nothing spent before Make. "Words and ideas" also holds: read and edit the prompts first (Codex
 // writes them, ~15 s each), or write them yourself. Palette and light are in Adjust (large view), not here.
 // wordDiff is also used by the style editor.
@@ -9,7 +9,10 @@ import { allowance, allowanceUnknown, meter, imageWarning, localSeconds, COST, M
 import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
 
-const AXES = { subject: 'Scene', composition: 'Framing' };   // the keys are the server's
+const AXES = {   // the keys are the server's; the name and the button's tooltip
+  subject: ['Scene', 'What is in the picture. For colours and light, use Adjust in the large view.'],
+  composition: ['Framing', 'The viewpoint, the distance and the crop.'],
+};
 // Ideas: one flat list (1 Jan 2027). A few at random each time the window opens, all of them behind "See more".
 const IDEAS = [...new Set([
   'at night', 'warmer light', 'golden hour', 'blue hour', 'at dawn', 'midday sun', 'overcast, soft light', 'backlit', 'rim light',
@@ -134,20 +137,23 @@ export async function openRemix(src) {
     const keep = document.activeElement === t0 && t0 ? [t0.selectionStart, t0.selectionEnd] : null;
     body.replaceChildren(...[
       pickable && stylePanel(),
-      h('div', { class: 'rx-row' },
-        h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
-        h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label, , tip]]) => h('button', {
-          type: 'button', class: 'rx-chip', title: tip, 'aria-pressed': String(st.close.includes(c)), 'data-focus': `close-${c}`,
-          onClick: () => { st.close = Object.keys(CLOSE).filter((x) => (x === c) !== st.close.includes(x)); draw(`[data-focus="close-${c}"]`); } }, label))),
-        st.close.length ? st.close.map((c) => h('p', { class: 'muted small rx-hint' }, st.close.length > 1 && h('strong', {}, `${CLOSE[c][0]}: `),
-          CLOSE[c][1] + (st.models.includes('zimage') && c === 'close' ? " Z-Image can't take a picture, so its set works from the prompt only." : '')))
-          : h('p', { class: 'muted small rx-hint' }, 'Pick one or more.')),
-      h('div', { class: 'rx-row' },
-        h('span', { class: 'rx-label', id: 'rx-lbl-n' }, st.close.length > 1 ? 'How many images of each' : 'How many images'),
-        seg('rx-lbl-n', COUNTS.map((n) => [`n-${n}`, String(n), st.n === n, () => { st.n = n; }]))),
+      h('div', { class: 'rx-front' },
+        h('div', { class: 'rx-row' },
+          h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
+          h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label, , tip]]) => h('button', {
+            type: 'button', class: 'rx-chip', title: tip, 'aria-pressed': String(st.close.includes(c)), 'data-focus': `close-${c}`,
+            onClick: () => { st.close = Object.keys(CLOSE).filter((x) => (x === c) !== st.close.includes(x)); draw(`[data-focus="close-${c}"]`); } }, label)))),
+        h('div', { class: 'rx-row' },
+          h('span', { class: 'rx-label', id: 'rx-lbl-n' }, st.close.length > 1 ? 'How many images of each' : 'How many images'),
+          seg('rx-lbl-n', COUNTS.map((n) => [`n-${n}`, String(n), st.n === n, () => { st.n = n; }]))),
+        h('div', { class: 'rx-row' },
+          h('span', { class: 'rx-label', id: 'rx-lbl-change' }, 'What changes'),
+          h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-change' }, Object.entries(AXES).map(([a, [label, tip]]) => h('button', {
+            type: 'button', class: 'rx-chip', title: tip, 'aria-pressed': String(st.axes.includes(a)), 'data-focus': `axis-${a}`,
+            onClick: () => { st.axes = st.axes.includes(a) ? st.axes.filter((x) => x !== a) : [...st.axes, a]; draw(`[data-focus="axis-${a}"]`); } }, label))))),
+      frontNotes(),
       blockedLocal() && h('p', { class: 'notice' }, 'This image has no prompt on record, and looking at it uses ChatGPT tokens – turn off Local only, or write the prompt yourself (Words and ideas).'),
       h('div', { class: 'rx-folds' },
-        fold('change', 'What changes', changeValue(), changePanel),
         moves.length && fold('move', 'Move', moveOf()?.name || 'None', movePanel),
         fold('shape', 'Shape', SHAPES[st.shape][0], shapePanel),
         fold('words', 'Words and ideas', wordsValue(), wordsPanel),
@@ -180,7 +186,7 @@ export async function openRemix(src) {
   // ------------------------------------------------------------ what changes
   const idle = () => !st.axes.length && !st.extra.trim() && !st.move && !st.shape;   // nothing picked anywhere
   function changeValue() {
-    const names = axes().map((a) => AXES[a]);
+    const names = axes().map((a) => AXES[a][0]);
     if (names.length > 1) return st.combo === 'together' ? 'Scene and framing, together' : 'Scene and framing, in turn';
     if (names.length) return names[0];
     if (only('wild')) return 'One bold turn in each image';
@@ -188,24 +194,19 @@ export async function openRemix(src) {
     return (idle() ? 'Scene and framing, in turn' : shapeOnly ? 'Only the shape' : 'Only what you ask for') + (st.close.includes('wild') ? '; a bold turn in Wild' : '');
   }
 
-  function changePanel() {
+  // Under the three choices, the full width of the window: what each pick means now. Scene and Framing together add one more choice.
+  function frontNotes() {
     const two = st.axes.length > 1;
-    return [
-      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'What changes' }, Object.entries(AXES).map(([a, label]) => h('button', {
-        type: 'button', class: 'rx-chip', 'aria-pressed': String(st.axes.includes(a)), 'data-focus': `axis-${a}`,
-        onClick: () => { st.axes = st.axes.includes(a) ? st.axes.filter((x) => x !== a) : [...st.axes, a]; draw(`[data-focus="axis-${a}"]`); } }, label))),
+    const note = (name, ...text) => h('p', { class: 'muted small rx-hint' }, h('strong', {}, `${name}: `), ...text);
+    const why = two ? (st.combo === 'together' ? ' Further from the original, and harder to tell which change did what.'
+      : st.n === 1 ? ' One image: only the scene changes.' : ' You see what each change does.') : '';
+    return h('div', { class: 'rx-notes' },
+      st.close.length ? st.close.map((c) => note(CLOSE[c][0], CLOSE[c][1] + (st.models.includes('zimage') && c === 'close' ? " Z-Image can't take a picture, so its set works from the prompt only." : '')))
+        : h('p', { class: 'muted small rx-hint' }, 'Pick one or more levels.'),
+      h('div', { id: 'rx-change-now' }, note('What changes', `${changeValue()}.`, why)),
       two && h('div', { class: 'rx-combine' }, h('div', { class: 'rx-seg', role: 'group', 'aria-label': 'How the changes combine' },
         [['separate', 'One per image'], ['together', 'Both in every image']].map(([c, label]) => h('button', { type: 'button', 'aria-pressed': String(st.combo === c), 'data-focus': `combo-${c}`,
-          onClick: () => { st.combo = c; draw(`[data-focus="combo-${c}"]`); } }, label)))),
-      h('p', { class: 'muted small rx-hint' }, two
-        ? (st.combo === 'together' ? 'Further from the original, and harder to tell which change did what.'
-          : st.n === 1 ? 'One image: only the scene changes.' : 'You see what each change does.')
-        : st.axes.length ? 'Pick both to combine them.'
-          : only('wild') ? 'Pick none and the scene stays: the bold turn is the change.'
-            : idle() ? 'Pick none and each image changes one thing: the scene, then the framing.' : 'Pick none and only your move, your shape or your words change the image.',
-      !st.axes.length && st.close.length > 1 && st.close.includes('wild') ? ' In Wild, the bold turn is the change.' : '',
-      ' For colours and light, use Adjust in the large view.'),
-    ];
+          onClick: () => { st.combo = c; draw(`[data-focus="combo-${c}"]`); } }, label)))));
   }
 
   // ------------------------------------------------------------ move: picture cards, one at a time
@@ -435,7 +436,7 @@ export async function openRemix(src) {
         const area = st.editing[k.key] || !st.base;
         return h('div', { class: 'rx-row' },
           h('div', { class: 'prompt-head' },
-            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a]).join(' + ') : k.level === 'wild' ? 'a bold turn' : k.key.endsWith('shape') ? 'the shape' : 'your words'),
+            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a][0]).join(' + ') : k.level === 'wild' ? 'a bold turn' : k.key.endsWith('shape') ? 'the shape' : 'your words'),
               h('span', { class: 'muted' }, ` · ${k.change.slice(0, 90)}${k.change.length > 90 ? '…' : ''}`)),
             st.base && h('button', { class: 'ghost small', type: 'button', onClick: () => { st.editing[k.key] = !st.editing[k.key]; drawPrompts(); } }, area ? 'Show the changes' : 'Edit')),
           area ? h('textarea', { rows: 6, maxlength: 4000, 'aria-label': `Prompt: ${k.key}`, onInput: (e) => { st.prompts[k.key] = e.target.value; } }, st.prompts[k.key])

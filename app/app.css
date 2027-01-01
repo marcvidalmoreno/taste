@@ -1008,6 +1008,9 @@ dialog.remix > article > .dlg-x { position: absolute; top: .25rem; right: .25rem
 dialog.remix .rx-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-inline: calc(var(--pico-block-spacing-horizontal) * -1); padding-inline: var(--pico-block-spacing-horizontal); }
 @media (max-height: 560px) { dialog.remix > article { display: block; overflow: auto; } dialog.remix .rx-body { overflow: visible; } }   /* a phone on its side: all of it scrolls */
 dialog.remix .rx-row { margin-bottom: 1.25rem; }
+/* How close, how many, what changes: one line where it fits, else the last one goes below. */
+dialog.remix .rx-front { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; justify-content: space-between; } dialog.remix .rx-front .rx-row { margin: 0; }
+dialog.remix .rx-notes { margin: .75rem 0 1.25rem; } dialog.remix .rx-notes .rx-hint { margin: .2rem 0 0; }
 dialog.remix .rx-label { display: block; font-weight: 600; margin-bottom: .4rem; }
 dialog.remix .rx-label .muted { font-weight: 400; }
 dialog.remix .rx-sublabel { display: block; font-size: .88rem; margin-bottom: .35rem; }
@@ -1065,6 +1068,7 @@ dialog.remix .rx-move img, dialog.remix .rx-move .rx-move-blank { display: block
   dialog.remix .rx-seg[role=group] { display: flex; } dialog.remix .var-head hgroup p { font-size: .88rem; } dialog.remix .rx-seg[role=group] > button { flex: 1 1 auto; min-height: 44px; padding-inline: .25rem; }
   dialog.remix :is(.rx-chip, .rx-link, .rx-move) { min-height: 44px; }
   dialog.remix .rx-checks .nr-check { min-height: 44px; }
+  dialog.remix .rx-front .rx-row { flex: 1 1 100%; }
   dialog.remix .rx-fold-name { width: 7.6rem; } dialog.remix .rx-fold-head { gap: .75rem; }
   dialog.remix .rx-moves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   dialog.remix > article > footer { flex-direction: column; align-items: stretch; gap: .75rem; }
