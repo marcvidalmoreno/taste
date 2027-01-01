@@ -55,7 +55,8 @@ def test_edit_the_recipe_on_the_style_page_then_undo(page, watch):
     page.wait_for_selector('.sp-edit')
     now = style_json()
     assert now == {**original, 'mood': ['quiet', 'very still'], 'prefer': ['one boat, far away']}
-    assert 'very still' in page.inner_text('.sp-recipe') and 'Edited by hand' in page.inner_text('.timeline')
+    assert 'very still' in page.inner_text('.sp-recipe')                             # the new words are there at once
+    page.wait_for_selector('.timeline li:has-text("Edited by hand")')               # the version follows with the redraw
     undo_from_message(page)
     assert style_json() == original
     assert_no_bad_text(page, 'style page after an edit')
