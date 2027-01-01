@@ -18,6 +18,11 @@ import datetime, hashlib, json, os, shutil, socket, subprocess, sys, tarfile, te
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+# A git hook hands its own GIT_INDEX_FILE and friends to this check; the small repos the tests make would then write to
+# the wrong index (1 Jan 2027: eight style backup tests failed after a commit made with a temporary index).
+for _k in [k for k in os.environ if k.startswith('GIT_')]:
+    del os.environ[_k]
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'generated' / 'e2e'
 LAST, LOG, LOCK, PENDING, RUNNING = OUT / 'last.json', OUT / 'e2e.log', OUT / '.lock', OUT / '.pending', OUT / 'running.json'
