@@ -971,73 +971,76 @@ button.switch:focus-visible { outline: 2px solid var(--pico-primary); outline-of
 
 /* Remix (25 Nov 2026): one dialog for Remix and Variations. Pure greys, like the rest; sizes follow the mockup in docs/mockups. */
 dialog.remix button { width: auto; margin: 0; }
+/* Calmer (1 Jan 2027, UX review F-009, board B): the head and the footer stay, the middle scrolls, so what Make will do is always in view. */
+dialog.remix > article { position: relative; display: flex; flex-direction: column; overflow: hidden; }
+dialog.remix > article > header, dialog.remix > article > footer { flex: none; }
+dialog.remix > article > .dlg-x { position: absolute; top: .25rem; right: .25rem; float: none; width: 44px; height: 44px; margin: 0; }
+dialog.remix .rx-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-inline: calc(var(--pico-block-spacing-horizontal) * -1); padding-inline: var(--pico-block-spacing-horizontal); }
+@media (max-height: 560px) { dialog.remix > article { display: block; overflow: auto; } dialog.remix .rx-body { overflow: visible; } }   /* a phone on its side: all of it scrolls */
 dialog.remix .rx-row { margin-bottom: 1.25rem; }
 dialog.remix .rx-label { display: block; font-weight: 600; margin-bottom: .4rem; }
 dialog.remix .rx-label .muted { font-weight: 400; }
-dialog.remix .rx-hint { margin: .4rem 0 0; }
-dialog:is(.remix, .fix-dialog) .rx-chips, dialog.remix .rx-srow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+dialog.remix .rx-sublabel { display: block; font-size: .88rem; margin-bottom: .35rem; }
+dialog.remix .rx-hint { margin: .5rem 0 0; }
+dialog:is(.remix, .fix-dialog) .rx-chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 dialog:is(.remix, .fix-dialog) .rx-chip { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: .35rem .85rem; font-size: .92rem; }
 dialog:is(.remix, .fix-dialog) .rx-chip:hover { background: var(--surface-2); }
 dialog:is(.remix, .fix-dialog) .rx-chip[aria-pressed=true] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); font-weight: 600; }
 dialog:is(.remix, .fix-dialog) .rx-chip small { font-weight: 400; opacity: .75; margin-left: .3rem; }
-dialog.remix .rx-s { border: 1px dashed var(--line); background: transparent; border-radius: 999px; padding: .12rem .5rem; font-size: .76rem; color: var(--pico-muted-color); }
-dialog.remix .rx-s:hover { color: var(--text); background: var(--surface-2); }
-dialog.remix .rx-s[aria-pressed=true] { border-style: solid; color: var(--text); background: var(--surface-2); }
-dialog.remix .rx-link { border: 0; background: none; padding: .2rem .1rem; color: var(--text); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #666; }
+dialog.remix .rx-idea { font-size: .85rem; padding: .25rem .75rem; }
+dialog.remix .rx-idea[aria-pressed=true] { font-weight: 400; }   /* same width on and off, so the list never jumps */
+dialog.remix .rx-link { border: 0; background: none; padding: .35rem .5rem; color: var(--text); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #8a8a8a; }
 dialog.remix .rx-link:hover { text-decoration-color: var(--text); }
-dialog.remix .rx-sub { margin-top: .6rem; padding: .7rem .85rem; background: var(--surface); border-radius: var(--radius); border-left: 2px solid #555; }
-dialog.remix .rx-sub .rx-label { font-size: .9rem; margin-bottom: .35rem; }
-dialog.remix .rx-pals { display: flex; flex-wrap: wrap; gap: .45rem; }
-dialog.remix .rx-pal { display: flex; flex-direction: column; gap: .25rem; align-items: flex-start; border: 1px solid var(--line); background: var(--pico-card-background-color);
-  border-radius: var(--radius); padding: .4rem .5rem; font-size: .78rem; color: var(--pico-muted-color); }
-dialog.remix .rx-pal:hover { border-color: #777; }
-dialog.remix .rx-pal[aria-pressed=true] { border-color: var(--text); color: var(--text); box-shadow: 0 0 0 1px var(--text); }
-dialog.remix .sw { display: flex; }
-dialog.remix .sw i { width: 16px; height: 16px; display: block; }
-dialog.remix .rx-pal .sw { width: 100%; } dialog.remix .rx-pal { justify-content: center; } dialog.remix .rx-pal .sw i { flex: 1; width: auto; }
-dialog.remix .sw i:first-child { border-radius: 3px 0 0 3px; } dialog.remix .sw i:last-child { border-radius: 0 3px 3px 0; }
-dialog.remix .rx-pal.random .sw i { background: repeating-linear-gradient(45deg, #444 0 3px, #2a2a2a 3px 6px); }
 dialog.remix textarea { margin-bottom: 0; }
-dialog.remix .rx-ideas { margin-top: .55rem; }
-dialog.remix .rx-ideas-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
-dialog.remix .rx-cards { display: grid; gap: .45rem; }
-dialog.remix .rx-cards.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 760px) { dialog.remix .rx-cards.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-dialog.remix .rx-cards.wide { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); max-height: 22rem; overflow-y: auto; padding-right: .2rem; }
-dialog.remix .rx-card { border: 1px solid #333; border-radius: .5rem; padding: .45rem .5rem .5rem; background: #1a1a1a; }
-dialog.remix .rx-gh { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: #c8c8c8; margin-bottom: .25rem; }
-dialog.remix .rx-gh .n { color: var(--pico-muted-color); letter-spacing: 0; }
-dialog.remix .rx-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; flex-wrap: wrap; }
-dialog.remix .rx-seg button { border: 0; border-radius: 0; background: transparent; color: var(--text); padding: .38rem .8rem; font-size: .92rem; }
+dialog.remix .rx-ideas { margin-top: .65rem; }
+dialog.remix .rx-seg { display: inline-flex; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+dialog.remix .rx-seg button { border: 0; border-radius: 0; background: transparent; color: var(--text); min-height: 36px; padding: .38rem 1rem; font-size: .92rem; }
 dialog.remix .rx-seg button + button { border-left: 1px solid var(--line); }
 dialog.remix .rx-seg button:hover { background: var(--surface-2); }
 dialog.remix .rx-seg button[aria-pressed=true] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); font-weight: 600; }
-dialog.remix .rx-two { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
-dialog.remix .rx-two > div { flex: 1 1 18rem; min-width: 0; }
-dialog.remix .rx-two .rx-seg { flex-wrap: nowrap; }
-dialog.remix .rx-plan { display: grid; gap: .5rem; }
-dialog.remix .rx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: .5rem; }
-dialog.remix .rx-mdl { font-size: .78rem; color: var(--pico-muted-color); margin: .3rem 0 -.1rem; }
-dialog.remix .rx-tile { aspect-ratio: 1; border: 1px dashed var(--line); border-radius: var(--radius); padding: .45rem; display: flex; flex-direction: column;
-  justify-content: flex-end; font-size: .76rem; gap: .1rem; background: linear-gradient(180deg, transparent 40%, rgba(255,255,255,.03)); overflow: hidden; }
-dialog.remix .rx-tile b { font-size: .82rem; line-height: 1.2; }
-dialog.remix .rx-tile .sw i { width: 10px; height: 10px; }
-dialog.remix .rx-will { margin: .7rem 0 0; }
-dialog.remix .rx-cost { margin-top: 1rem; }
-dialog.remix .rx-more { margin-top: 1rem; border-top: 1px solid var(--pico-muted-border-color); padding-top: .7rem; }
-dialog.remix .rx-more summary { color: var(--pico-muted-color); }
-dialog.remix .rx-more-body { display: grid; gap: .7rem; margin-top: .7rem; }
-dialog.remix footer .keys kbd { font-size: .75rem; }
+dialog.remix .rx-seg button:focus-visible { outline: 2px solid var(--text); outline-offset: -4px; }
+dialog.remix .rx-seg button[aria-pressed=true]:focus-visible { outline-color: #111; }
+/* The folded rows: name, value now, arrow. */
+dialog.remix .rx-fold { border-top: 1px solid var(--pico-muted-border-color); }
+dialog.remix .rx-fold:last-child { border-bottom: 1px solid var(--pico-muted-border-color); }
+dialog.remix .rx-fold-head { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 48px; padding: .4rem .25rem; border: 0; border-radius: var(--radius); background: none; color: var(--text); font-size: .95rem; text-align: left; }
+dialog.remix .rx-fold-head:hover { background: var(--surface-2); }
+dialog.remix .rx-fold-name { flex: none; width: 8.75rem; font-weight: 600; }
+dialog.remix .rx-fold-value { flex: 1; min-width: 0; color: #b4b4b4; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog.remix .rx-fold-mark { flex: none; width: .5rem; height: .5rem; margin: -.25rem .35rem 0 0; border: solid #b4b4b4; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+dialog.remix .rx-fold-head[aria-expanded=true] .rx-fold-mark { margin-top: .25rem; transform: rotate(225deg); }
+dialog.remix .rx-fold-body { padding: .25rem .25rem 1.1rem; }
+dialog.remix .rx-combine { margin-top: .6rem; }
+dialog.remix .rx-checks { display: grid; gap: .5rem; margin-top: .9rem; }
+dialog.remix .rx-costs { margin-top: .6rem; } dialog.remix .rx-costs p { margin: 0 0 .15rem; }
+dialog.remix .rx-body > .meters { margin-top: 1rem; }
+dialog.remix > article > footer { display: flex; gap: 1.25rem; align-items: center; text-align: left; }
+dialog.remix .rx-sum { flex: 1; min-width: 0; }
+dialog.remix .rx-will { margin: 0; font-size: .9rem; line-height: 1.4; }
+dialog.remix .rx-cost { margin: .15rem 0 0; font-size: .83rem; line-height: 1.4; color: #b4b4b4; } dialog.remix .rx-cost p { margin: 0; font-size: inherit; color: inherit; } dialog.remix .rx-cost p.over { color: #d9a53a; }
+dialog.remix .rx-btns { flex: none; display: flex; gap: .5rem; } dialog.remix .rx-btns button { min-height: 44px; }
 dialog.remix [role=group] > * { flex: 0 0 auto; }
-dialog.remix .rx-pals[role=group] > .rx-pal { flex: 1 1 5.5rem; }   /* chips share the row; liked-image chips have no label */
-dialog.remix .rx-chips[role=group], dialog.remix .rx-pals[role=group] { display: flex; flex-wrap: wrap; }
+/* Pico stretches a group and rings all of it when one button has the focus: here the button itself carries the ring. */
+dialog.remix :is(.rx-seg, .rx-chips, .rx-moves)[role=group] { margin-bottom: 0; box-shadow: none; }
+dialog.remix .rx-seg[role=group] { width: auto; }
+dialog.remix :is(.rx-chip, .rx-move, .rx-link):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+dialog.remix .rx-chips[role=group] { display: flex; flex-wrap: wrap; }
 /* Move cards (21 Dec 2026; smaller 31 Dec 2026): a small picture beside the move's name, so twelve moves stay a short block. */
-dialog.remix .rx-moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .4rem; }
+dialog.remix .rx-moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
 dialog.remix .rx-move { display: flex; align-items: center; gap: .5rem; width: auto; min-width: 0; padding: .25rem; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--pico-card-background-color); color: var(--text); font-size: .8rem; line-height: 1.2; text-align: left; }
 dialog.remix .rx-move:hover { border-color: #777; }
 dialog.remix .rx-move[aria-pressed=true] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); font-weight: 600; }
 dialog.remix .rx-move img, dialog.remix .rx-move .rx-move-blank { display: block; flex: none; width: 3.5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) / 2); background: var(--surface-2); }
+@media (max-width: 760px) {
+  dialog.remix .rx-seg[role=group] { display: flex; } dialog.remix .var-head hgroup p { font-size: .88rem; } dialog.remix .rx-seg[role=group] > button { flex: 1 1 auto; min-height: 44px; padding-inline: .25rem; }
+  dialog.remix :is(.rx-chip, .rx-link, .rx-move) { min-height: 44px; }
+  dialog.remix .rx-checks .nr-check { min-height: 44px; }
+  dialog.remix .rx-fold-name { width: 7.6rem; } dialog.remix .rx-fold-head { gap: .75rem; }
+  dialog.remix .rx-moves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  dialog.remix > article > footer { flex-direction: column; align-items: stretch; gap: .75rem; }
+  dialog.remix .rx-btns button { flex: 1; }
+}
 
 /* The regression check found a break (26 Nov 2026): a calm chip, no alarm colour; it leaves when a check passes. */
 .e2e-chip { font-size: .8rem; padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 99px; color: var(--text); white-space: nowrap; cursor: help; }

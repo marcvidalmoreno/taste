@@ -1,53 +1,40 @@
-// Remix (25 Nov 2026): Remix and Variations in one dialog, designed in docs/mockups/2026-11-25-remix-merged.html.
-// More images from one image, in its own style. Pick what changes (or nothing: one of each), say more in words,
-// choose how close the result stays and how many, and which models make it. Template prompts, nothing spent before Make.
-// "More options": read and edit the prompts first (Codex writes them, ~15 s each), or write them yourself.
+// Remix (25 Nov 2026; calmer since 1 Jan 2027, UX review F-009): more images from one image, in its own style.
+// Two choices in front: how close, how many. The rest waits in four folded rows that say their current value (what
+// changes, move, words and ideas, made with), one open at a time; the footer says in a line what Make will do and cost.
+// Template prompts, nothing spent before Make. "Words and ideas" also holds: read and edit the prompts first (Codex
+// writes them, ~15 s each), or write them yourself. Palette and light are in Adjust (large view), not here.
 // wordDiff is also used by the style editor.
 import { api, allStyles, styles } from './api.js';
 import { allowance, allowanceUnknown, meter, imageWarning, localSeconds, COST, MODELS, LOCAL, isLocalOnly, model, setModel, preselect, resetPreselect, LOCAL_NOTE } from './cost.js';
 import { enqueueRun, runNowButton } from './job.js';
 import { h, thumbUrl, plural, toast, showError } from './ui.js';
 
-const AXES = { palette: ['Palette', 'new palette'], subject: ['Subject', 'new subject'], light: ['Light', 'other light'], composition: ['Composition', 'new framing'] };
-const SPREAD = ['palette', 'subject', 'composition'];   // nothing picked: what Variations used to make
-const GROUPS = {
-  'Light & time': ['golden hour', 'blue hour', 'at dawn', 'midday sun', 'overcast, soft light', 'backlit', 'rim light',
-    'one light source', 'candlelight', 'moonlight', 'harsh shadows', 'no shadows', 'cooler light', 'fog'],
-  'Colour': ['more saturated colour', 'muted colours', 'fewer colours', 'black and white', 'one accent colour',
-    'darker overall', 'lighter overall', 'pastel', 'warmer palette', 'cooler palette', 'higher contrast', 'lower contrast'],
-  'Framing': ['seen from far above', "worm's-eye view", 'eye level', 'centred', 'off-centre, rule of thirds', 'symmetrical',
-    'more negative space', 'tighter crop', 'subject smaller', 'subject larger', 'wide panorama', 'shallow depth of field', 'everything in focus'],
-  'Content': ['simpler', 'more detail', 'fewer objects', 'one main subject', 'add a person', 'add an animal', 'no text or signs',
-    'no buildings', 'more nature', 'add water', 'add sky', 'less background clutter', 'add a path or road'],
-  'Mood': ['calmer', 'more dramatic', 'lonelier', 'more playful', 'mysterious', 'cosy', 'eerie', 'dreamlike', 'hopeful', 'melancholic', 'energetic', 'quiet, still'],
-  'Weather & season': ['rain', 'snow', 'after rain, wet surfaces', 'mist', 'storm clouds', 'clear sky', 'autumn', 'spring', 'summer heat', 'winter'],
-  'Experimental': ['surreal', 'impossible scale', 'seen through glass or water', 'as a miniature', 'turned into a pattern',
-    'one colour only', 'extreme close-up', 'upside down world', 'made of paper', 'glitch', 'as a dream half-remembered'],
-  'Medium & texture': ['more painterly', 'more photographic', 'film grain', 'smoother', 'flat, graphic', 'watercolour', 'ink drawing',
-    'paper texture', 'less glossy', 'softer edges', 'sharper detail', 'long exposure'],
-};
-// Shown first: the groups most relevant to an image, four picks each (the order then follows what Marc picks most).
-const RELEVANT = {
-  'Content': ['less busy', 'no people', 'simpler', 'fewer objects'],
-  'Light & time': ['at night', 'warmer light', 'golden hour', 'fog'],
-  'Framing': ['a closer view', 'wider, more empty space', 'seen from far above', 'tighter crop'],
-  'Colour': ['more contrast', 'muted colours', 'one accent colour', 'darker overall'],
-};
-for (const [g, l] of Object.entries(RELEVANT)) GROUPS[g] = [...new Set([...l, ...GROUPS[g]])];
-GROUPS.Mood = [...new Set(['calmer mood', ...GROUPS.Mood])];
-const ALL_IDEAS = new Set(Object.values(GROUPS).flat());
+const AXES = { subject: ['Scene', 'a new scene'], composition: ['Framing', 'a new framing'] };   // the keys are the server's
+// Ideas: one flat list (1 Jan 2027). A few at random each time the window opens, all of them behind "See more".
+const IDEAS = [...new Set([
+  'at night', 'warmer light', 'golden hour', 'blue hour', 'at dawn', 'midday sun', 'overcast, soft light', 'backlit', 'rim light',
+  'one light source', 'candlelight', 'moonlight', 'harsh shadows', 'no shadows', 'cooler light', 'fog',
+  'a closer view', 'wider, more empty space', 'seen from far above', "worm's-eye view", 'eye level', 'centred', 'off-centre, rule of thirds', 'symmetrical',
+  'more negative space', 'tighter crop', 'subject smaller', 'subject larger', 'wide panorama', 'shallow depth of field', 'everything in focus',
+  'less busy', 'no people', 'simpler', 'more detail', 'fewer objects', 'one main subject', 'add a person', 'add an animal', 'no text or signs',
+  'no buildings', 'more nature', 'add water', 'add sky', 'less background clutter', 'add a path or road',
+  'calmer mood', 'calmer', 'more dramatic', 'lonelier', 'more playful', 'mysterious', 'cosy', 'eerie', 'dreamlike', 'hopeful', 'melancholic', 'energetic', 'quiet, still',
+  'rain', 'snow', 'after rain, wet surfaces', 'mist', 'storm clouds', 'clear sky', 'autumn', 'spring', 'summer heat', 'winter',
+  'surreal', 'impossible scale', 'seen through glass or water', 'as a miniature', 'turned into a pattern',
+  'one colour only', 'extreme close-up', 'upside down world', 'made of paper', 'glitch', 'as a dream half-remembered',
+  'more painterly', 'more photographic', 'film grain', 'smoother', 'flat, graphic', 'watercolour', 'ink drawing',
+  'paper texture', 'less glossy', 'softer edges', 'sharper detail', 'long exposure',
+])];
+const IDEAS_SHOWN = 12;
 const CLOSE = {
-  close: ['Close', 'The original goes along as a reference: the result stays near it.'],
-  balanced: ['Balanced', 'Reference sent, and the model is told it may move away.'],
-  loose: ['Loose', 'Only the prompt goes: more freedom, may drift far.'],
-  wild: ['Wild ✦', 'Experimental: the model is asked to reinterpret boldly (odd angles, surreal turns, another medium). Expect misses and a few surprises.'],
+  close: ['Close', 'Your picture, changed only where you ask.'],
+  loose: ['Loose', 'The same scene, drawn again.'],
+  wild: ['Wild', 'The same scene and style, with one bold turn in each image. Expect misses and a few surprises.'],
 };
-const CLOSE_WORD = { close: 'close to the original', balanced: 'near the original, free to move', loose: 'from the prompt only, more freedom', wild: 'a wild, experimental take: expect misses' };
 const COUNTS = [1, 2, 3, 4, 6, 8, 12];
 const NOTE = { codex: 'best, uses tokens', cloudflare: 'free, daily limit', klein: 'free, laptop', zimage: 'free, laptop', playground: 'free, laptop',
   dreamshaper: 'free, laptop', juggernaut: 'free, laptop', zavychroma: 'free, laptop', animagine: 'free, laptop', dev: `free, ${MODELS.dev.wait}` };
 const KEEPABLE = ['subject', 'palette', 'composition', 'light'];
-const USE_KEY = 'taste-remix-ideas';   // {idea: times picked}: the groups you use most come first
 
 // Moves (21 Dec 2026): a second dial next to the style, from the AI art atlas (impossible physics, ordered view…).
 // One at a time; its sentence goes into every image. The list (and Marc's example image of each) comes from the server.
@@ -55,10 +42,7 @@ const MOVE_KEY = 'taste-remix-moves';   // {move: times picked}: the ones you us
 let MOVES = null;
 const loadMoves = () => (MOVES ||= api('moves').then((r) => r.moves || []).catch(() => []));
 
-const usage = () => { try { return JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch { return {}; } };
-const bump = (idea) => { const u = usage(); u[idea] = (u[idea] || 0) + 1; localStorage.setItem(USE_KEY, JSON.stringify(u)); };
 const moveUse = () => { try { return JSON.parse(localStorage.getItem(MOVE_KEY)) || {}; } catch { return {}; } };
-const sw = (c) => h('span', { class: 'sw', 'aria-hidden': 'true' }, c.map((x) => h('i', { style: { background: x || '' } })));
 
 // src: {batch, file, label, style, prompt}
 // A picture of yours (20 Dec 2026): Remix needs an image in a batch, so the picture is first saved as one
@@ -94,18 +78,22 @@ export function remixPictureButton() {
 export async function openRemix(src) {
   const [all, moves] = await Promise.all([allStyles(), loadMoves()]);
   // A picture with no style (one of yours, or an older image): a Style picker at the top, "No style" first
-  // (20 Dec 2026). The pick goes into every image, so Keep works and the palette and subjects come from it.
+  // (20 Dec 2026). The pick goes into every image, so Keep works and the scenes come from it.
   src = { ...src, style: src.style || '' };
   const pickable = src.style ? null : await styles();
   const styleName = () => all[src.style]?.name || '';
   const sub = () => (styleName() ? `${styleName()} · more images from this one, in its style` : 'more images from this one');
   const subP = h('p', {}, sub());
   resetPreselect();
-  const st = { move: '', closeAuto: false, axes: [], pal: 'random', combo: 'separate', extra: '', close: 'close', n: 3, models: [model()], touched: false, review: false, own: false,
-    more: false, alw: null, pals: null, step: 1, kinds: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
+  const st = { move: '', axes: [], combo: 'separate', extra: '', close: 'close', n: 4, models: [model()], touched: false, review: false, own: false,
+    open: '', allIdeas: false, alw: null, step: 1, kinds: [], turns: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
+  const u = moveUse();   // read once: the cards keep their place while the window is open
+  const moveList = [...moves].sort((a, b) => (u[b.key] || 0) - (u[a.key] || 0));   // stable: the server's order breaks ties
+  const someIdeas = IDEAS.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, IDEAS_SHOWN).map((x) => x[1]);
   const dlg = h('dialog', { class: 'variations remix' });
-  const body = h('div');
+  const body = h('div', { class: 'rx-body' });
   const foot = h('footer');
+  const will = h('p', { class: 'rx-will', 'aria-live': 'polite' });   // one node for the whole dialog: read out only when its words change
   dlg.append(h('article', {},
     h('header', { class: 'var-head' },
       h('img', { src: thumbUrl(src.batch, src.file), alt: '' }),
@@ -116,31 +104,17 @@ export async function openRemix(src) {
   dlg.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); foot.querySelector('button.make:not(:disabled)')?.click(); }
   });
-  const parts = () => st.extra.split(',').map((x) => x.trim()).filter(Boolean);
+  // Some ideas hold a comma ("quiet, still"), so an idea is looked up in the whole line, between commas.
+  const line = () => `, ${st.extra.split(',').map((x) => x.trim()).filter(Boolean).join(', ')}, `;
+  const has = (s) => line().includes(`, ${s}, `);
+  const without = (s) => line().replace(`, ${s}, `, ', ').replace(/^, |, $/g, '');
   const keys = () => (isLocalOnly() ? LOCAL : Object.keys(MODELS));
-  const chosenPal = () => (st.pal !== 'random' && st.pals?.[st.pal]) || null;
-  const liked = (p) => p.name.startsWith('Liked');   // liked-image palettes show swatches only, no label (Marc, 26 Nov 2026)
-  const palLabel = () => (chosenPal() ? (liked(chosenPal()) ? 'palette from a liked image' : `palette: ${chosenPal().name}`) : 'new palette, picked for you');
-  const axisTitle = (a) => (a === 'palette' ? palLabel() : AXES[a][1]);
   const moveOf = () => moves.find((m) => m.key === st.move) || null;
   const needsBase = () => !src.prompt && !st.base;
   const blockedLocal = () => !src.prompt && isLocalOnly() && !st.own;
 
-  // From what's filled in, which images get made. The count is the user's; the changes are shared out over it.
-  function plan() {
-    const extra = st.extra.trim();
-    const short = extra.length > 26 ? extra.slice(0, 24) + '…' : extra;
-    const axes = AXES_ORDER().filter((a) => st.axes.includes(a));
-    const mv = moveOf()?.name || '';
-    const plus = [extra && `+ “${short}”`, mv && `+ ${mv}`].filter(Boolean).join(' ') || 'rest kept';
-    let kinds;
-    if (!axes.length && !extra && !mv) kinds = SPREAD.map((a) => ({ title: axisTitle(a), keep: 'rest kept', pal: a === 'palette' }));
-    else if (!axes.length) kinds = [{ title: extra ? `“${short}”` : mv, keep: extra && mv ? `+ ${mv}` : 'rest kept' }];
-    else if (st.combo === 'together' && axes.length > 1) kinds = [{ title: axes.map(axisTitle).join(' + '), keep: plus, pal: axes.includes('palette') }];
-    else kinds = axes.map((a) => ({ title: axisTitle(a), keep: plus, pal: a === 'palette' }));
-    return { images: Array.from({ length: st.n }, (_, i) => kinds[i % kinds.length]), kinds };
-  }
-  const AXES_ORDER = () => Object.keys(AXES);
+  const axes = () => Object.keys(AXES).filter((a) => st.axes.includes(a));
+  const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
   // ------------------------------------------------------------ the form
   function draw(focus) {
@@ -148,104 +122,160 @@ export async function openRemix(src) {
     if (src.style && !st.touched && !(st.alw == null)) { preselect(src.style); st.models = [model()]; }
     const t0 = body.querySelector('#rx-extra');
     const keep = document.activeElement === t0 && t0 ? [t0.selectionStart, t0.selectionEnd] : null;
-    const p = plan();
-    const k = p.kinds.length;
-    const noRef = st.models.includes('zimage');
-    const total = st.n * Math.max(1, st.models.length);
-    const extra = st.extra.trim();
     body.replaceChildren(...[
       pickable && stylePanel(),
-      // 1. what changes
       h('div', { class: 'rx-row' },
-        h('span', { class: 'rx-label', id: 'rx-lbl-change' }, 'Change ', h('span', { class: 'muted small' }, '· pick none and you get one of each')),
-        h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-change' }, Object.entries(AXES).map(([a, [label]]) => h('button', {
-          type: 'button', class: 'rx-chip', 'aria-pressed': String(st.axes.includes(a)), 'data-focus': `axis-${a}`,
-          onClick: () => { st.axes = st.axes.includes(a) ? st.axes.filter((x) => x !== a) : [...st.axes, a]; if (a === 'palette') loadPalettes(); draw(`[data-focus="axis-${a}"]`); } }, label))),
-        st.axes.includes('palette') && palettePanel(),
-        st.axes.length > 1 && combinePanel()),
-      moves.length && movePanel(),
-      // 2. words + ideas
+        h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
+        seg('rx-lbl-close', Object.entries(CLOSE).map(([c, [label]]) => [`close-${c}`, label, st.close === c, () => { st.close = c; }])),
+        h('p', { class: 'muted small rx-hint' }, CLOSE[st.close][1] + (st.models.includes('zimage') && st.close === 'close' ? " Z-Image can't take a picture, so its set works from the prompt only." : ''))),
       h('div', { class: 'rx-row' },
-        h('label', { class: 'rx-label', for: 'rx-extra' }, 'Anything else? ', h('span', { class: 'muted small' }, '· goes into every image')),
-        h('textarea', { id: 'rx-extra', rows: 2, maxlength: 400, placeholder: 'e.g. a red-orange sun, no planet in the sky',
-          onInput: (e) => { st.extra = e.target.value; draw(); } }, st.extra),
-        ideas()),
-      // 3. closeness + count
-      h('div', { class: 'rx-row rx-two' },
-        h('div', {}, h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
-          h('div', { class: 'rx-seg', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label]]) => h('button', {
-            type: 'button', 'aria-pressed': String(st.close === c), 'data-focus': `close-${c}`, onClick: () => { st.close = c; st.closeAuto = false; draw(`[data-focus="close-${c}"]`); } }, label))),
-          h('p', { class: 'muted small rx-hint' }, CLOSE[st.close][1] + (noRef && !['loose', 'wild'].includes(st.close) ? " Z-Image can't take an image, so its set works from the prompt only." : ''))),
-        h('div', {}, h('span', { class: 'rx-label', id: 'rx-lbl-n' }, 'How many images'),
-          h('div', { class: 'rx-seg', role: 'group', 'aria-labelledby': 'rx-lbl-n' }, COUNTS.map((n) => h('button', {
-            type: 'button', 'aria-pressed': String(st.n === n), 'data-focus': `n-${n}`, onClick: () => { st.n = n; draw(`[data-focus="n-${n}"]`); } }, String(n)))),
-          h('p', { class: 'muted small rx-hint' }, k === 1 ? (st.n === 1 ? 'One image.' : `${st.n} takes on the same change, each a little different.`)
-            : st.n < k ? `Fewer images than changes: only the first ${st.n} get made.`
-              : st.n % k === 0 ? `${st.n / k} of each change.` : `Shared out in turn: ${st.n} images over ${k} changes.`))),
-      // 4. models
-      h('div', { class: 'rx-row' },
-        h('span', { class: 'rx-label', id: 'rx-lbl-model' }, 'Made with ', h('span', { class: 'muted small' }, '· pick one or more')),
-        h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-model' }, keys().map((m) => h('button', {
-          type: 'button', class: 'rx-chip', 'aria-pressed': String(st.models.includes(m)), 'data-focus': `model-${m}`,
-          onClick: () => { st.models = keys().filter((x) => (x === m ? !st.models.includes(m) : st.models.includes(x))); st.touched = true; if (st.models.length === 1) setModel(st.models[0]); draw(`[data-focus="model-${m}"]`); } },
-        MODELS[m].badge, h('small', {}, NOTE[m])))),
-        h('p', { class: 'muted small rx-hint' }, !st.models.length ? 'Pick at least one model.'
-          : st.models.length === 1 ? "The style's usual model is picked first. Pick more to compare: each makes the same set, side by side."
-            : `Each model makes the same ${plural(st.n, 'image')}, in its own batch, so you can compare them.`,
-        isLocalOnly() ? ' Local only is on: only the models on this laptop.' : '')),
-      // 5. outcome
-      h('div', { class: 'rx-row' },
-        h('span', { class: 'rx-label' }, "What you'll get"),
-        h('div', { class: 'rx-plan', 'aria-live': 'polite' }, (st.models.length ? st.models : [model()]).flatMap((mk) => [
-          st.models.length > 1 && h('div', { class: 'rx-mdl' }, MODELS[mk].badge),
-          h('div', { class: 'rx-tiles' }, p.images.map((im) => h('div', { class: 'rx-tile' },
-            im.pal && chosenPal() && sw(chosenPal().c), h('b', {}, im.title), h('span', { class: 'muted' }, im.keep)))),
-        ])),
-        h('p', { class: 'rx-will' }, h('strong', {}, `Will make ${plural(total, 'image')}`),
-          st.models.length > 1 ? ` (${plural(st.n, 'image')} × ${st.models.length} models)` : '',
-          `: ${willWhat(p, extra)}. ${styleName() ? `In the ${styleName()} style; ` : ''}everything not picked stays; ${CLOSE_WORD[st.close]}.`,
-          st.review ? h('span', { class: 'muted' }, ' You read the prompts first.') : '',
-          !src.prompt && !st.own ? h('span', { class: 'muted' }, ' The original has no prompt on record, so Codex reads the image first (about 30 s).') : '')),
-      costBox(),
-      blockedLocal() && h('p', { class: 'notice' }, `This image has no prompt on record, and looking at it uses ChatGPT tokens – turn off Local only, or write the prompt yourself (More options).`),
-      h('details', { class: 'rx-more', open: st.moreOpen || st.review || st.own, onToggle: (e) => { st.moreOpen = e.target.open; } },
-        h('summary', {}, 'More options'),
-        h('div', { class: 'rx-more-body' },
-          h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', id: 'rx-review', checked: st.review,
-            onChange: (e) => { st.review = e.target.checked; if (st.review) st.own = false; draw('#rx-review'); } }),
-          h('span', {}, 'Review the prompts before making',
-            h('span', { class: 'muted small' }, ` · ${isLocalOnly() ? 'the local model' : 'Codex'} writes them first (about 15 s each, nothing spent), you read and edit`))),
-          h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', id: 'rx-own', checked: st.own,
-            onChange: (e) => { st.own = e.target.checked; if (st.own) st.review = false; draw('#rx-own'); } }),
-          h('span', {}, 'Write the prompt myself', h('span', { class: 'muted small' }, ' · start from the original prompt, change what you like'))))),
+        h('span', { class: 'rx-label', id: 'rx-lbl-n' }, 'How many images'),
+        seg('rx-lbl-n', COUNTS.map((n) => [`n-${n}`, String(n), st.n === n, () => { st.n = n; }]))),
+      blockedLocal() && h('p', { class: 'notice' }, 'This image has no prompt on record, and looking at it uses ChatGPT tokens – turn off Local only, or write the prompt yourself (Words and ideas).'),
+      h('div', { class: 'rx-folds' },
+        fold('change', 'What changes', changeValue(), changePanel),
+        moves.length && fold('move', 'Move', moveOf()?.name || 'None', movePanel),
+        fold('words', 'Words and ideas', wordsValue(), wordsPanel),
+        fold('model', 'Made with', st.models.length ? st.models.map((m) => MODELS[m].badge).join(', ') : 'Pick at least one model', modelPanel)),
+      windowMeters(),
     ].filter(Boolean));
-    drawFootOne(total);
+    drawFootOne();
     if (focus) body.querySelector(focus)?.focus();
     else if (keep) { const t = body.querySelector('#rx-extra'); t.focus(); t.setSelectionRange(...keep); }
   }
 
-  function willWhat(p, extra) {
-    const mv = moveOf()?.name;
-    if (mv) {
-      const head = (p.kinds.length === 1 && st.n > 1 ? `${st.n} takes on ` : '') + [...new Set(p.images.map((i) => i.title))].join(' · ');
-      if (!st.axes.length && !extra) return head;
-      const withs = [st.axes.length && extra ? `“${extra}”` : '', `the move ${mv}`].filter(Boolean).join(' and ');
-      return `${head}, ${st.n > 1 ? 'each ' : ''}with ${withs}`;
-    }
-    if (!st.axes.length && !extra) return `one new palette, one new subject, one new framing${st.n > 3 ? ', and round again' : ''}`;
-    if (!st.axes.length) return `${st.n > 1 ? `${st.n} takes on ` : ''}“${extra}”`;
-    return (p.kinds.length === 1 && st.n > 1 ? `${st.n} takes on ` : '') + [...new Set(p.images.map((i) => i.title))].join(' · ')
-      + (extra ? `, ${st.n > 1 ? 'each ' : ''}with “${extra}”` : '');
+  // One choice out of a few, side by side. items: [focus key, label, on, set]
+  const seg = (labelledby, items) => h('div', { class: 'rx-seg', role: 'group', 'aria-labelledby': labelledby }, items.map(([key, label, on, set]) => h('button', {
+    type: 'button', 'aria-pressed': String(on), 'data-focus': key, onClick: () => { set(); draw(`[data-focus="${key}"]`); } }, label)));
+
+  // A folded row: its name and its value now. Opening one closes the other, so there is one thing to look at.
+  function fold(key, name, value, panel) {
+    const open = st.open === key;
+    return h('div', { class: 'rx-fold' },
+      h('button', { type: 'button', class: 'rx-fold-head', 'aria-expanded': String(open), 'aria-controls': open ? `rx-p-${key}` : null, 'data-focus': `row-${key}`,
+        onClick: () => { st.open = open ? '' : key; draw(`[data-focus="row-${key}"]`); body.querySelector('.rx-fold-body')?.parentElement.scrollIntoView({ block: 'nearest' }); } },
+      h('span', { class: 'rx-fold-name' }, name), h('span', { class: 'rx-fold-value' }, value), h('span', { class: 'rx-fold-mark', 'aria-hidden': 'true' })),
+      open && h('div', { class: 'rx-fold-body', id: `rx-p-${key}` }, panel()));
   }
 
-  function drawFootOne(total) {
+  // ------------------------------------------------------------ what changes
+  const idle = () => !st.axes.length && !st.extra.trim() && !st.move;   // nothing picked anywhere
+  function changeValue() {
+    const names = axes().map((a) => AXES[a][0]);
+    if (names.length > 1) return st.combo === 'together' ? 'Scene and framing, together' : 'Scene and framing, in turn';
+    if (names.length) return names[0];
+    if (st.close === 'wild') return 'One bold turn in each image';
+    return idle() ? 'Scene and framing, in turn' : 'Only what you ask for';
+  }
+
+  function changePanel() {
+    const two = st.axes.length > 1;
+    return [
+      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'What changes' }, Object.entries(AXES).map(([a, [label]]) => h('button', {
+        type: 'button', class: 'rx-chip', 'aria-pressed': String(st.axes.includes(a)), 'data-focus': `axis-${a}`,
+        onClick: () => { st.axes = st.axes.includes(a) ? st.axes.filter((x) => x !== a) : [...st.axes, a]; draw(`[data-focus="axis-${a}"]`); } }, label))),
+      two && h('div', { class: 'rx-combine' }, h('div', { class: 'rx-seg', role: 'group', 'aria-label': 'How the changes combine' },
+        [['separate', 'One per image'], ['together', 'Both in every image']].map(([c, label]) => h('button', { type: 'button', 'aria-pressed': String(st.combo === c), 'data-focus': `combo-${c}`,
+          onClick: () => { st.combo = c; draw(`[data-focus="combo-${c}"]`); } }, label)))),
+      h('p', { class: 'muted small rx-hint' }, two
+        ? (st.combo === 'together' ? 'Further from the original, and harder to tell which change did what.'
+          : st.n === 1 ? 'One image: only the scene changes.' : 'You see what each change does.')
+        : st.axes.length ? 'Pick both to combine them.'
+          : st.close === 'wild' ? 'Pick none and the scene stays: the bold turn is the change.'
+            : idle() ? 'Pick none and each image changes one thing: the scene, then the framing.' : 'Pick none and only your move or your words change the image.',
+      ' For colours and light, use Adjust in the large view.'),
+    ];
+  }
+
+  // ------------------------------------------------------------ move: picture cards, one at a time
+  // Recognition over recall: each card shows Marc's own example of the move, so he picks by what it looks like.
+  function movePanel() {
+    const m = moveOf();
+    return [
+      h('div', { class: 'rx-moves', role: 'group', 'aria-label': 'Move' }, moveList.map((x) => h('button', {
+        type: 'button', class: 'rx-move', 'aria-pressed': String(st.move === x.key), 'data-focus': `move-${x.key}`, title: x.sentence,
+        onClick: () => {
+          const on = st.move === x.key;
+          st.move = on ? '' : x.key;
+          if (!on) { const v = moveUse(); v[x.key] = (v[x.key] || 0) + 1; localStorage.setItem(MOVE_KEY, JSON.stringify(v)); }
+          draw(`[data-focus="move-${x.key}"]`);
+        } },
+        x.thumb ? h('img', { src: thumbUrl(x.thumb.batch, x.thumb.file), alt: '', loading: 'lazy' }) : h('span', { class: 'rx-move-blank', 'aria-hidden': 'true' }),
+        h('span', {}, x.name)))),
+      h('p', { class: 'muted small rx-hint' }, m ? `${m.sentence}.` : 'One twist on top of the style, in every image. Pick one, or none.'),
+    ];
+  }
+
+  // ------------------------------------------------------------ words and ideas
+  const wordsValue = () => [st.extra.trim() || (st.review || st.own ? '' : 'None'), st.review && 'you read the prompts first', st.own && 'you write the prompt'].filter(Boolean).join(' · ');
+
+  function ideaChip(s) {
+    const on = has(s);
+    return h('button', { type: 'button', class: 'rx-chip rx-idea', 'aria-pressed': String(on), 'data-focus': `idea-${s}`, onClick: () => {
+      st.extra = on ? without(s) : (st.extra.trim() ? `${st.extra.trim().replace(/[,.]$/, '')}, ${s}` : s);
+      draw(`[data-focus="idea-${s}"]`);
+    } }, s);
+  }
+
+  function wordsPanel() {
+    const used = IDEAS.filter(has);
+    const shown = st.allIdeas ? IDEAS : [...someIdeas, ...used.filter((x) => !someIdeas.includes(x))];
+    const check = (id, on, set, label, why) => h('label', { class: 'nr-check' }, h('input', { type: 'checkbox', id, checked: on, onChange: (e) => { set(e.target.checked); draw(`#${id}`); } }),
+      h('span', {}, label, h('span', { class: 'muted small' }, ` · ${why}`)));
+    return [
+      h('label', { class: 'rx-sublabel', for: 'rx-extra' }, 'Your words, for every image'),
+      h('textarea', { id: 'rx-extra', rows: 2, maxlength: 400, placeholder: 'e.g. a red-orange sun, no planet in the sky',
+        onInput: (e) => { st.extra = e.target.value; draw(); } }, st.extra),
+      h('div', { class: 'rx-chips rx-ideas', role: 'group', 'aria-label': 'Ideas: click to add to your words, click again to take out' }, shown.map(ideaChip),
+        h('button', { type: 'button', class: 'rx-link', 'aria-expanded': String(st.allIdeas), 'data-focus': 'more-ideas', onClick: () => { st.allIdeas = !st.allIdeas; draw('[data-focus="more-ideas"]'); } },
+          st.allIdeas ? 'See fewer' : `See more (${IDEAS.length})`)),
+      h('div', { class: 'rx-checks' },
+        check('rx-review', st.review, (on) => { st.review = on; if (on) st.own = false; }, 'Review the prompts before making',
+          `${isLocalOnly() ? 'the local model' : 'Codex'} writes them (about 15 s each, nothing spent), you read and edit`),
+        check('rx-own', st.own, (on) => { st.own = on; if (on) st.review = false; }, 'Write the prompt myself', 'start from the original prompt, change what you like')),
+    ];
+  }
+
+  // ------------------------------------------------------------ made with
+  function modelPanel() {
+    return [
+      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'Made with' }, keys().map((m) => h('button', {
+        type: 'button', class: 'rx-chip', 'aria-pressed': String(st.models.includes(m)), 'data-focus': `model-${m}`,
+        onClick: () => { st.models = keys().filter((x) => (x === m ? !st.models.includes(m) : st.models.includes(x))); st.touched = true; if (st.models.length === 1) setModel(st.models[0]); draw(`[data-focus="model-${m}"]`); } },
+      MODELS[m].badge, h('small', {}, NOTE[m])))),
+      h('p', { class: 'muted small rx-hint' }, st.models.length > 1 ? `Each model makes the same ${plural(st.n, 'image')}, in its own batch, so you can compare them.`
+        : 'Pick more than one to compare: each makes the same set.', isLocalOnly() ? ' Local only is on: only the models on this laptop.' : ''),
+      st.models.length > 1 && st.alw && !st.alw.error && h('div', { class: 'rx-costs small' }, st.models.map((m) => { const [what, more] = costOf(m); return h('p', {}, h('strong', {}, `${MODELS[m].badge}: `), what, h('span', { class: 'muted' }, more)); })),
+    ];
+  }
+
+  // ------------------------------------------------------------ the footer: what Make does, what it costs, Make
+  function willText() {
+    const k = st.models.length;
+    const names = axes().map((a) => AXES[a][1]);
+    const extra = st.extra.trim();
+    const withs = [moveOf()?.name, extra && `“${short(extra, 60)}”`].filter(Boolean).join(' and ');
+    const turn = st.close === 'wild';
+    if (!names.length && !withs && !turn) names.push(...Object.values(AXES).map((x) => x[1]));
+    const together = st.combo === 'together' && st.axes.length > 1;
+    const change = names.length < 2 ? names[0] || '' : together ? names.join(' and ') + (st.n > 1 ? ' in every image' : '') : st.n === 1 ? names[0] : `${names.join(' and ')}, in turn`;
+    const what = [change, withs && `with ${withs}`, turn && (st.n > 1 ? 'one bold turn in each image' : 'one bold turn')].filter(Boolean).join(', ');
+    return `${plural(st.n * Math.max(1, k), 'image')}${k > 1 ? ` (${st.n} from each of ${k} models)` : ''}, ${CLOSE[st.close][0].toLowerCase()}: ${what}.`
+      + (!src.prompt && !st.own && !st.base ? ' Codex looks at the picture first (about 30 s).' : '');
+  }
+
+  function drawFootOne() {
     const blocked = blocker();
-    // The DOM's replaceChildren prints false / null as text (only h() skips them): drop them first.
-    foot.replaceChildren(...[h('span', { class: 'spacer' }),
-      h('span', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter')),
-      !st.review && !st.own && !blocked && !st.busy && runNowButton(() => make(true)),
-      h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked, 'aria-busy': st.busy ? 'true' : 'false', onClick: () => make() },
-        st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(total ?? st.n * st.models.length, 'image')}`))].filter(Boolean));
+    const text = willText();
+    if (will.textContent !== text) will.textContent = text;
+    const run = !st.review && !st.own && !blocked && !st.busy && runNowButton(() => make(true));
+    const btn = h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked || 'Ctrl + Enter', 'aria-keyshortcuts': 'Control+Enter', 'aria-busy': st.busy ? 'true' : 'false', onClick: () => make() },
+      st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(st.n * st.models.length, 'image')}`));
+    const row = h('div', { class: 'rx-btns' }, run, btn);   // h() skips false / null; the DOM's own replaceChildren prints them
+    if (will.isConnected) {   // the summary stays in place, so a screen reader hears it only when it changes
+      will.nextElementSibling.replaceWith(costBox(blocked));
+      foot.querySelector('.rx-btns').replaceWith(row);
+    } else foot.replaceChildren(h('div', { class: 'rx-sum' }, will, costBox(blocked)), row);
   }
 
   function blocker() {
@@ -254,31 +284,6 @@ export async function openRemix(src) {
     if (blockedLocal()) return LOCAL_NOTE;
     if (st.models.includes('cloudflare') && a && !a.error && !a.cloudflare?.connected) return 'Connect Cloudflare first (New run, Made with: FLUX).';
     return '';
-  }
-
-  // ------------------------------------------------------------ move: picture cards, one at a time
-  // Recognition over recall: each card shows Marc's own example of the move, so he picks by what it looks like.
-  // A move needs room to change the image, so picking one moves "How close" from Close to Balanced, unless he chose it.
-  function movePanel() {
-    const u = moveUse();
-    const list = [...moves].sort((a, b) => (u[b.key] || 0) - (u[a.key] || 0));   // stable: the server's order breaks ties
-    const m = moveOf();
-    return h('div', { class: 'rx-row' },
-      h('span', { class: 'rx-label', id: 'rx-lbl-move' }, 'Move ', h('span', { class: 'muted small' }, '· one twist on top of the style, optional')),
-      h('div', { class: 'rx-moves', role: 'group', 'aria-labelledby': 'rx-lbl-move' }, list.map((x) => h('button', {
-        type: 'button', class: 'rx-move', 'aria-pressed': String(st.move === x.key), 'data-focus': `move-${x.key}`, title: x.sentence,
-        onClick: () => {
-          const on = st.move === x.key;
-          st.move = on ? '' : x.key;
-          if (!on) { const v = moveUse(); v[x.key] = (v[x.key] || 0) + 1; localStorage.setItem(MOVE_KEY, JSON.stringify(v)); }
-          if (st.move && st.close === 'close') { st.close = 'balanced'; st.closeAuto = true; }
-          else if (!st.move && st.closeAuto) { st.close = 'close'; st.closeAuto = false; }
-          draw(`[data-focus="move-${x.key}"]`);
-        } },
-        x.thumb ? h('img', { src: thumbUrl(x.thumb.batch, x.thumb.file), alt: '', loading: 'lazy' }) : h('span', { class: 'rx-move-blank', 'aria-hidden': 'true' }),
-        h('span', {}, x.name)))),
-      h('p', { class: 'muted small rx-hint' }, m ? `${m.sentence}.${st.closeAuto ? ' How close is now Balanced, so the move has room to change the image.' : ''}`
-        : 'Moves come from the AI art atlas: the same twist works in any style. Pick one to try it on this image.'));
   }
 
   // ------------------------------------------------------------ style (only when the image has none)
@@ -290,9 +295,7 @@ export async function openRemix(src) {
       h('select', { id: 'rx-style', onChange: (e) => {
         src.style = e.target.value;
         subP.textContent = sub();
-        st.pals = null; st.pal = 'random';
         if (src.style && !st.touched) { preselect(src.style); st.models = [model()]; }
-        if (st.axes.includes('palette')) loadPalettes();
         draw('#rx-style');
       } },
       h('option', { value: '', selected: !src.style }, 'No style'),
@@ -301,112 +304,47 @@ export async function openRemix(src) {
         : 'Kept close to the picture, with no style rules. Pick a style to make the images in it (an Up then makes them its examples).'));
   }
 
-  // ------------------------------------------------------------ palette and combine
-  async function loadPalettes() {
-    if (st.pals) return;
-    st.pals = [];
-    st.palBusy = true;
-    try {
-      const r = await api(`remix/palettes/${encodeURIComponent(src.batch)}/${encodeURIComponent(src.file)}/${encodeURIComponent(src.style || '')}`);
-      st.pals = r.palettes || [];
-    } catch { st.pals = []; }
-    st.palBusy = false;
-    if (st.step === 1) draw();
+  // ------------------------------------------------------------ cost: one calm line; the meters only when they matter
+  function costOf(m) {   // [what it takes, the rest in grey]
+    const a = st.alw, n = st.n;
+    if (m === 'codex') {
+      const [low, high] = a.remix_cost?.five || [COST.fiveLow, COST.fiveHigh];   // remixes may use their own model
+      return [`≈ ${(n * low).toFixed(1)}–${(n * high).toFixed(1)} % of the five-hour window`, ` · about ${n * COST.minutes} min`];
+    }
+    if (m === 'cloudflare') return a.cloudflare?.connected ? ['Free', ` · ${n} of about ${a.cloudflare.images_left} left today`] : ['Free, but connect Cloudflare first (New run)', ''];
+    return ['Free, no tokens', ` · about ${Math.max(1, Math.round((n * localSeconds(a, m)) / 60) + 1)} min on this laptop`];
   }
 
-  function palettePanel() {
-    const pals = st.pals || [];
-    return h('div', { class: 'rx-sub' },
-      h('span', { class: 'rx-label' }, 'Which palette'),
-      h('div', { class: 'rx-pals', role: 'group', 'aria-label': 'Palette' },
-        h('button', { type: 'button', class: 'rx-pal random', 'aria-pressed': String(st.pal === 'random'), 'data-focus': 'pal-random', onClick: () => { st.pal = 'random'; draw('[data-focus="pal-random"]'); } },
-          sw(['', '', '', '', '']), 'Surprise me'),
-        st.palBusy && h('span', { class: 'muted small' }, 'Reading the style and the images you liked…'),
-        pals.map((p, i) => h('button', { type: 'button', class: 'rx-pal', 'aria-pressed': String(st.pal === i), 'data-focus': `pal-${i}`, title: p.c.join(' '),
-          onClick: () => { st.pal = i; draw(`[data-focus="pal-${i}"]`); }, 'aria-label': liked(p) ? `Palette from a liked image (${p.c.join(' ')})` : null }, sw(p.c), liked(p) ? '' : p.name))),
-      h('p', { class: 'rx-hint muted small' }, !chosenPal()
-        ? `A different palette per image, chosen to suit the ${src.style ? 'style' : 'picture'}. Subject, framing and light stay.`
-        : (liked(chosenPal()) ? 'Every palette image uses this palette, taken from an image of this style you liked.'
-          : `Every palette image uses ${chosenPal().name}, one of the style's other palettes.`)));
+  // The five-hour window once it is over 70 % used: {now, add}, else null.
+  function tight() {
+    const a = st.alw, five = a?.now?.five_hour;
+    return !a || a.error || !st.models.includes('codex') || five == null || five < 70 ? null : { now: five, add: st.n * (a.remix_cost?.five?.[1] ?? COST.fiveHigh) };
   }
 
-  function combinePanel() {
-    const names = AXES_ORDER().filter((a) => st.axes.includes(a)).map((a) => AXES[a][0].toLowerCase());
-    return h('div', { class: 'rx-sub' },
-      h('span', { class: 'rx-label' }, `${plural(st.axes.length, 'change')} picked`),
-      h('div', { class: 'rx-seg', role: 'group', 'aria-label': 'How the changes combine' },
-        h('button', { type: 'button', 'aria-pressed': String(st.combo === 'separate'), 'data-focus': 'combo-separate', onClick: () => { st.combo = 'separate'; draw('[data-focus="combo-separate"]'); } }, 'One change per image'),
-        h('button', { type: 'button', 'aria-pressed': String(st.combo === 'together'), 'data-focus': 'combo-together', onClick: () => { st.combo = 'together'; draw('[data-focus="combo-together"]'); } }, 'All changes in every image')),
-      h('p', { class: 'rx-hint muted small' }, st.combo === 'separate'
-        ? `Each image changes one thing, so you see what each change does. ${names.join(', ')}, then round again.`
-        : `Every image changes ${names.join(' and ')} at once: further from the original, harder to tell which change did what.`));
-  }
-
-  // ------------------------------------------------------------ ideas: four cards, "More ideas" opens them all
-  function ideaChip(s) {
-    const on = parts().includes(s);
-    return h('button', { type: 'button', class: 'rx-s', 'aria-pressed': String(on), 'data-focus': `idea-${s}`, onClick: () => {
-      if (!on) bump(s);
-      st.extra = on ? parts().filter((x) => x !== s).join(', ') : (st.extra.trim() ? `${st.extra.trim().replace(/[,.]$/, '')}, ${s}` : s);
-      draw(`[data-focus="idea-${s}"]`);
-    } }, on ? '✓ ' : '+ ', s);
-  }
-
-  function ideas() {
-    const u = usage();
-    const score = (g) => GROUPS[g].reduce((n, x) => n + (u[x] || 0), 0);
-    const order = Object.keys(GROUPS).sort((a, b) => score(b) - score(a));   // stable: the default order breaks ties
-    const used = (g) => GROUPS[g].filter((x) => parts().includes(x)).length;
-    const top = (g) => [...new Set([...(RELEVANT[g] || GROUPS[g]).slice(0, 4)].sort((a, b) => (u[b] || 0) - (u[a] || 0)).concat(GROUPS[g].filter((x) => parts().includes(x))))];
-    const card = (g, list) => h('div', { class: 'rx-card' },
-      h('span', { class: 'rx-gh' }, g, used(g) ? h('span', { class: 'n' }, ` ✓${used(g)}`) : ''),
-      h('div', { class: 'rx-srow' }, list.map(ideaChip)));
-    const shown = order.slice(0, 4);
-    const shownCount = shown.reduce((n, g) => n + top(g).length, 0);
-    return h('div', { class: 'rx-ideas', 'aria-label': 'Ideas: click to add to the text, click again to take out' },
-      h('div', { class: 'rx-ideas-head' }, h('span', { class: 'muted small' }, st.more ? 'All ideas, by group' : 'Picked for this image'),
-        h('button', { type: 'button', class: 'rx-link', 'aria-expanded': String(st.more), 'data-focus': 'more-ideas', onClick: () => { st.more = !st.more; draw('[data-focus="more-ideas"]'); } },
-          st.more ? 'Fewer ideas ▴' : `More ideas (${ALL_IDEAS.size - shownCount} more, ${order.length} groups) ▾`)),
-      st.more ? h('div', { class: 'rx-cards wide' }, order.map((g) => card(g, GROUPS[g])))
-        : h('div', { class: 'rx-cards compact' }, shown.map((g) => card(g, top(g)))));
-  }
-
-  // ------------------------------------------------------------ cost: one calm line per model; meters only when they matter
-  function costBox() {
+  function costBox(blocked = blocker()) {
     const a = st.alw;
-    if (!st.models.length) return h('section', { class: 'cost rx-cost' }, h('p', { class: 'muted' }, 'No model picked, nothing to make.'));
-    if (!a) return h('section', { class: 'cost rx-cost', 'aria-busy': 'true' }, 'Reading the allowance…');
-    if (a.error) return h('section', { class: 'cost rx-cost' }, allowanceUnknown(a.error));
-    const n = st.n;
-    const many = st.models.length > 1;
-    const lines = st.models.map((m) => {
-      const name = many && h('strong', {}, `${MODELS[m].badge}: `);
-      if (m === 'codex') {
-        const [low, high] = a.remix_cost?.five || [COST.fiveLow, COST.fiveHigh];   // remixes may use their own model
-        return h('p', {}, name, `≈ ${(n * low).toFixed(1)}–${(n * high).toFixed(1)} % of the five-hour window`,
-          h('span', { class: 'muted' }, ` · about ${n * COST.minutes} min`));
-      }
-      if (m === 'cloudflare') {
-        return h('p', {}, name, a.cloudflare?.connected ? 'Free' : 'Free, but connect Cloudflare first (New run)',
-          a.cloudflare?.connected && h('span', { class: 'muted' }, ` · ${n} of about ${a.cloudflare.images_left} left today`));
-      }
-      return h('p', {}, name, 'Free, no tokens', h('span', { class: 'muted' }, ` · about ${Math.max(1, Math.round((n * localSeconds(a, m)) / 60) + 1)} min on this laptop`));
-    });
-    const five = a.now?.five_hour;
-    const chat = st.models.includes('codex') ? n : 0;
-    const wait = imageWarning(a.image_day, chat);   // the daily image limit (28 Dec 2026)
-    const add = chat * (a.remix_cost?.five?.[1] ?? COST.fiveHigh);
-    const meters = chat && five != null && five >= 70 && h('div', { class: 'meters' },
-      meter('Five-hour window', five, add), meter('This week', a.now.weekly, chat * (a.remix_cost?.week ?? a.week_per_image ?? 0.1)),
-      h('p', { class: 'small ' + (five + add > 90 ? 'over' : 'muted') }, five + add > 90
-        ? 'This would bring the window close to full. FLUX or a laptop model is free.' : 'Shown because the window is over 70 % used.'));
-    return h('section', { class: 'cost rx-cost', 'aria-label': 'Cost' },
-      a.dry_run && h('p', { class: 'notice' }, 'Dry run: the app was started with --dry-run. Nothing will be generated or spent.'),
-      lines, wait && h('p', { class: 'small over image-note' }, wait), meters);
+    const box = (...x) => h('section', { class: 'rx-cost', 'aria-label': 'Cost', 'aria-busy': a ? null : 'true' }, x);
+    if (blocked) return box(h('p', { class: 'over' }, blocked));
+    if (!a) return box(h('p', {}, 'Reading the allowance…'));
+    if (a.error) return box(allowanceUnknown(a.error));
+    const many = st.models.length > 1, gpt = st.models.includes('codex');
+    const [what, more] = costOf(gpt ? 'codex' : st.models[0]);
+    const wait = imageWarning(a.image_day, gpt ? st.n : 0);   // the daily image limit (28 Dec 2026)
+    const w = tight();
+    return box(h('p', {}, !many ? [what, more] : gpt ? `${what} for ${MODELS.codex.badge}, the rest free` : 'Free, no tokens'),
+      wait && h('p', { class: 'over image-note' }, wait),
+      w && w.now + w.add > 90 && h('p', { class: 'over' }, 'This would bring the five-hour window close to full. FLUX or a laptop model is free.'),
+      a.dry_run && h('p', {}, 'Dry run: nothing will be generated or spent.'));
+  }
+
+  function windowMeters() {
+    const w = tight(), a = st.alw;
+    return w && h('div', { class: 'meters' }, meter('Five-hour window', w.now, w.add), meter('This week', a.now.weekly, st.n * (a.remix_cost?.week ?? a.week_per_image ?? 0.1)),
+      h('p', { class: 'small muted' }, 'Shown because the window is over 70 % used.'));
   }
 
   // ------------------------------------------------------------ making it
-  const request = (extra = {}) => ({ batch: src.batch, file: src.file, style: src.style || '', changes: st.axes, palette: st.axes.includes('palette') && chosenPal() ? chosenPal().c : [],
+  const request = (extra = {}) => ({ batch: src.batch, file: src.file, style: src.style || '', changes: axes(),
     combine: st.combo, extra: st.extra.trim(), move: st.move, close: st.close, n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
 
   const timed = async (label, work) => {   // a slow step (Codex reads the image, writes a prompt): the button counts the seconds
@@ -441,17 +379,18 @@ export async function openRemix(src) {
   }
 
   async function send(prompts, now = false) {
-    const res = await enqueueRun({ kind: 'remix', ...request({ prompts }) }, { now });
+    const res = await enqueueRun({ kind: 'remix', ...request({ prompts, turns: st.step === 2 ? st.turns : [] }) }, { now });
     dlg.close();
     const k = st.models.length;
     toast(now ? `Remix of ${src.label} runs next. The run going finishes the image it is on, then goes on after it.` : k > 1 ? `${plural(k, 'set')} of remixes of ${src.label} queued, one per model`
       : res.position <= 1 ? `Remixing ${src.label}: ${plural(st.n, 'image')}` : `Remix of ${src.label} queued, number ${res.position}`);
   }
 
-  // ------------------------------------------------------------ More options: read and edit the prompts first
+  // ------------------------------------------------------------ read and edit the prompts first
   async function toPrompts() {
     const p = await api('remix/plan', { method: 'POST', body: request() });
     st.kinds = p.kinds;
+    st.turns = p.turns || [];   // Wild: the same turns again when it is made
     st.base = st.base || p.prompt || '';
     st.prompts = {}; st.editing = {};
     if (st.own) {
@@ -460,7 +399,7 @@ export async function openRemix(src) {
       const who = isLocalOnly() ? 'The local model' : 'Codex';
       await timed(`${who} is writing the prompts`, async () => {
         for (const k of st.kinds) {
-          const keep = k.axes.length ? KEEPABLE.filter((a) => !k.axes.includes(a)) : [];
+          const keep = k.axes.length && st.close !== 'wild' ? KEEPABLE.filter((a) => !k.axes.includes(a)) : [];
           const r = await api('text/rewrite', { method: 'POST', body: { prompt: st.base, batch: src.batch, file: src.file, style: src.style, change: k.change, keep } });
           st.prompts[k.key] = r.prompt;
         }
@@ -468,6 +407,7 @@ export async function openRemix(src) {
     }
     st.step = 2;
     draw();
+    foot.querySelector('.make').focus();   // the button pressed is gone: keep the focus (and Ctrl + Enter) in the window
   }
 
   function drawPrompts() {
@@ -479,20 +419,20 @@ export async function openRemix(src) {
         const area = st.editing[k.key] || !st.base;
         return h('div', { class: 'rx-row' },
           h('div', { class: 'prompt-head' },
-            h('span', {}, `${plural(k.images, 'image')}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a][0]).join(' + ') : 'your words'),
+            h('span', {}, `${plural(k.images, 'image')}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a][0]).join(' + ') : st.close === 'wild' ? 'a bold turn' : 'your words'),
               h('span', { class: 'muted' }, ` · ${k.change.slice(0, 90)}${k.change.length > 90 ? '…' : ''}`)),
             st.base && h('button', { class: 'ghost small', type: 'button', onClick: () => { st.editing[k.key] = !st.editing[k.key]; drawPrompts(); } }, area ? 'Show the changes' : 'Edit')),
           area ? h('textarea', { rows: 6, maxlength: 4000, 'aria-label': `Prompt: ${k.key}`, onInput: (e) => { st.prompts[k.key] = e.target.value; } }, st.prompts[k.key])
             : h('div', { class: 'diff prompt', 'aria-label': 'Changes against the original prompt' }, wordDiff(st.base, st.prompts[k.key])));
-      }),
-      costBox());
+      }));
     const total = st.n * st.models.length;
     const sendEdited = async (now) => {
       try { await send(Object.fromEntries(Object.entries(st.prompts).filter(([, v]) => v.trim())), now); } catch (err) { showError(err); }
     };
-    foot.replaceChildren(...[h('button', { class: 'secondary', type: 'button', onClick: () => { st.step = 1; draw(); } }, '← Back'), h('span', { class: 'spacer' }),
+    foot.replaceChildren(h('div', { class: 'rx-sum' }, costBox()), h('div', { class: 'rx-btns' },
+      h('button', { class: 'secondary', type: 'button', onClick: () => { st.step = 1; draw(); foot.querySelector('.make').focus(); } }, '← Back'),
       !blocker() && runNowButton(() => sendEdited(true)),
-      h('button', { class: 'make', type: 'button', disabled: !!blocker(), onClick: () => sendEdited(false) }, `Make ${plural(total, 'image')}`)].filter(Boolean));
+      h('button', { class: 'make', type: 'button', disabled: !!blocker(), title: 'Ctrl + Enter', onClick: () => sendEdited(false) }, `Make ${plural(total, 'image')}`)));
   }
 
   document.body.append(dlg);

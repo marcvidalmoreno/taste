@@ -1,6 +1,6 @@
-"""Moves in Remix (21 Dec 2026): a "Move" row of picture cards (impossible physics, ordered view…) under "Change".
-One move at a time; its sentence goes into every image, picking one moves "How close" from Close to Balanced (and
-back when it is taken off), and the queued remix names the move. A move image in a *-moves batch is its card's
+"""Moves in Remix (21 Dec 2026): a folded "Move" row with picture cards (impossible physics, ordered view…).
+One move at a time; its sentence goes into every image, the row and the footer say which one is picked, "How close"
+stays as it was (1 Jan 2027: there is one level with the picture), and the queued remix names the move. A move image in a *-moves batch is its card's
 picture; without one the card shows its name only."""
 import csv
 import json
@@ -10,6 +10,7 @@ from conftest import B1, BASE, api, go, post
 from test_2_actions import queued_titles, quiet, wait_until
 
 DLG = 'dialog:not(.viewer)[open]'
+ROW = f'{DLG} [data-focus="row-move"]'
 
 
 def test_remix_with_a_move(page, watch):
@@ -32,6 +33,8 @@ def test_remix_with_a_move(page, watch):
         page.wait_for_selector('dialog[open]')
         page.keyboard.press('r')
         page.wait_for_selector(f'{DLG} button.make')
+        assert 'None' in page.inner_text(ROW) and not page.locator(f'{DLG} button.rx-move').count(), 'folded: the row says None'
+        page.click(ROW)
         cards = page.locator(f'{DLG} button.rx-move')
         assert cards.count() == len(moves)
         assert page.locator(f'{DLG} button.rx-move[data-focus="move-ordered"] img').count() == 1, 'the move image shows on its card'
@@ -42,10 +45,11 @@ def test_remix_with_a_move(page, watch):
 
         page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')
         assert page.get_attribute(f'{DLG} button.rx-move[data-focus="move-ordered"]', 'aria-pressed') == 'true'
-        assert page.get_attribute(f'{DLG} .rx-seg button:has-text("Balanced")', 'aria-pressed') == 'true', 'Close moves to Balanced'
-        assert 'Ordered view' in page.inner_text(f'{DLG} .rx-will')
-        page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')   # take it off: back to Close
-        assert page.get_attribute(f'{DLG} .rx-seg button:has-text("Close")', 'aria-pressed') == 'true'
+        assert page.get_attribute(f'{DLG} .rx-seg button:has-text("Close")', 'aria-pressed') == 'true', 'the level stays'
+        assert 'Ordered view' in page.inner_text(ROW) and 'with Ordered view' in page.inner_text(f'{DLG} .rx-will')
+        assert page.evaluate("document.activeElement.dataset.focus") == 'move-ordered', 'the focus stays on the card'
+        page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')   # take it off
+        assert 'None' in page.inner_text(ROW) and 'Ordered view' not in page.inner_text(f'{DLG} .rx-will')
 
         page.click(f'{DLG} button.rx-move[data-focus="move-vintage"]')
         page.click(f'{DLG} button.make')
@@ -85,6 +89,7 @@ def test_the_new_moves_and_the_removed_ones(page, watch):
         page.evaluate("localStorage.setItem('taste-remix-moves', JSON.stringify({double: 9, counter: 1}))")
         page.keyboard.press('r')
         page.wait_for_selector(f'{DLG} button.make')
+        page.click(ROW)
         cards = page.locator(f'{DLG} button.rx-move')
         assert cards.count() == len(moves)
         assert 'The counter-current' in cards.first.inner_text(), 'the most picked move comes first'
@@ -108,6 +113,7 @@ def test_the_dissonant_figure_move(page, watch):
     page.wait_for_selector('dialog[open]')
     page.keyboard.press('r')
     page.wait_for_selector(f'{DLG} button.make')
+    page.click(ROW)
     card = f'{DLG} button.rx-move[data-focus="move-dissonant"]'
     assert 'Dissonant figure' in page.inner_text(card)
     page.click(card)

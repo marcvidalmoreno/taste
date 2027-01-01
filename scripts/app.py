@@ -2205,16 +2205,29 @@ def spec_batch(body, preview=False):
 # the result stays and how many; the server turns that into per-image jobs for run_list.py with template prompts
 # (scripts/variations.py's wording), so nothing is spent on a Codex text call before Make.
 
+# The dialog offers two changes since 1 Jan 2027: Scene (subject) and Framing (composition); palette and light moved to
+# Adjust, and are still understood here for older requests.
 REMIX_AXES = ('palette', 'subject', 'light', 'composition')   # the order they are shared out in
-REMIX_SPREAD = ['palette', 'subject', 'composition']          # nothing picked, no text: today's Variations default
-REMIX_CLOSE = ('close', 'balanced', 'loose', 'wild')
+REMIX_WORDS = {'subject': 'scene', 'composition': 'framing'}   # what the page calls them
+REMIX_SPREAD = ['subject', 'composition']                     # nothing picked, no text: in turn
+# Three levels that differ in what the model gets (1 Jan 2027). Close: the picture, changed where asked. Loose: no
+# picture, the same prompt drawn again. Wild: no picture, and every image takes a bold turn of its own.
+REMIX_CLOSE = ('close', 'loose', 'wild')
 REMIX_COMPOSITIONS = ['a wider view with much more empty space around the subject',
                       'a closer view, the subject large and placed off-centre',
                       'a low horizon, most of the frame given to sky or ceiling',
                       'a high viewpoint looking down on the scene']   # the same four as scripts/variations.py
 REMIX_LIGHT = 'the light: its direction, quality and time of day'
 REMIX_BALANCED = 'The reference is a starting point, not a template: it may move away from it where the change asks.'
-REMIX_WILD = 'Reinterpret boldly: odd angles, surreal turns, another medium. Do not play it safe.'
+REMIX_TURN = 'One bold turn in this image, taken all the way, with the scene and the style still recognisable: '   # midjourney.py and publish.py read it
+REMIX_TURNS = {   # no full stop inside: the sentence ends where the turn ends
+    'angle': 'an extreme viewpoint nobody expects, such as straight down from high above, from the ground looking up, or from inside the scene looking out',
+    'scale': 'impossible scale, where one ordinary thing in the scene is enormous or tiny against everything else',
+    'material': 'everything in the scene is built by hand from one other material, such as paper, clay, thread or glass',
+    'surreal': 'one impossible thing happens in the scene, shown as if it were perfectly normal',
+    'moment': 'the scene at a moment nobody expects, such as flooded, overgrown, frozen over or long abandoned',
+    'pattern': 'the scene repeats and folds into a pattern that fills the whole frame',
+}
 
 
 # Moves (21 Dec 2026): reusable visual operations from the AI art atlas, a second dial next to the style. A move
@@ -2324,7 +2337,8 @@ def with_scene(prompt, src):
 def remix_plan(body, src, model=None):
     """What a Remix makes: (jobs, kinds, meta). jobs go to run_list.py as they are; kinds say which images share a
     prompt (key, title), so the page can write one prompt per kind. body: {changes, palette, combine, extra, close, n,
-    prompts: {kind key: prompt}, prompt (the original's, when none is on record)}."""
+    prompts: {kind key: prompt}, prompt (the original's, when none is on record), turns (Wild: the bold turns in the
+    order a plan gave them, so edited prompts land on the same images)}."""
     import random
     row = batch_runs(src.parent.name).get(src.stem, {})
     style = row.get('style') or ''
@@ -2337,11 +2351,11 @@ def remix_plan(body, src, model=None):
     extra = clean(body.get('extra'), 400)
     move = body.get('move') if body.get('move') in REMIX_MOVES else ''
     combine = 'together' if body.get('combine') == 'together' else 'separate'
-    close = body.get('close') if body.get('close') in REMIX_CLOSE else 'close'
+    close = body.get('close') if body.get('close') in REMIX_CLOSE else 'close'   # 'balanced' (before 1 Jan 2027) is Close now
     n = int(body.get('n') or 3)
     if not 1 <= n <= 12:
         raise ApiError(400, 'how many: 1 to 12')
-    if not changes and not extra and not move:
+    if not changes and not extra and not move and close != 'wild':   # Wild with nothing picked: the turn is the change
         kinds = [[a] for a in REMIX_SPREAD]
     elif not changes:
         kinds = [[]]
@@ -2349,13 +2363,17 @@ def remix_plan(body, src, model=None):
         kinds = [changes]
     else:
         kinds = [[a] for a in changes]
-    # Does the original go along? Close and Balanced send it; Loose and Wild never do; Z-Image can't take an image.
+    # Does the original go along? Close sends it; Loose and Wild never do; Z-Image can't take an image.
     ref = '' if close in ('loose', 'wild') or model == 'zimage' else str(src)
     base = clean(row.get('prompt') or body.get('prompt'), 4000)
     if not ref:
         base = with_scene(base, src)
     if not ref and not base:
         raise ApiError(400, 'this image has no prompt on record: write one first')
+    turns = []
+    if close == 'wild':
+        base = re.sub(re.escape(REMIX_TURN) + r'[^.]*\.\s*', '', base).strip()   # Wild of a Wild image: one turn, not two
+        turns = [t for t in body.get('turns') or [] if t in REMIX_TURNS] or random.sample(list(REMIX_TURNS), len(REMIX_TURNS))
     it = 'the seed' if ref else 'the original prompt'
     subjects = list(info.get('subjects') or []) or ['a different subject that suits the same kind of scene (your choice)']
     random.shuffle(subjects)
@@ -2377,19 +2395,20 @@ def remix_plan(body, src, model=None):
 
     asked = '; '.join(x.rstrip('.') for x in (REMIX_MOVES[move][1] if move else '', extra) if x)
     must = (f' In every image{", and above the style notes" if notes else ""}: {asked}.') if asked else ''
-    tail = {'balanced': REMIX_BALANCED, 'wild': REMIX_WILD}.get(close, '')
+    tail = REMIX_BALANCED if ref else ''   # only when a reference goes along
     prompts = {k: clean(v, 4000) for k, v in (body.get('prompts') or {}).items() if isinstance(k, str) and clean(v, 4000)}
     jobs, kind_info = [], {}
     for i in range(n):
         axes = kinds[i % len(kinds)]
-        key = '+'.join(axes) or (move if move and not extra else 'text')
+        turn = turns[i % len(turns)] if turns else ''
+        key = '+'.join([*axes, turn] if turn else axes) or (move if move and not extra else 'text')
         cl = [clause(a) for a in axes]
-        wish = ' and '.join(cl) + (f'; {asked}' if asked and cl else asked) + (f'; {tail}' if close == 'wild' and (cl or asked) else '')
-        wish = wish or 'a new take on it'
+        wish = '; '.join(x for x in (' and '.join(cl), asked, REMIX_TURNS[turn] if turn else '') if x) or 'a new take on it'
         if key in prompts:
             prompt = prompts[key]
         else:
-            what = f'Keep everything else of {it} as it is; change only {" and ".join(cl)}.' if cl \
+            what = ((f'Change {" and ".join(cl)}. ' if cl else '') + f'{REMIX_TURN}{REMIX_TURNS[turn]}.') if turn \
+                else f'Keep everything else of {it} as it is; change only {" and ".join(cl)}.' if cl \
                 else f'Keep {it} as it is, except for what is asked below.'
             prompt = ((f'{base} ' if not ref else seed_shape(src)) + what + must
                       + (f' {tail}' if tail else '')
@@ -2398,7 +2417,7 @@ def remix_plan(body, src, model=None):
         jobs.append({'name': name, 'prompt': prompt, 'style': style, 'mode': 'remix', 'change': f'remix: {wish}'[:400], 'ref': ref})
         kind_info.setdefault(key, {'key': key, 'axes': axes, 'change': wish, 'prompt': prompt, 'images': 0})['images'] += 1
     meta = {'style': style, 'style_name': info.get('name', style), 'changes': changes, 'palette': pal, 'extra': extra,
-            'move': move, 'combine': combine, 'close': close, 'ref': bool(ref), 'base': base}
+            'move': move, 'combine': combine, 'close': close, 'ref': bool(ref), 'base': base, 'turns': turns}
     return jobs, list(kind_info.values()), meta
 
 
@@ -2500,7 +2519,8 @@ def spec_remix(body):
     jobs, kinds, meta = remix_plan(body, src, body.get('model'))
     _, batch = free_slug(f'{src.stem}-remix', flux_end(body))
     moved = REMIX_MOVES[meta['move']][0].lower() if meta['move'] else ''
-    spoken = ', '.join(meta['changes'] + ([moved] if moved else [])) or ('palette, subject, composition' if not meta['extra'] else '')
+    spoken = ', '.join([REMIX_WORDS.get(a, a) for a in meta['changes']] + ([moved] if moved else [])) \
+        or ('' if meta['extra'] else 'bold turns' if meta['close'] == 'wild' else 'scene, framing')
     summary = (spoken + (': ' if spoken and meta['extra'] else '') + meta['extra']).strip()
     return {'kind': 'remix', 'title': f'Remix of {src.stem}' + (f': {summary[:40]}' if summary else ''), 'batch': batch,
             'jobs': jobs, 'source': {'batch': src.parent.name, 'file': src.name}, 'change': summary,
@@ -4188,7 +4208,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self.read_body()
         src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
         _, kinds, meta = remix_plan({**body, 'prompts': {}}, src, body.get('model'))
-        return {'kinds': kinds, 'style': meta['style'], 'style_name': meta['style_name'], 'ref': meta['ref'], 'prompt': meta['base']}
+        return {'kinds': kinds, 'style': meta['style'], 'style_name': meta['style_name'], 'ref': meta['ref'], 'prompt': meta['base'], 'turns': meta['turns']}
 
     def get_moves(self):
         """The moves Remix offers (impossible physics, ordered view…), each with Marc's example image if any. Free."""

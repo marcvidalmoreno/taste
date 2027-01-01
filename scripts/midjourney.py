@@ -92,11 +92,12 @@ def convert(prompt, width=0, height=0, scene='', short=False):
     new_subject = said(r'the subject to: (.+?)\.+(?= |$)', p)
     new_framing = said(r'the composition to (.+?)(?:\.(?= |$)| and the )', p)
     new_palette = said(r'the colour palette to these colours, dark to light: ([#0-9a-fA-F, ]+)', p)
-    asked = list(dict.fromkeys(re.findall(r'In every image(?:, and above the style notes)?: (.+?)\.(?= [A-Z]|$)', p)))
+    asked = list(dict.fromkeys(re.findall(r'In every image(?:, and above the style notes)?: (.+?)\.(?= [A-Z]|$)', p)
+                              + re.findall(r'One bold turn in this image[^:]*: (.+?)\.(?= [A-Z]|$)', p)))   # a Wild remix
     base, *notes = NOTES.split(p)
     subject = re.search(r'Subject:\s*(.+?)\.+(?= |$)', base)
     first = base[subject.end():] if subject else base
-    first = re.split(r'\s*(?:Keep (?:everything else of |(?:the [a-z, ]+? of )?the (?:seed|original prompt)\b)|Same kind of scene as |Change: |In every image)', first)[0]
+    first = re.split(r'\s*(?:Keep (?:everything else of |(?:the [a-z, ]+? of )?the (?:seed|original prompt)\b)|Same kind of scene as |Change: |Change the (?:colour|subject|light|composition)|One bold turn |In every image)', first)[0]
     if not subject and not scene and not notes and not re.search(r'(?:Light|Medium|Palette): ', first):
         scene, first = first, ''   # a prompt written by hand: all of it is the scene
     look, old = parts(notes[-1] if notes else first), parts(first) if notes else {}   # the newest style notes win

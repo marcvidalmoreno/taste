@@ -86,7 +86,7 @@ def style_fragments(styles):
 def subject_of(prompt, style):
     """The subject line of a prompt, or '' when none is found: 'Subject: X. <style text>' or
     'change only the subject to: X. Style notes'. Cut where the style's own text begins."""
-    m = re.search(r'change only the subject to:\s*(.+?)\.\s+Style notes', prompt, re.S)
+    m = re.search(r'[Cc]hange (?:only )?the subject to:\s*(.+?)\.\s+(?:Style notes|One bold turn)', prompt, re.S)   # or a Wild remix
     if m:
         return clean_subject(m.group(1))
     m = re.search(r'Subject:\s*(.+)', prompt, re.S)

@@ -45,11 +45,12 @@ def test_remix_shows_the_wait(page, watch):
     go(page, f'/b/{B1}/quiet-meadow-4')
     page.wait_for_selector('dialog[open]')
     page.keyboard.press('r')
+    page.click('dialog.remix [data-focus="row-model"]')
     chip = page.locator('dialog.remix [data-focus="model-dev"]')
     chip.wait_for()
     assert chip.get_attribute('aria-pressed') == 'false' and '~7 min each' in chip.inner_text(), chip.inner_text()
     chip.click()
-    page.wait_for_function("() => /FLUX dev: Free, no tokens · about 21 min on this laptop/.test(document.querySelector('.rx-cost').innerText)")   # 3 images
+    page.wait_for_function("() => /FLUX dev: Free, no tokens · about 28 min on this laptop/.test(document.querySelector('.rx-costs')?.innerText)")   # 4 images
     watch.assert_clean('Remix, FLUX dev')
 
 

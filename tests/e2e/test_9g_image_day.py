@@ -137,7 +137,7 @@ def test_meter_and_warning_before_a_run_that_will_not_fit(page, watch):
             go(page, f'/b/{B1}/quiet-meadow-4')   # Remix
             page.wait_for_selector('dialog[open]')
             page.keyboard.press('r')
-            page.wait_for_selector('.rx-cost .image-note:has-text("3 images, about 1 left today")')
+            page.wait_for_selector('.rx-cost .image-note:has-text("4 images, about 1 left today")')
             go(page, f'/b/{folder.name}')   # Start again
             page.wait_for_selector('.finish-bar .image-note:has-text("3 images, about 1 left today")')
             watch.assert_clean('daily limit warnings')
