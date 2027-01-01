@@ -43,6 +43,30 @@ def test_fix_the_body_on_a_liked_image(page, watch, view, address):
     quiet(page)
 
 
+@pytest.mark.parametrize('view, address', [('viewer', f'/b/{B1}/quiet-meadow-1'), ('glarge', f'/gallery/{B1}/quiet-meadow-1')])
+def test_b_opens_fix_the_body(page, watch, view, address):
+    go(page, address, wait='dialog[open]')
+    why = page.locator(f'dialog.{view} .why')
+    saved = why.count() == 0   # a saved rating has no text field
+    if not saved:
+        old = why.input_value()
+        why.focus()
+        page.keyboard.press('End')
+        page.keyboard.press('b')
+        assert why.input_value() == old + 'b' and page.locator(DLG).count() == 0, 'in a text field B is a letter'
+        page.keyboard.press('Backspace')
+        page.keyboard.press('Escape')   # leaves the field, not the view
+    page.keyboard.press('b')
+    page.wait_for_selector(DLG)
+    assert page.input_value(f'{DLG} input') == '', 'the key itself is not typed into the field'
+    page.keyboard.press('b')
+    assert page.input_value(f'{DLG} input') == 'b' and page.locator(DLG).count() == 1, 'typing in the dialog opens no second one'
+    page.keyboard.press('Escape')
+    page.wait_for_selector(DLG, state='detached')
+    assert page.locator(f'dialog.{view}[open]').count() == 1, 'back on the picture'
+    watch.assert_clean('B opens fix the body')
+
+
 def test_a_thumbs_down_why_is_already_filled_in(page, watch):
     go(page, f'/b/{B1}/quiet-meadow-2', wait='dialog[open]')   # saved thumbs down, why "too busy"
     page.click('dialog.viewer .actions .more-btn')

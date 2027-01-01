@@ -159,7 +159,7 @@ function drawPanel(im) {
     h('footer', { class: 'keys muted small' },
       h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'),
       ' up / down  ', h('kbd', {}, 'Enter'), ' why  ', h('kbd', {}, 'Del'), ' remove  ', h('kbd', {}, 'R'), ' or ', h('kbd', {}, 'V'), ' remix  ',
-      h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, '1'), ' real pixels  ',
+      h('kbd', {}, 'P'), ' publish  ', h('kbd', {}, 'B'), ' fix the body  ', h('kbd', {}, 'E'), ' change style  ', h('kbd', {}, 'C'), ' note  ', h('kbd', {}, '1'), ' real pixels  ',
       h('kbd', {}, 'F'), ' full screen  ', h('kbd', {}, 'Esc'), ' close'));
 }
 
@@ -196,7 +196,7 @@ function actions(im) {
     h('button', { class: 'secondary outline', onClick: () => remixOf(im), title: 'More images from this one, in its style: pick what changes, how close, how many' }, 'Remix… ', h('kbd', {}, 'R')),
     h('button', { class: 'secondary outline adjust-btn', onClick: () => adjustOf(im), title: 'Light, colour, palette, crop and finish, without AI. Saves a new image; this one stays as it is.' }, 'Adjust…'),
     moreMenu(
-      h('button', { type: 'button', onClick: () => fixOf(im), title: 'Say what is wrong with an arm, hand, leg or foot: that part is repaired in a new image, the rest stays' }, 'Fix the body…'),
+      h('button', { type: 'button', onClick: () => fixOf(im), title: 'Say what is wrong with an arm, hand, leg or foot: that part is repaired in a new image, the rest stays' }, 'Fix the body… ', h('kbd', {}, 'B')),
       im.style && h('button', { type: 'button', onClick: () => styleOf(im), title: 'Say what should change in this style; it applies to the next images' }, 'Change the style… ', h('kbd', {}, 'E')),
       h('button', { type: 'button', onClick: () => noteOn(im), title: 'Feedback for Claude: on this image or its style' }, 'Note for Claude… ', h('kbd', {}, 'C')),
       h('button', { type: 'button', onClick: () => removeImage(im.name), title: 'Send this image to the Recycle Bin. A rating you gave stays. The message offers Undo.' }, 'Remove ', h('kbd', {}, 'Del'))),
@@ -349,6 +349,7 @@ function onKey(e) {
   else if (key === 'v') remixOf(im);   // V and R open the same dialog (habit)
   else if (key === 'r') remixOf(im);
   else if (key === 'c') noteOn(im);
+  else if (key === 'b') fixOf(im);
   else if (key === 'e') styleOf(im);
   else if (key === 's') { if (!e.repeat) showSeed(true); }
   else if (key === 'Enter' && !e.target.closest('button, a')) panel.querySelector('.why')?.focus();
