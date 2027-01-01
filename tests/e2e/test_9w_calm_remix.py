@@ -1,4 +1,4 @@
-"""The calmer Remix window (1 Jan 2027, UX review F-009): how close and how many in front, the rest in four folded rows
+"""The calmer Remix window (1 Jan 2027, UX review F-009): how close and how many in front, the rest in five folded rows
 that say their value while folded, one open at a time; three levels that differ in what the model gets; one flat list of ideas."""
 import importlib.util
 import re
@@ -10,7 +10,7 @@ from conftest import B1, COPY, go, post
 from test_2_actions import queued_titles, quiet, wait_until
 
 DLG = 'dialog.remix[open]'
-ROWS = ('change', 'move', 'words', 'model')
+ROWS = ('change', 'move', 'shape', 'words', 'model')
 ASK = {'batch': B1, 'file': 'quiet-meadow-4.png'}
 
 
@@ -42,11 +42,12 @@ def folded(page, key):
 
 def test_remix_opens_calm(page, watch):
     open_remix(page)
-    assert page.locator(f'{DLG} .rx-body button').count() == 3 + 7 + 4, 'three levels, seven counts, four folded rows'
+    assert page.locator(f'{DLG} .rx-body button').count() == 3 + 7 + 5, 'three levels, seven counts, five folded rows'
     assert page.locator(f'{DLG} [data-focus^="close-"]').all_inner_texts() == ['Close', 'Loose', 'Wild']
     assert pressed(page, 'close-close') and pressed(page, 'n-4')
     assert page.inner_text(f'{DLG} button.make') == 'Make 4 images'
     assert 'Scene and framing, in turn' in row(page, 'change').inner_text()
+    assert value(page, 'shape') == 'Same as the original'
     assert 'None' in row(page, 'move').inner_text() and 'None' in row(page, 'words').inner_text()
     for key in ROWS:   # one open at a time; the focus stays on the row, or goes to the text field in Words
         row(page, key).click()
@@ -85,6 +86,59 @@ def test_scene_and_framing_combine(page, watch):
     wait_until(lambda: any('scene, framing' in t for t in queued_titles(page)), 'the remix to be named in the words of the window')
     watch.assert_clean('scene and framing')
     quiet(page)
+
+
+def test_shape_is_a_row_and_goes_with_the_remix(page, watch):
+    """Shape (1 Jan 2027): folded it says what you get; a pick alone changes only the shape, and the request carries it."""
+    open_remix(page)
+    row(page, 'shape').click()
+    assert page.locator(f'{DLG} .rx-fold-body .rx-chip').all_inner_texts() == ['Same as the original', 'Wide', 'Teams', 'Portrait', 'Square']
+    assert pressed(page, 'shape-same')
+    page.click(f'{DLG} [data-focus="shape-teams"]')
+    assert '1920 × 1080' in page.inner_text(f'{DLG} .rx-fold-body')
+    page.click(f'{DLG} [data-focus="shape-portrait"]')
+    assert folded(page, 'shape') == 'Portrait' and value(page, 'change') == 'Only the shape'
+    with page.expect_request(lambda r: r.url.endswith('/api/remix')) as sent:
+        page.click(f'{DLG} button.make')
+    assert sent.value.post_data_json['shape'] == 'portrait'
+    wait_until(lambda: any('Portrait shape' in t for t in queued_titles(page)), 'the remix to be named by its shape')
+    watch.assert_clean('shape')
+    quiet(page)
+
+
+def test_every_job_carries_its_shape(monkeypatch):
+    """FLUX and the laptop models take a size, so each job names its shape: the picture's own, or the one picked."""
+    from PIL import Image
+    from conftest import BASE
+    app = script(monkeypatch, 'app')
+    src = app.source_image(B1, ASK['file'])
+    def one(src, **more):
+        return app.remix_plan({**ASK, 'n': 1, **more}, src)[0][0]
+    for close in ('close', 'loose', 'wild'):
+        for shape, line in app.RATIOS.items():
+            job = one(src, close=close, shape=shape)
+            assert job['ratio'] == shape and job['prompt'].startswith(line), job
+            assert job['prompt'].count('16:9') + job['prompt'].count('4:5') + job['prompt'].count('1:1') == 1, 'one shape, not two'
+    only = one(src, close='close', shape='square')
+    assert only['name'] == '1-shape' and 'except for its shape' in only['prompt'] and 'Change' not in only['prompt']
+    assert "the seed" not in app.seedless(only['prompt']), 'a later Loose remix leaves no word about a picture'
+    edited = app.remix_plan({**ASK, 'n': 1, 'close': 'loose', 'shape': 'square', 'prompts': {'shape': 'Wide 16:9 desktop wallpaper. A boat.'}}, src)[0][0]
+    assert edited['prompt'] == f'{app.RATIOS["square"]} A boat.'
+    assert one(src, close='close')['ratio'] == 'wide'
+    # A portrait stays a portrait on every model, and so does its redo or retry (they go by the prompt).
+    folder = BASE / '2026-01-09-tall'
+    folder.mkdir(exist_ok=True)
+    Image.new('RGB', (160, 200), 'teal').save(folder / 'tall.png')
+    try:
+        tall = app.source_image(folder.name, 'tall.png')
+        for close in ('close', 'loose', 'wild'):
+            job = app.remix_plan({'n': 1, 'close': close, 'prompt': 'Wide 16:9 desktop wallpaper. Subject: a boat.'}, tall)[0][0]
+            assert job['ratio'] == 'portrait' and job['prompt'].startswith('Portrait 4:5'), job
+    finally:
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
+    assert [app.prompt_shape(x) for x in (*(f'{v} A boat.' for v in app.RATIOS.values()), 'Tall 9:16 phone wallpaper. A boat.', 'Square houses. A boat.')] \
+        == [*app.RATIOS, 'portrait', '']
 
 
 def test_ideas_are_one_flat_list(page, watch):

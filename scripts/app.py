@@ -1803,6 +1803,9 @@ def launch(spec):
                 for i, j in enumerate(spec['jobs']):
                     j['ref'], j['kept'] = pick_refs(paths, i), True
                 say(f'examples go along ({len(paths)} in all)')
+        for j in spec['jobs']:   # FLUX and the laptop models take a size, not words: the shape the prompt opens with
+            if j.get('prompt'):
+                j.setdefault('ratio', prompt_shape(j['prompt']) or 'wide')
         write_json(folder / '.jobs.json', spec['jobs'])
         cmd = [PY, '-I', str(ROOT / 'scripts' / 'run_list.py'), '--out', str(folder), '--jobs', str(folder / '.jobs.json')]
     else:  # variations
@@ -1823,7 +1826,7 @@ def launch(spec):
             write_json(folder / 'run.json', rec)
     else:
         rec = {k: spec.get(k) for k in ('kind', 'title', 'source', 'styles', 'n', 'subjects', 'hints', 'ratio',
-                                         'wildcards', 'experimental', 'style', 'changes', 'subject', 'palette', 'note', 'change', 'keep', 'kept_refs', 'route', 'model', 'extra', 'move', 'combine', 'close', 'names')
+                                         'wildcards', 'experimental', 'style', 'changes', 'subject', 'palette', 'note', 'change', 'keep', 'kept_refs', 'route', 'model', 'extra', 'move', 'combine', 'close', 'shape', 'names')
                if spec.get(k) not in (None, '', [], {})}
         rec.update(started=time.strftime('%Y-%m-%d %H:%M'), by='web app')
         write_json(folder / 'run.json', rec)
@@ -2227,6 +2230,8 @@ REMIX_COMPOSITIONS = ['a wider view with much more empty space around the subjec
                       'a high viewpoint looking down on the scene']   # the same four as scripts/variations.py
 REMIX_LIGHT = 'the light: its direction, quality and time of day'
 REMIX_BALANCED = 'The reference is a starting point, not a template: it may move away from it where the change asks.'
+# A shape picked in Remix (1 Jan 2027), when the picture goes along. "Keep the seed" starts it: midjourney.py leaves those out.
+REMIX_RESHAPE = "Keep the seed's scene whole in this new shape: carry it on at the edges, with nothing stretched and no borders."
 REMIX_TURN = 'One bold turn in this image, taken all the way, with the scene and the style still recognisable: '   # midjourney.py and publish.py read it
 REMIX_TURNS = {   # no full stop inside: the sentence ends where the turn ends
     'angle': 'an extreme viewpoint nobody expects, such as straight down from high above, from the ground looking up, or from inside the scene looking out',
@@ -2293,6 +2298,7 @@ def seedless(prompt):
     p = re.sub(r'Keep the seed as it is, except for what is asked below\.\s*', '', prompt)
     p = re.sub(r'(?:Keep (?:everything else|the [a-z, ]+?) of the seed(?: as it is)?|Same kind of scene as the seed); change only ',
                'Change: ', p)
+    p = p.replace(REMIX_RESHAPE, '').replace('Keep the seed as it is, except for its shape.', '')
     p = p.replace(', the same shape as the seed', '').replace(' (dawn if the seed is dark, dusk if it is bright)', '')
     return p.replace(REMIX_BALANCED, '').replace('  ', ' ').strip()
 
@@ -2342,6 +2348,17 @@ def with_scene(prompt, src):
     return f'{out[:at]}Subject: {scene}. {out[at:]}'
 
 
+def prompt_shape(prompt):
+    """The shape a prompt opens with: wide, teams, portrait or square; '' when it names none."""
+    m = SHAPE_LINE.match(prompt or '')
+    return '' if not m else 'teams' if prompt.startswith(TEAMS) else {'Wide 16:9': 'wide', 'Square 1:1': 'square'}.get(m.group(1), 'portrait')
+
+
+def with_shape(prompt, shape):
+    """The prompt, opening with this shape in place of its own."""
+    return f'{RATIOS[shape]} {SHAPE_LINE.sub("", prompt, count=1)}'.strip()
+
+
 def remix_levels(body):
     """How close, as a list in the window's order: body.close is one level or several ('balanced', before 1 Jan 2027, is
     Close now)."""
@@ -2386,10 +2403,12 @@ def remix_plan_one(body, src, model=None):
     move = body.get('move') if body.get('move') in REMIX_MOVES else ''
     combine = 'together' if body.get('combine') == 'together' else 'separate'
     close = body['close']
+    shape = body.get('shape') if body.get('shape') in RATIOS else ''   # '': the original's own
     n = int(body.get('n') or 3)
     if not 1 <= n <= 12:
         raise ApiError(400, 'how many: 1 to 12')
-    if not changes and not extra and not move and close != 'wild':   # Wild with nothing picked: the turn is the change
+    only_shape = bool(shape) and not (changes or extra or move) and close != 'wild'   # the same picture in another shape
+    if not changes and not extra and not move and not shape and close != 'wild':   # Wild with nothing picked: the turn is the change
         kinds = [[a] for a in REMIX_SPREAD]
     elif not changes:
         kinds = [[]]
@@ -2404,6 +2423,9 @@ def remix_plan_one(body, src, model=None):
         base = with_scene(base, src)
     if not ref and not base:
         raise ApiError(400, 'this image has no prompt on record: write one first')
+    own = image_shape(src)
+    if base and (shape or not ref):   # the picture's shape now, not the one an older prompt asked for
+        base = with_shape(base, shape or own) if shape or prompt_shape(base) != own else base
     turns = []
     if close == 'wild':
         base = re.sub(re.escape(REMIX_TURN) + r'[^.]*\.\s*', '', base).strip()   # Wild of a Wild image: one turn, not two
@@ -2435,31 +2457,32 @@ def remix_plan_one(body, src, model=None):
     for i in range(n):
         axes = kinds[i % len(kinds)]
         turn = turns[i % len(turns)] if turns else ''
-        key = '+'.join([*axes, turn] if turn else axes) or (move if move and not extra else 'text')
+        key = '+'.join([*axes, turn] if turn else axes) or ('shape' if only_shape else move if move and not extra else 'text')
         cl = [clause(a) for a in axes]
-        wish = '; '.join(x for x in (' and '.join(cl), asked, REMIX_TURNS[turn] if turn else '') if x) or 'a new take on it'
+        wish = '; '.join(x for x in (' and '.join(cl), asked, REMIX_TURNS[turn] if turn else '') if x) or (f'{shape} shape' if only_shape else 'a new take on it')
         if key in prompts:
-            prompt = prompts[key]
+            prompt = with_shape(prompts[key], shape) if shape else prompts[key]
         else:
             what = ((f'Change {" and ".join(cl)}. ' if cl else '') + f'{REMIX_TURN}{REMIX_TURNS[turn]}.') if turn \
                 else f'Keep everything else of {it} as it is; change only {" and ".join(cl)}.' if cl \
+                else f'Keep {it} as it is, except for its shape.' if only_shape \
                 else f'Keep {it} as it is, except for what is asked below.'
-            prompt = ((f'{base} ' if not ref else seed_shape(src)) + what + must
+            prompt = ((f'{base} ' if not ref else f'{RATIOS[shape]} {REMIX_RESHAPE} ' if shape else seed_shape(src)) + what + must
                       + (f' {tail}' if tail else '')
                       + (f' Style notes (follow them where the change leaves room): {notes}' if notes else ''))
         name = f'{i + 1}-{key.replace("+", "-")}'
-        jobs.append({'name': name, 'prompt': prompt, 'style': style, 'mode': 'remix', 'change': f'remix: {wish}'[:400], 'ref': ref})
+        jobs.append({'name': name, 'prompt': prompt, 'style': style, 'mode': 'remix', 'change': f'remix: {wish}'[:400], 'ref': ref,
+                     'ratio': shape or own})
         kind_info.setdefault(key, {'key': key, 'level': close, 'axes': axes, 'change': wish, 'prompt': prompt, 'images': 0})['images'] += 1
     meta = {'style': style, 'style_name': info.get('name', style), 'changes': changes, 'palette': pal, 'extra': extra,
-            'move': move, 'combine': combine, 'close': close, 'ref': bool(ref), 'base': base, 'turns': turns}
+            'move': move, 'combine': combine, 'close': close, 'shape': shape, 'ref': bool(ref), 'base': base, 'turns': turns}
     return jobs, list(kind_info.values()), meta
 
 
-def seed_shape(src):
-    """The ratio line for a remix that sends the seed: the seed's own shape, so a portrait stays a portrait
-    (before 20 Dec 2026 every seeded remix asked for wide 16:9). A Teams image stays a Teams image."""
+def image_shape(src):
+    """The shape of an image, by its pixels: wide, portrait or square. A Teams image is known by its prompt."""
     if str(batch_runs(src.parent.name).get(src.stem, {}).get('prompt') or '').startswith(TEAMS):
-        return RATIOS['teams'] + ' '
+        return 'teams'
     try:
         from PIL import Image
         with Image.open(src) as im:
@@ -2467,8 +2490,14 @@ def seed_shape(src):
     except Exception:
         w, h = 16, 9
     r = w / h if h else 1.78
-    return 'Wide 16:9 desktop wallpaper. ' if r >= 1.3 else 'Portrait 4:5 image, the same shape as the seed. ' if r <= 0.9 \
-        else 'Square 1:1 image, the same shape as the seed. '
+    return 'wide' if r >= 1.3 else 'portrait' if r <= 0.9 else 'square'
+
+
+def seed_shape(src):
+    """The ratio line for a remix that sends the seed: the seed's own shape, so a portrait stays a portrait
+    (before 20 Dec 2026 every seeded remix asked for wide 16:9). A Teams image stays a Teams image."""
+    return {'teams': RATIOS['teams'] + ' ', 'wide': 'Wide 16:9 desktop wallpaper. ', 'portrait': 'Portrait 4:5 image, the same shape as the seed. ',
+            'square': 'Square 1:1 image, the same shape as the seed. '}[image_shape(src)]
 
 
 def sent_picture(url):
@@ -2545,7 +2574,8 @@ def save_picture(body):
 
 
 def spec_remix(body):
-    """Remix of one image: {batch, file, changes, palette, combine, extra, close, n: 1-12, prompts, prompt, model}.
+    """Remix of one image: {batch, file, changes, palette, combine, extra, close, n: 1-12, prompts, prompt, model,
+    shape: wide | teams | portrait | square ('' keeps the original's)}.
     close: one level or a list of them, n images of each.
     The older dialog's body (no 'close': {prompt, change, keep, ref, n: 1-4}) is still understood."""
     src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
@@ -2554,13 +2584,14 @@ def spec_remix(body):
     jobs, kinds, meta = remix_plan(body, src, body.get('model'))
     _, batch = free_slug(f'{src.stem}-remix', flux_end(body))
     moved = REMIX_MOVES[meta['move']][0].lower() if meta['move'] else ''
-    spoken = ', '.join([REMIX_WORDS.get(a, a) for a in meta['changes']] + ([moved] if moved else [])) \
+    shaped = f'{meta["shape"].capitalize()} shape' if meta['shape'] else ''
+    spoken = ', '.join([REMIX_WORDS.get(a, a) for a in meta['changes']] + ([moved] if moved else []) + ([shaped] if shaped else [])) \
         or ('' if meta['extra'] else ', '.join(meta['close']) if isinstance(meta['close'], list) else 'bold turns' if meta['close'] == 'wild' else 'scene, framing')
     summary = (spoken + (': ' if spoken and meta['extra'] else '') + meta['extra']).strip()
     return {'kind': 'remix', 'title': f'Remix of {src.stem}' + (f': {summary[:40]}' if summary else ''), 'batch': batch,
             'jobs': jobs, 'source': {'batch': src.parent.name, 'file': src.name}, 'change': summary,
             'changes': meta['changes'] or None, 'palette': meta['palette'] or None, 'extra': meta['extra'],
-            'move': meta['move'] or None,
+            'move': meta['move'] or None, 'shape': meta['shape'] or None,
             'combine': meta['combine'] if len(meta['changes']) > 1 else '', 'close': meta['close'],
             'styles': [meta['style']] if meta['style'] else [], 'n': len(jobs), 'names': [j['name'] for j in jobs],
             'expected': [j['name'] for j in jobs]}
@@ -2654,6 +2685,7 @@ def spec_retry(body):
 # reference (FLUX copied a flawed seed's anatomy), plus an anatomy line and Marc's own reason as the fix.
 from codex_run import FLUX_ANATOMY as _ANATOMY, BODY_FIX, BODY_FIX_CHANGE, RATIOS, TEAMS  # noqa: E402
 REDO_ANATOMY = _ANATOMY.strip()
+SHAPE_LINE = re.compile(r'(Wide 16:9|Portrait 4:5|Tall 9:16|Square 1:1)[^.]*\.\s*')   # the sentence a prompt opens with
 
 
 def spec_redo(body):

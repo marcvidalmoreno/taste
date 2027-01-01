@@ -1,5 +1,5 @@
 // Remix (25 Nov 2026; calmer since 1 Jan 2027, UX review F-009): more images from one image, in its own style.
-// Two choices in front: how close (one level or several: the count is made for each), how many. The rest waits in four folded rows that say their current value (what
+// Two choices in front: how close (one level or several: the count is made for each), how many. The rest waits in five folded rows that say their current value (what
 // changes, move, words and ideas, made with), one open at a time (an open row shows no value: its panel does); the footer says what it costs.
 // Template prompts, nothing spent before Make. "Words and ideas" also holds: read and edit the prompts first (Codex
 // writes them, ~15 s each), or write them yourself. Palette and light are in Adjust (large view), not here.
@@ -31,6 +31,14 @@ const CLOSE = {
   close: ['Close', 'Your picture, changed only where you ask.', 'The model sees your picture. Best for a small change.'],
   loose: ['Loose', 'The same scene, drawn again.', 'The model gets the prompt, not your picture. Best for a fresh version of the same scene.'],
   wild: ['Wild', 'The same scene and style, with one bold turn in each image. Expect misses and a few surprises.', 'The model gets the prompt, not your picture, plus one bold turn per image. Best for new ideas.'],
+};
+// The shapes of New run, one for the whole remix. None picked: each model keeps the original's (1 Jan 2027).
+const SHAPES = {
+  '': ['Same as the original', 'The shape of the picture you started from.'],
+  wide: ['Wide', '16:9, desktop backgrounds.'],
+  teams: ['Teams', 'Behind you on a call: calm in the middle, detail at the sides. 1920 × 1080.'],
+  portrait: ['Portrait', '4:5, LinkedIn posts and phones.'],
+  square: ['Square', '1:1, LinkedIn posts.'],
 };
 const COUNTS = [1, 2, 3, 4, 6, 8, 12];
 const NOTE = { codex: 'best, uses tokens', cloudflare: 'free, daily limit', klein: 'free, laptop', zimage: 'free, laptop', playground: 'free, laptop',
@@ -86,7 +94,7 @@ export async function openRemix(src) {
   const sub = () => (styleName() ? `${styleName()} · more images from this one, in its style` : 'more images from this one');
   const subP = h('p', {}, sub());
   resetPreselect();
-  const st = { move: '', axes: [], combo: 'separate', extra: '', close: ['close'], n: 4, models: [model()], touched: false, review: false, own: false,
+  const st = { move: '', shape: '', axes: [], combo: 'separate', extra: '', close: ['close'], n: 4, models: [model()], touched: false, review: false, own: false,
     open: '', allIdeas: false, alw: null, step: 1, kinds: [], turns: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
   const u = moveUse();   // read once: the cards keep their place while the window is open
   const moveList = [...moves].sort((a, b) => (u[b.key] || 0) - (u[a.key] || 0));   // stable: the server's order breaks ties
@@ -141,6 +149,7 @@ export async function openRemix(src) {
       h('div', { class: 'rx-folds' },
         fold('change', 'What changes', changeValue(), changePanel),
         moves.length && fold('move', 'Move', moveOf()?.name || 'None', movePanel),
+        fold('shape', 'Shape', SHAPES[st.shape][0], shapePanel),
         fold('words', 'Words and ideas', wordsValue(), wordsPanel),
         fold('model', 'Made with', st.models.length ? st.models.map((m) => MODELS[m].badge).join(', ') : 'Pick at least one model', modelPanel)),
       windowMeters(),
@@ -169,13 +178,14 @@ export async function openRemix(src) {
   }
 
   // ------------------------------------------------------------ what changes
-  const idle = () => !st.axes.length && !st.extra.trim() && !st.move;   // nothing picked anywhere
+  const idle = () => !st.axes.length && !st.extra.trim() && !st.move && !st.shape;   // nothing picked anywhere
   function changeValue() {
     const names = axes().map((a) => AXES[a]);
     if (names.length > 1) return st.combo === 'together' ? 'Scene and framing, together' : 'Scene and framing, in turn';
     if (names.length) return names[0];
     if (only('wild')) return 'One bold turn in each image';
-    return (idle() ? 'Scene and framing, in turn' : 'Only what you ask for') + (st.close.includes('wild') ? '; a bold turn in Wild' : '');
+    const shapeOnly = st.shape && !st.extra.trim() && !st.move;
+    return (idle() ? 'Scene and framing, in turn' : shapeOnly ? 'Only the shape' : 'Only what you ask for') + (st.close.includes('wild') ? '; a bold turn in Wild' : '');
   }
 
   function changePanel() {
@@ -192,7 +202,7 @@ export async function openRemix(src) {
           : st.n === 1 ? 'One image: only the scene changes.' : 'You see what each change does.')
         : st.axes.length ? 'Pick both to combine them.'
           : only('wild') ? 'Pick none and the scene stays: the bold turn is the change.'
-            : idle() ? 'Pick none and each image changes one thing: the scene, then the framing.' : 'Pick none and only your move or your words change the image.',
+            : idle() ? 'Pick none and each image changes one thing: the scene, then the framing.' : 'Pick none and only your move, your shape or your words change the image.',
       !st.axes.length && st.close.length > 1 && st.close.includes('wild') ? ' In Wild, the bold turn is the change.' : '',
       ' For colours and light, use Adjust in the large view.'),
     ];
@@ -214,6 +224,17 @@ export async function openRemix(src) {
         x.thumb ? h('img', { src: thumbUrl(x.thumb.batch, x.thumb.file), alt: '', loading: 'lazy' }) : h('span', { class: 'rx-move-blank', 'aria-hidden': 'true' }),
         h('span', {}, x.name)))),
       h('p', { class: 'muted small rx-hint' }, m ? `${m.sentence}.` : 'One twist on top of the style, in every image. Pick one, or none.'),
+    ];
+  }
+
+  // ------------------------------------------------------------ shape: one for every image
+  function shapePanel() {
+    return [
+      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'Shape' }, Object.entries(SHAPES).map(([k, [label]]) => h('button', {
+        type: 'button', class: 'rx-chip', 'aria-pressed': String(st.shape === k), 'data-focus': `shape-${k || 'same'}`,
+        onClick: () => { st.shape = k; draw(`[data-focus="shape-${k || 'same'}"]`); } }, label))),
+      h('p', { class: 'muted small rx-hint' }, SHAPES[st.shape][1],
+        st.shape && st.close.includes('close') ? ' In Close, the scene is carried on or trimmed to fill it.' : ''),
     ];
   }
 
@@ -339,7 +360,7 @@ export async function openRemix(src) {
 
   // ------------------------------------------------------------ making it
   const request = (extra = {}) => ({ batch: src.batch, file: src.file, style: src.style || '', changes: axes(),
-    combine: st.combo, extra: st.extra.trim(), move: st.move, close: st.close.length > 1 ? st.close : st.close[0], n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
+    combine: st.combo, extra: st.extra.trim(), move: st.move, shape: st.shape, close: st.close.length > 1 ? st.close : st.close[0], n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
 
   const timed = async (label, work) => {   // a slow step (Codex reads the image, writes a prompt): the button counts the seconds
     const t0 = Date.now();
@@ -386,15 +407,16 @@ export async function openRemix(src) {
     st.kinds = p.kinds;
     st.turns = p.turns || [];   // Wild: the same turns again when it is made
     st.base = st.base || p.prompt || '';
+    const start = st.shape && p.prompt ? p.prompt : st.base;   // opens with the shape picked, so the text you read is what is sent
     st.prompts = {}; st.editing = {};
     if (st.own) {
-      for (const k of st.kinds) { st.prompts[k.key] = st.base; st.editing[k.key] = true; }
+      for (const k of st.kinds) { st.prompts[k.key] = start; st.editing[k.key] = true; }
     } else {
       const who = isLocalOnly() ? 'The local model' : 'Codex';
       await timed(`${who} is writing the prompts`, async () => {
         for (const k of st.kinds) {
           const keep = k.axes.length && k.level !== 'wild' ? KEEPABLE.filter((a) => !k.axes.includes(a)) : [];
-          const r = await api('text/rewrite', { method: 'POST', body: { prompt: st.base, batch: src.batch, file: src.file, style: src.style, change: k.change, keep } });
+          const r = await api('text/rewrite', { method: 'POST', body: { prompt: start, batch: src.batch, file: src.file, style: src.style, change: k.change, keep } });
           st.prompts[k.key] = r.prompt;
         }
       });
@@ -413,7 +435,7 @@ export async function openRemix(src) {
         const area = st.editing[k.key] || !st.base;
         return h('div', { class: 'rx-row' },
           h('div', { class: 'prompt-head' },
-            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a]).join(' + ') : k.level === 'wild' ? 'a bold turn' : 'your words'),
+            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a]).join(' + ') : k.level === 'wild' ? 'a bold turn' : k.key.endsWith('shape') ? 'the shape' : 'your words'),
               h('span', { class: 'muted' }, ` · ${k.change.slice(0, 90)}${k.change.length > 90 ? '…' : ''}`)),
             st.base && h('button', { class: 'ghost small', type: 'button', onClick: () => { st.editing[k.key] = !st.editing[k.key]; drawPrompts(); } }, area ? 'Show the changes' : 'Edit')),
           area ? h('textarea', { rows: 6, maxlength: 4000, 'aria-label': `Prompt: ${k.key}`, onInput: (e) => { st.prompts[k.key] = e.target.value; } }, st.prompts[k.key])
