@@ -1439,6 +1439,92 @@ def auto_resumer():
             print(f'auto-resume: {e}', flush=True)
 
 
+# -- Trying again by itself (2 Jan 2027, Marc): what a run could not make is tried again when the run ends, by reason.
+# A blocked finished image passes about every second time (52 of 112 in runs.csv), a refused prompt hardly ever
+# (11 of 139), so that one goes straight to a model on this laptop. A usage limit is not about the image: auto-resume
+# has it. Only for runs of the app; a retry Marc clicks himself stays one try.
+AUTO_TRIES = {'output': 5, 'other': 2, 'input': 0}   # tries after the first one, before the laptop
+# The filter's log does not say why it refused a prompt, so the words decide: anything that may show a minor is
+# never tried again or handed to another model by itself (docs/local-route.md, Limits).
+MAYBE_MINOR = re.compile(r"\b(child(ren|hood|like)?|kids?|bab(y|ies)|toddlers?|infants?|boys?|girls?|teen\w*|minors?|under-?age\w*"
+                         r"|school-?(girl|boy|child)\w*|youths?|youthful|young\w*|sons?|daughters?|(\d|1[0-7])[- ]years?[- ]old)\b", re.I)
+
+
+def auto_plan(failed, tries, seeded=()):
+    """What happens next to each failed image: ({name: try number} with ChatGPT, {name: laptop model}).
+    failed: rows of failed_images; tries: {name: tries made by itself so far}; seeded: names that start from an image."""
+    again, laptop = {}, {}
+    for f in failed:
+        r, n = f['reason'], f['name']
+        if f['route'] != 'codex' or r.get('code') == 'limit':
+            continue
+        if r.get('code') == 'filter' and ('minor' in r.get('about', '').lower() or MAYBE_MINOR.search(f.get('prompt') or '')):
+            continue
+        why = r.get('stage') if r.get('code') == 'filter' and r.get('stage') in AUTO_TRIES else 'other'
+        if tries.get(n, 0) < AUTO_TRIES[why]:
+            again[n] = (tries.get(n, 0) + 1, AUTO_TRIES[why])
+        else:
+            laptop[n] = 'klein' if n in seeded else 'zimage'   # Z-Image can't take an image; FLUX local edits it
+    return again, laptop
+
+
+def auto_retry(spec):
+    """The run that just ended (CUR): queue what it could not make, right after it. Returns (names, queue ids).
+    Cut short by a usage limit or a pause, the names wait in run.json (auto_pending) for the run that makes the rest."""
+    batch, started = spec.get('batch') or '', CUR.get('started') or 0
+    if DRY_RUN or CUR.get('error') or (CUR.get('stopped') and not CUR.get('paused')) \
+            or (spec.get('route') or 'codex') != 'codex' or (spec['kind'] == 'retry' and not spec.get('auto_tries')):
+        return [], []
+    rec = run_record(batch)
+    if not rec:
+        return [], []
+    tries = {**(rec.get('auto_pending') or {}), **(spec.get('auto_tries') or {})}
+    names = set(spec.get('expected') or []) | set(tries)
+    have = set(image_names(batch))
+    queued = {n for s in QUEUE if s['batch'] == batch for n in s.get('expected') or []}
+    failed = [f for f in failed_images(batch, have) if f['name'] in names and f['name'] not in queued]
+
+    def tried(n):
+        log = BASE / batch / f'{n}.codex.log'
+        return log.is_file() and log.stat().st_mtime >= started - 2
+    new = [f for f in failed if tried(f['name'])]
+    if len(new) > 2 and len(new) == len(spec.get('expected') or []) and all(f['reason'].get('code') == 'unknown' for f in new):
+        return [], []   # every image failed without a reason (signed out, offline): not about the images
+    for n in set(spec.get('expected') or []) & set(spec.get('auto_tries') or {}):
+        if not tried(n):   # the limit or the pause came first: that try was not used
+            tries[n] -= 1
+    seeded = {f['name'] for f in failed if f['seed'] and not f['seed'].startswith('kept ')}
+    again, laptop = auto_plan(failed, tries, seeded)
+    wait = any(f['reason'].get('code') == 'limit' for f in new) or \
+        (CUR.get('paused') and any(n not in have and not tried(n) for n in spec.get('expected') or []))
+    pending = {n: k - 1 for n, (k, _) in again.items()} if wait else {}
+    if pending != (rec.get('auto_pending') or {}):
+        rec['auto_pending'] = pending
+        if not pending:
+            rec.pop('auto_pending')
+        write_json(BASE / batch / 'run.json', rec)
+    title, specs = title_of(batch) or rec.get('title') or batch, []
+    if again and not wait:
+        s = spec_blocked_flux(batch, list(again), 'codex')
+        specs.append({**s, 'title': f'Trying again: {title} ({len(again)})', 'auto_tries': {n: k for n, (k, _) in again.items()},
+                      'auto_note': {n: f'Trying again, {k} of {most}' for n, (k, most) in again.items()}})
+    for m in dict.fromkeys(laptop.values()):
+        ns = [n for n in laptop if laptop[n] == m]
+        badge = MODELS[m]['badge']
+        specs.append({**spec_blocked_flux(batch, ns, m), 'title': f'{title} ({len(ns)}) · {badge}',
+                      'auto_note': {n: f'Making it with {badge}' for n in ns}})
+    with _QLOCK:
+        at = 0                        # after the runs Run now put on top
+        while at < len(QUEUE) and QUEUE[at].get('now'):
+            at += 1
+        for i, s in enumerate(specs):
+            s.update(id=f'{int(time.time() * 1000)}-{i}', created=time.time())
+            QUEUE.insert(at + i, s)
+        if specs:
+            save_queue()
+    return list(again) + list(laptop), [s['id'] for s in specs]
+
+
 # -- the queue
 
 def save_queue():
@@ -1446,7 +1532,7 @@ def save_queue():
 
 
 def public(spec):
-    keys = ('id', 'kind', 'title', 'batch', 'expected', 'created', 'source', 'styles', 'n', 'now', 'rest', 'total')
+    keys = ('id', 'kind', 'title', 'batch', 'expected', 'created', 'source', 'styles', 'n', 'now', 'rest', 'total', 'auto_note')
     out = {k: spec.get(k) for k in keys}
     if spec.get('kind') == 'batch':   # the queue list says it: "writing subjects…" / "subjects ready"
         out['subjects_state'] = 'writing' if PREP['id'] == spec.get('id') else             'ready' if not subjects_missing(spec) else ''
@@ -1722,6 +1808,10 @@ def worker():
             CUR['log'].append(f'ERROR: {e}')
             CUR.update(running=False, finished=time.time(), returncode=-1, error=str(e), phase='')
             failed_before_start(spec, str(e))
+        try:
+            CUR['retrying'], CUR['retry_ids'] = auto_retry(spec)
+        except Exception as e:  # noqa: BLE001  (its tiles keep Retry once: the queue must go on)
+            print(f'auto-retry: {e}', flush=True)
         with _QLOCK:
             remember_finished()
             if QUEUE:
@@ -1806,8 +1896,10 @@ def launch(spec):
         for j in spec['jobs']:   # FLUX and the laptop models take a size, not words: the shape the prompt opens with
             if j.get('prompt'):
                 j.setdefault('ratio', prompt_shape(j['prompt']) or 'wide')
-        write_json(folder / '.jobs.json', spec['jobs'])
-        cmd = [PY, '-I', str(ROOT / 'scripts' / 'run_list.py'), '--out', str(folder), '--jobs', str(folder / '.jobs.json')]
+        # a retry has its own file: Resume rebuilds the rest of the first run from .jobs.json (2 Jan 2027)
+        jobs_file = folder / ('.retry-jobs.json' if spec['kind'] == 'retry' else '.jobs.json')
+        write_json(jobs_file, spec['jobs'])
+        cmd = [PY, '-I', str(ROOT / 'scripts' / 'run_list.py'), '--out', str(folder), '--jobs', str(jobs_file)]
     else:  # variations
         src = BASE / spec['source']['batch'] / spec['source']['file']
         cmd = [PY, '-I', str(ROOT / 'scripts' / 'variations.py'), str(src), '--style', spec['style'],
@@ -1869,6 +1961,7 @@ def remember_finished():
     rec = {**public(CUR), **{k: CUR.get(k) for k in ('started', 'finished', 'stopped', 'paused', 'yielded', 'dry_run', 'error', 'returncode')},
            'made': [] if CUR.get('dry_run') else [n for n in CUR['expected'] if (folder / f'{n}.png').exists()],
            'blocked': [] if CUR.get('dry_run') else blocked_names(CUR['batch'], CUR['expected']),
+           'retrying': CUR.get('retrying') or [], 'retry_ids': CUR.get('retry_ids') or [],   # tried again by itself (auto_retry)
            'exists': is_batch(CUR['batch']), 'log': CUR['log'][-80:]}
     RECENT.append(rec)
     del RECENT[:-5]

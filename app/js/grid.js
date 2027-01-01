@@ -119,7 +119,8 @@ function pendingTiles() {
     const making = n === now;
     return h('li', { class: 'pending-tile' },
       h('div', { class: 'frame' }, h('span', { 'aria-busy': making ? 'true' : null }, making ? 'Making…' : 'Waiting'),
-        making && job.current?.subject ? h('small', { class: 'subject' }, job.current.subject) : null),
+        job.auto_note?.[n] ? h('small', { class: 'auto-note' }, job.auto_note[n])   // tried again by itself (2 Jan 2027)
+          : making && job.current?.subject ? h('small', { class: 'subject' }, job.current.subject) : null),
       h('div', { class: 'caption' }, h('span', { class: 'num' }, num),
         h('span', { class: 'muted' }, job.dry_run ? 'dry run' : 'about a minute each'),
         h('span', { class: 'kind', title: kind }, kind)));
@@ -286,13 +287,15 @@ function failReason(r = {}, route = 'codex') {
 function failedTiles() {
   if (!growing()) return [];
   const waiting = new Set(job.running && job.batch === store.data.batch ? job.expected : []);
-  const queued = new Set((job.queue || []).filter((q) => q.batch === store.data.batch).flatMap((q) => q.expected));
+  const mine = (job.queue || []).filter((q) => q.batch === store.data.batch);
+  const queued = new Set(mine.flatMap((q) => q.expected));
+  const notes = Object.assign({}, ...mine.map((q) => q.auto_note || {}));   // what the app does next by itself (2 Jan 2027)
   return (store.data.failed || []).filter((f) => !waiting.has(f.name)).map((f) => { const [what, why] = failReason(f.reason, f.route); return h('li', { class: 'failed-tile', 'data-name': f.name, tabindex: '-1' },
     h('div', { class: 'frame' },
       h('strong', {}, what),
       h('small', {}, why, ' Log: ', h('code', {}, `${f.name}.codex.log`)),
       h('div', { class: 'failed-actions' },
-        queued.has(f.name) ? h('span', { class: 'small' }, 'Retry queued')
+        queued.has(f.name) ? h('span', { class: 'small' }, notes[f.name] ? `Next: ${notes[f.name][0].toLowerCase()}${notes[f.name].slice(1)}` : 'Retry queued')
           : h('button', { class: 'secondary outline small-btn', onClick: (e) => retry(f, e.currentTarget) }, 'Retry once'),
         !queued.has(f.name) && runNowButton((e) => retry(f, e.currentTarget, true), { cls: 'secondary outline small-btn' }),
         !queued.has(f.name) && f.reason?.code === 'filter' && f.route === 'codex'

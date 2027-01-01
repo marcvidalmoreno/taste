@@ -160,7 +160,8 @@ export async function poll() {
   timer = setTimeout(poll, job.running || job.queue.length ? 3000 : 10000);
   // Runs started here: the server keeps the last finished ones, so each is reported even if the next queued
   // run (or a run from chat) took over the header before this page looked.
-  for (const r of job.recent || []) if (mine.has(r.id)) { mine.delete(r.id); report(r); }
+  // What a run could not make is tried again by itself (2 Jan 2027): those runs are followed too, and speak at the end.
+  for (const r of job.recent || []) if (mine.has(r.id)) { mine.delete(r.id); (r.retry_ids || []).forEach((id) => mine.add(id)); report(r); }
   // A run from chat seen running here: report its end too.
   if (job.from_chat && !job.running && job.finished && reportFor === job.started && lastReported !== job.started) {
     lastReported = job.started;
@@ -190,6 +191,10 @@ function report(job) {
   } else if (job.stopped) {
     text = `${title} stopped: ${made} of ${total} made.`;
     toast(text, { action: made ? 'See them' : 'Details', onAction: made ? open : () => showLog(job), timeout: 0 });
+  } else if (missing && job.retrying?.length >= missing) {   // nothing for Marc to do: the rest is on its way
+    if (job.auto_note) return;   // one of the tries in between: only the last one speaks
+    text = `${title}: ${made} of ${total} made. The other ${missing === 1 ? 'one is' : `${missing} are`} being tried again automatically.`;
+    toast(text, { action: made ? 'See them' : 'Details', onAction: made ? open : () => showLog(job), timeout: 8000 });
   } else if (!missing) {
     text = `${noun(job.kind, made)} ready: ${title}`;
     toast(text, { action: 'Rate them', onAction: open, timeout: 12000 });
@@ -231,11 +236,12 @@ function reportFailed(r) {
   const made = runs.reduce((n, x) => n + x.made.length, 0);
   const total = runs.reduce((n, x) => n + x.expected.length, 0);
   const blocked = runs.reduce((n, x) => n + (x.blocked?.length || 0), 0);
+  const again = runs.reduce((n, x) => n + (x.retrying?.length || 0), 0);   // tried again by itself: not Marc's to do
   const failed = total - made - blocked;
   const reasons = [...new Set(runs.filter((x) => x.expected.length > x.made.length + (x.blocked?.length || 0)).map(failReason))];
   const same = reasons.length === 1 && reasons[0];
   const missing = (blocked ? `, ${blocked} blocked by the safety filter` : '') + (failed ? `, ${failed} not made` : '')
-    + (failed && same ? `: ${same}.` : '.') + (blocked ? ' Blocked ones wait in the batch, ready to retry.' : '');
+    + (failed && same ? `: ${same}.` : '.') + (again ? ` ${again} of them ${again === 1 ? 'is' : 'are'} tried again automatically.` : blocked ? ' Blocked ones wait in the batch, ready to retry.' : '');
   let text, action, onAction;
   if (runs.length === 1) {
     text = `${runTitle(r)}: ${made} of ${total} made${missing}`;

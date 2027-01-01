@@ -60,7 +60,9 @@ he feels goes in the app as a Note for Claude, not a session.
    --out ux-audit/raw/recheck-<date>`). Only then add `"status": "closed"`, the commit and a `recheck` line in `findings.json`.
 
 ## Codex runs
-- One attempt and one recovery per failure, then stop and report. Don't view each image: one contact sheet
+- The app tries failed images again by itself, by reason, then uses a laptop model (`auto_retry()` in `scripts/app.py`;
+  Marc, 2 Jan 2027). Runs Claude starts from chat: one attempt and one recovery per failure, then stop and report.
+  Don't view each image: one contact sheet
   (`scripts/sheet.py`) per batch.
 - Ask Marc before anything that would use a large share of the Codex allowance (see "Allowance" in the README).
 - Each run ends with a link to the batch folder and the rating command.
