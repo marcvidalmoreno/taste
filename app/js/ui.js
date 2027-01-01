@@ -204,6 +204,16 @@ export function toast(message, { action, onAction, onClose, timeout = 5000, tone
   return close;
 }
 
+// A click that takes a moment answers at once (1 Jan 2027): the button says what it is doing, with a spinner, and can't be
+// pressed twice. Returns the way back, for when it fails.
+export function busy(btn, label) {
+  const was = [...btn.childNodes];
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  btn.replaceChildren(label);
+  return () => { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.replaceChildren(...was); };
+}
+
 export const showError = (err) => toast(String(err.message || err), { tone: 'error', timeout: 8000 });
 
 // Character counter (27 Nov 2026). Every text box with a limit of 150+ characters (Change the style 400, the prompt

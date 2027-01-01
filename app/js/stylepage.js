@@ -5,7 +5,7 @@
 // The style's own words are there at once; images and history land a moment later in places kept free for them.
 // Looking at a version changes nothing. Restore is a new logged step with Undo.
 import { api, allStyles, refreshStyles } from './api.js';
-import { h, thumbUrl, batchTitle, batchHref, shortDate, plural, toast, showError } from './ui.js';
+import { h, thumbUrl, batchTitle, batchHref, shortDate, plural, toast, showError, busy } from './ui.js';
 import { loadGallery, openLarge, galleryHref } from './gallery.js';
 import { openNote } from './notes.js';
 import { FIELDS, fieldLabel, diffValue, openStyleEdit, undoEdit, wordsField, recipeProblem, sameWords } from './styleedit.js';
@@ -311,17 +311,20 @@ function stylePage(key, s, stale, viewing) {
     check();
   }
   async function saveWords(changes, btn) {
-    btn.disabled = true;
-    btn.setAttribute('aria-busy', 'true');
+    const editor = btn.closest('.sp-editor'), ready = busy(btn, 'Saving…');
+    const lock = (on) => { editor.classList.toggle('is-saving', on); for (const x of editor.querySelectorAll('textarea')) x.readOnly = on; btn.previousElementSibling.disabled = on; };
+    lock(true);   // what is being saved can't change under it
     try {
       const rec = await api('style/apply', { method: 'POST', body: { style: key, changes, change: 'Edited by hand', summary: '', how: 'words' } });
       drafts.delete(key);
       await refreshStyles();
       toast(`${s.name} updated: the next images use it.`, { action: 'Undo', timeout: 12000, onAction: () => undoEdit(rec, () => redo()) });
+      Object.assign(d?.recipe || s, changes);   // the new words show at once; versions and numbers follow with the redraw
+      drawRecipe();
       redo();
     } catch (err) {
-      btn.disabled = false;
-      btn.removeAttribute('aria-busy');
+      ready();
+      lock(false);
       showError(err);
     }
   }
@@ -338,7 +341,7 @@ function stylePage(key, s, stale, viewing) {
     return h('div', { class: 'viewing', role: 'status', tabindex: '-1' },
       h('span', {}, `Looking at ${when(e.at)} – ${e.version.current ? 'this is the current recipe' : 'nothing changed yet'}`),
       h('span', { class: 'viewing-actions' },
-        !e.version.current && on && h('button', { type: 'button', class: 'btn main', onClick: () => restore(e) }, 'Restore this version'),
+        !e.version.current && on && h('button', { type: 'button', class: 'btn main', onClick: (ev) => restore(e, ev.currentTarget) }, 'Restore this version'),
         h('button', { type: 'button', class: 'btn', onClick: () => {
           viewing = null; drawViewing();
           const b = versions.querySelector(`[data-view="${CSS.escape(e.id)}"]`);
@@ -351,13 +354,14 @@ function stylePage(key, s, stale, viewing) {
     bar.firstElementChild.focus({ preventScroll: true });
     recipe.scrollIntoView({ block: 'start' });   // the bar stays under the header, the words it is about below it
   }
-  async function restore(e) {
+  async function restore(e, btn) {
+    const ready = busy(btn, 'Restoring…');
     try {
       const rec = await api('style/restore', { method: 'POST', body: { style: key, id: e.id } });
       await refreshStyles();
       toast(`${s.name} is back to the ${when(e.at)} version: the next images use it.`, { action: 'Undo', timeout: 12000, onAction: () => undoEdit(rec, () => redo()) });
       redo();
-    } catch (err) { showError(err); }
+    } catch (err) { ready(); showError(err); }
   }
   function undo(e) {
     const how = CREATION[e.kind];
@@ -391,7 +395,7 @@ function stylePage(key, s, stale, viewing) {
           e.before && h('p', { class: 'ba' }, e.before.n || e.after.n || e.before.images || e.after.images ? ['Before ', seg(e.before), ' → After ', seg(e.after)] : 'No ratings yet')),
         e.version && h('div', { class: 'ver-actions' },
           e.id !== viewing && lk('View', 'Read the recipe as it was: nothing changes', () => look(e), { 'data-view': e.id }),
-          !e.version.current && lk('Restore', on ? 'Make this the current recipe, as a new step you can undo' : off, () => restore(e), { disabled: !on }),
+          !e.version.current && lk('Restore', on ? 'Make this the current recipe, as a new step you can undo' : off, (ev) => restore(e, ev.currentTarget), { disabled: !on }),
           lk('Fork from here', on ? 'A new style that starts from this version' : off, () => openFork({ style: key, version: { at: e.at, label: when(e.at), recipe: recipeOf(e.version.recipe) } }), { disabled: !on }),
           lk('Undo', !on ? off : CREATION[e.kind] ? 'Undo the creation: the style leaves the app' : 'Take this change back', () => undo(e), { disabled: !on })),
         e.kind === 'rename' && !e.undone && h('div', { class: 'ver-actions' },

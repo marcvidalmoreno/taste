@@ -14,7 +14,7 @@ import { api, styles, archivedStyles, refreshStyles } from './api.js';
 import { shrink, readPicture, pictureNote, toastLeftOut } from './newstyle.js';
 import { wordDiff } from './remix.js';
 import { openFork } from './forkstyle.js';
-import { h, thumbUrl, imgUrl, toast, showError, plural } from './ui.js';
+import { h, thumbUrl, imgUrl, toast, showError, plural, busy } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
 
 export const FIELDS = { description: 'Description', light: 'Light', composition: 'Composition', camera_or_medium: 'Medium',
@@ -280,8 +280,7 @@ export async function openStyleEdit(ctx) {
   }
 
   async function apply() {
-    mainBtn.disabled = true;
-    mainBtn.setAttribute('aria-busy', 'true');
+    const ready = busy(mainBtn, 'Applying…');
     try {
       const rec = await api('style/apply', { method: 'POST', body: { style: ctx.style, changes: changes(), change: st.change,
         summary: st.how === 'words' ? '' : st.proposal.summary, how: st.how, draft: st.how === 'pictures' ? st.proposal.draft : undefined,
@@ -291,8 +290,7 @@ export async function openStyleEdit(ctx) {
       ctx.onApplied?.(rec);
       toast(`${s.name} updated: the next images use it.`, { action: 'Undo', timeout: 12000, onAction: () => undoEdit(rec, ctx.onApplied) });
     } catch (err) {
-      mainBtn.disabled = false;
-      mainBtn.removeAttribute('aria-busy');
+      ready();
       showError(err);
     }
   }
@@ -347,6 +345,7 @@ function joinText(now, lines) {
 }
 
 export async function undoEdit(rec, after) {
+  const close = toast('Undoing…', { timeout: 0 });   // the message with Undo left at the click: something has to answer it
   try {
     await api('style/undo', { method: 'POST', body: { id: rec.id } });
     await refreshStyles();
@@ -354,7 +353,7 @@ export async function undoEdit(rec, after) {
     toast(['new', 'fork', 'merge'].includes(rec.how) ? 'New style undone: it is no longer in Styles'
       : rec.how === 'pictures' ? 'Style edit undone: its pictures are out of the references'
         : rec.how === 'rename' ? 'The old name is back' : 'Style edit undone');
-  } catch (err) { showError(err); }
+  } catch (err) { showError(err); } finally { close(); }
 }
 
 // A palette as before / after swatches; every other field as marked words (diffValue).

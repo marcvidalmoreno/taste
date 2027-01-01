@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 
 from conftest import B1, B3, BASE, COPY, api, assert_no_bad_text, go, post
+from test_9za_edit_recipe import Held
 
 MEADOW, HARBOUR = 'quiet-meadow', 'tin-harbour'
 RATINGS = BASE / 'ratings.csv'
@@ -84,7 +85,11 @@ def test_edit_a_suggestion_then_apply_and_undo(page, watch):
             go(page, '/suggestions', wait='.distil-card')
             assert box.input_value() == 'one tree, far away'                             # nor does another page
             assert style_json(MEADOW) == original                                        # nothing is written before Apply
+            held = Held(page, 'distil/decide')
             apply.click()
+            held.wait()
+            assert apply.inner_text() == 'Applying…' and apply.is_disabled() and one.locator('[data-focus$="-skip"]').is_disabled()   # the click is answered at once
+            held.go()
             one.locator('button:has-text("Undo")').wait_for(timeout=15000)
             assert style_json(MEADOW) == {**original, 'prefer': ['one tree, far away']} and style_json(HARBOUR) == other
             one.locator('button:has-text("Undo")').click()

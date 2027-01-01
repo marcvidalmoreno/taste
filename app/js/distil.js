@@ -9,7 +9,7 @@
 // options) runs on its own; this is where new words enter a style.
 import { api, styles, refreshStyles } from './api.js';
 import { fieldLabel, diffValue, undoEdit, editButtons, wordsField, recipeProblem, sameWords } from './styleedit.js';
-import { h, thumbUrl, batchHref, shortDate, plural, toast, showError } from './ui.js';
+import { h, thumbUrl, batchHref, shortDate, plural, toast, showError, busy } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
 
 const STATUS = { waiting: 'Waiting', thinking: 'Codex is reading…', ready: 'Suggestion', nothing: 'Fine as it is',
@@ -17,6 +17,7 @@ const STATUS = { waiting: 'Waiting', thinking: 'Codex is reading…', ready: 'Su
 let view, timer, state, all;
 // What Marc did to this round's proposals, per style: parts unticked, parts open as text, and his words. It survives a
 // redraw and a look at another page; the next round starts clean.
+const deciding = new Set();   // styles whose Apply or Skip is on its way: it says so, also after a redraw
 let mine = {}, round;
 const mineFor = (k) => mine[k] ||= { off: new Set(), open: new Set(), words: {} };
 
@@ -115,12 +116,13 @@ function card(k, c) {
   const hint = h('span', { class: 'muted small se-hint', role: 'status' });
   const toApply = () => Object.fromEntries(fields.filter(([f]) => !off.has(f) && !sameWords(now(f), c.before?.[f])).map(([f]) => [f, now(f)]));
   const ready = () => {   // Apply waits while nothing would change, or a part could not be saved; the words beside it say which
-    if (!apply) return;
+    if (!apply || deciding.has(k)) return;
     const changes = toApply(), problem = recipeProblem(changes);
     hint.textContent = problem || (Object.keys(changes).length ? '' : fields.every(([f]) => off.has(f)) ? 'Nothing is ticked' : 'Nothing would change');
     apply.disabled = !!hint.textContent;
   };
   ready();
+  if (apply && deciding.has(k)) busy(apply, 'Applying…');
   return h('article', { class: `card distil-card is-${c.status}` },
     h('header', { class: 'distil-card-head' },
       h('h2', {}, s.name),
@@ -137,7 +139,7 @@ function card(k, c) {
     !decided && fields.map(([f]) => part(f)),
     h('div', { class: 'distil-actions' },
       apply,
-      c.status === 'ready' && h('button', { class: 'secondary outline small-btn', 'data-focus': `${k}-skip`,
+      c.status === 'ready' && h('button', { class: 'secondary outline small-btn', 'data-focus': `${k}-skip`, disabled: deciding.has(k),
         onClick: () => decide(k, 'skip') }, 'Skip'),
       apply && hint,
       c.status === 'skipped' && h('span', { class: 'small muted' }, 'Skipped.'),
@@ -167,10 +169,12 @@ async function ask() {
 }
 
 async function decide(style, action, changes) {
+  if (action === 'apply') { deciding.add(style); draw(); }
   try {
     state = await api('distil/decide', { method: 'POST', body: { style, action, changes } });
     if (action === 'apply') { await refreshStyles(); all = await styles(); toast(`${all[style]?.name || style} updated: the next images use it.`); }
     if (!state.run) toast('All done. Codex looks again after your next 20 ratings.');
-    draw();
   } catch (err) { showError(err); }
+  deciding.delete(style);
+  if (view.querySelector('.distil-page')) draw();
 }
