@@ -52,7 +52,7 @@ def test_remix_opens_calm(page, watch):
     assert pressed(page, 'close-close') and pressed(page, 'n-4')
     assert page.inner_text(f'{DLG} button.make') == 'Make 4 images'
     assert 'Scene and framing, in turn' in changes(page)
-    assert value(page, 'shape') == 'Same as the original'
+    page.wait_for_function("() => document.querySelector('dialog.remix [data-focus=row-shape] .rx-fold-value').innerText === 'Wide, same as the original'")
     assert 'None' in row(page, 'move').inner_text() and 'None' in row(page, 'words').inner_text()
     for key in ROWS:   # one open at a time; the focus stays on the row, or goes to the text field in Words
         row(page, key).click()
@@ -95,7 +95,8 @@ def test_shape_is_a_row_and_goes_with_the_remix(page, watch):
     """Shape (1 Jan 2027): folded it says what you get; a pick alone changes only the shape, and the request carries it."""
     open_remix(page)
     row(page, 'shape').click()
-    assert page.locator(f'{DLG} .rx-fold-body .rx-chip').all_inner_texts() == ['Same as the original', 'Wide', 'Teams', 'Portrait', 'Square']
+    page.wait_for_selector(f'{DLG} [data-focus="shape-same"]:has-text("(wide)")')
+    assert page.locator(f'{DLG} .rx-fold-body .rx-chip').all_inner_texts() == ['Same as the original (wide)', 'Wide', 'Teams', 'Portrait', 'Square']
     assert pressed(page, 'shape-same')
     page.click(f'{DLG} [data-focus="shape-teams"]')
     assert '1920 × 1080' in page.inner_text(f'{DLG} .rx-fold-body')
@@ -107,6 +108,36 @@ def test_shape_is_a_row_and_goes_with_the_remix(page, watch):
     wait_until(lambda: any('Portrait shape' in t for t in queued_titles(page)), 'the remix to be named by its shape')
     watch.assert_clean('shape')
     quiet(page)
+
+
+def test_same_as_the_original_says_which_shape(page, watch, monkeypatch):
+    """You need not remember the original's shape (2 Jan 2027): the row, the button and the line under it name it, and it is the
+    shape the server asks for. Sizes near the limits too, and a Teams image, which only its prompt tells from a wide one."""
+    from PIL import Image
+    from conftest import BASE
+    app = script(monkeypatch, 'app')
+    folder = BASE / '2026-01-08-shapes'
+    folder.mkdir(exist_ok=True)
+    sizes = {'wide': (1600, 900), 'photo': (1200, 900), 'square': (1000, 1000), 'nearly': (1200, 1000), 'portrait': (800, 1000), 'tall': (900, 1600)}
+    try:
+        for name, size in sizes.items():
+            Image.new('RGB', size, 'teal').save(folder / f'{name}.png')
+        go(page, f'/b/{B1}')
+        for name, prompt in [*((n, '') for n in sizes), ('wide', app.RATIOS['teams'] + ' A room.')]:
+            own = 'teams' if prompt else app.image_shape(folder / f'{name}.png')
+            page.evaluate("async (s) => (await import('/js/remix.js')).openRemix(s)", {'batch': folder.name, 'file': f'{name}.png', 'label': name, 'prompt': prompt or 'A boat.'})
+            page.wait_for_function("(t) => document.querySelector('dialog.remix[open] [data-focus=row-shape] .rx-fold-value')?.innerText === t",
+                                   arg=f'{own.capitalize()}, same as the original')
+            row(page, 'shape').click()
+            said = page.inner_text(f'{DLG} .rx-fold-body')
+            assert f"Same as the original ({'Teams' if own == 'teams' else own})" in said, said
+            assert {'wide': '16:9', 'teams': '1920 × 1080', 'portrait': '4:5', 'square': '1:1'}[own] in said, said
+            page.keyboard.press('Escape')
+            page.wait_for_selector(DLG, state='detached')
+    finally:
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
+    watch.assert_clean('the original shape by name')
 
 
 def test_every_job_carries_its_shape(monkeypatch):

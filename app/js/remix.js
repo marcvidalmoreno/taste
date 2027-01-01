@@ -43,6 +43,15 @@ const SHAPES = {
   portrait: ['Portrait', '4:5, LinkedIn posts and phones.'],
   square: ['Square', '1:1, LinkedIn posts.'],
 };
+// What "Same as the original" comes to (2 Jan 2027): the name of its shape, and what the new images get.
+const SAME = {
+  wide: ['Wide', 'Your original is wide, so the new images are 16:9.'],
+  teams: ['Teams', 'Your original is a Teams background, so the new images are too: 1920 × 1080.'],
+  portrait: ['Portrait', 'Your original is portrait, so the new images are 4:5.'],
+  square: ['Square', 'Your original is square, so the new images are 1:1.'],
+};
+// The same rule as image_shape() in scripts/app.py (test_9w checks that they agree). '' until the picture has loaded.
+const shapeOf = (w, h, prompt) => (/^Wide 16:9 video-call background/.test(prompt || '') ? 'teams' : !w || !h ? '' : w / h >= 1.3 ? 'wide' : w / h <= 0.9 ? 'portrait' : 'square');
 const COUNTS = [1, 2, 3, 4, 6, 8, 12];
 const NOTE = { codex: 'best, uses tokens', cloudflare: 'free, daily limit', klein: 'free, laptop', zimage: 'free, laptop', playground: 'free, laptop',
   dreamshaper: 'free, laptop', juggernaut: 'free, laptop', zavychroma: 'free, laptop', animagine: 'free, laptop', dev: `free, ${MODELS.dev.wait}` };
@@ -97,7 +106,7 @@ export async function openRemix(src) {
   const sub = () => (styleName() ? `${styleName()} · more images from this one, in its style` : 'more images from this one');
   const subP = h('p', {}, sub());
   resetPreselect();
-  const st = { move: '', shape: '', axes: [], combo: 'separate', extra: '', close: ['close'], n: 4, models: [model()], touched: false, review: false, own: false,
+  const st = { move: '', shape: '', same: '', axes: [], combo: 'separate', extra: '', close: ['close'], n: 4, models: [model()], touched: false, review: false, own: false,
     open: '', allIdeas: false, alw: null, step: 1, kinds: [], turns: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
   const u = moveUse();   // read once: the cards keep their place while the window is open
   const moveList = [...moves].sort((a, b) => (u[b.key] || 0) - (u[a.key] || 0));   // stable: the server's order breaks ties
@@ -107,7 +116,11 @@ export async function openRemix(src) {
   const foot = h('footer');
   dlg.append(h('article', {},
     h('header', { class: 'var-head' },
-      h('img', { src: thumbUrl(src.batch, src.file), alt: '' }),
+      h('img', { src: thumbUrl(src.batch, src.file), alt: '', onLoad: (e) => {   // the small picture has the original's proportions
+        st.same = shapeOf(e.target.naturalWidth, e.target.naturalHeight, src.prompt);
+        const at = document.activeElement?.dataset.focus;
+        if (st.step === 1 && body.childElementCount) draw(at && `[data-focus="${at}"]`);
+      } }),
       h('hgroup', {}, h('h3', {}, `Remix ${src.label}`),
         subP)),
     body, foot));
@@ -155,7 +168,7 @@ export async function openRemix(src) {
       blockedLocal() && h('p', { class: 'notice' }, 'This image has no prompt on record, and looking at it uses ChatGPT tokens – turn off Local only, or write the prompt yourself (Words and ideas).'),
       h('div', { class: 'rx-folds' },
         moves.length && fold('move', 'Move', moveOf()?.name || 'None', movePanel),
-        fold('shape', 'Shape', SHAPES[st.shape][0], shapePanel),
+        fold('shape', 'Shape', !st.shape && st.same ? `${SAME[st.same][0]}, same as the original` : SHAPES[st.shape][0], shapePanel),
         fold('words', 'Words and ideas', wordsValue(), wordsPanel),
         fold('model', 'Made with', st.models.length ? st.models.map((m) => MODELS[m].badge).join(', ') : 'Pick at least one model', modelPanel)),
       windowMeters(),
@@ -233,8 +246,8 @@ export async function openRemix(src) {
     return [
       h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'Shape' }, Object.entries(SHAPES).map(([k, [label]]) => h('button', {
         type: 'button', class: 'rx-chip', 'aria-pressed': String(st.shape === k), 'data-focus': `shape-${k || 'same'}`,
-        onClick: () => { st.shape = k; draw(`[data-focus="shape-${k || 'same'}"]`); } }, label))),
-      h('p', { class: 'muted small rx-hint' }, SHAPES[st.shape][1],
+        onClick: () => { st.shape = k; draw(`[data-focus="shape-${k || 'same'}"]`); } }, label, !k && st.same && ` (${SAME[st.same][0].toLowerCase().replace('teams', 'Teams')})`))),
+      h('p', { class: 'muted small rx-hint' }, !st.shape && st.same ? SAME[st.same][1] : SHAPES[st.shape][1],
         st.shape && st.close.includes('close') ? ' In Close, the scene is carried on or trimmed to fill it.' : ''),
     ];
   }
