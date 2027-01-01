@@ -139,8 +139,9 @@
   "location": "app/js/remix.js:114",
   "why": "Every option has the same weight, so a quick \"more like this\" becomes a form; decision time grows with option count (Hick).",
   "fix": "Show the defaults as one sentence (\"3 images, close, Codex · change\") and open ideas and models on demand.",
-  "status": "open",
-  "recheck": "31 Dec 2026, fake-data copy, 1440 and 390 px: still there, and larger: 55 controls in the Remix dialog, 43 in view at 1440 x 900 (about 48 on 28 Nov). \"More options\" hides two prompt settings only. Needs design boards."
+  "status": "closed",
+  "commit": "376004c",
+  "recheck": "1 Jan 2027, after the fix, fake-data copy, 1440 and 390 px: fixed, seen in the running app. Remix opens with 14 controls in its body (3 levels, 7 counts, 4 folded rows that say their value) and 1 in the footer, was 55 in all; one row opens at a time, and the summary, cost and Make stay in view. Axe rerun on the rate flow: no violation on its 10 states; Remix with each row open checked too, at 1440, 768 and 390 px. No sideways scroll; controls 44 px tall on a phone."
  },
  {
   "id": "F-010",
