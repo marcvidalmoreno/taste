@@ -155,6 +155,33 @@ def test_meter_and_warning_before_a_run_that_will_not_fit(page, watch):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+# Opens "See the limits" again and holds its turning arrow at 9 angles: how much wider than the panel does it get?
+TURN = """() => {
+  const d = document.querySelector('.limits'), sum = d.querySelector('summary'), cost = document.querySelector('.cost');
+  const settle = () => { getComputedStyle(sum, '::after').transform; return document.getAnimations(); };
+  d.open = false; settle().forEach((a) => a.finish());
+  d.open = true;
+  const turn = settle().filter((a) => a.effect.target === sum && a.transitionProperty === 'transform');
+  const over = [];
+  for (let i = 1; i < 10; i++) {
+    turn.forEach((a) => { a.pause(); a.currentTime = a.effect.getTiming().duration * i / 10; });
+    over.push(cost.scrollWidth - cost.clientWidth);
+  }
+  turn.forEach((a) => a.finish());
+  return { turns: turn.length, over };
+}"""
+
+
+def test_the_turning_arrow_never_widens_the_panel(page, watch):
+    """Its corner stuck out 1 px while it turned, so the panel could scroll sideways for a moment (1 Jan 2027)."""
+    quiet(page)
+    with counted(39, [OLD_STOP]):
+        new_run(page)
+        seen = page.evaluate(TURN)
+        assert seen['turns'] == 1 and max(seen['over']) <= 0, seen
+        watch.assert_clean('the arrow of See the limits')
+
+
 def test_used_up_daily_limit_on_new_run_and_resume_all(page, watch):
     quiet(page)
     folder = unfinished('2026-01-09-limit-now', 2)

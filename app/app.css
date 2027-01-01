@@ -514,7 +514,7 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .nr-math { margin: .1rem 0 0; }
 .newrun-summary .cost { background: none; padding: 0; margin-top: .6rem; }
 .limits { margin: 0; border: 0; padding: 0; }
-.limits summary { color: var(--pico-muted-color); line-height: 1.5; }
+.limits summary { color: var(--pico-muted-color); line-height: 1.5; overflow: clip; }   /* clip: the corner of its arrow stuck out while it turned, and the panel could scroll sideways */
 .limits[open] > summary { margin-bottom: .6rem; }
 .nr-actions { display: grid; gap: .5rem; flex: none; }
 .nr-actions button { margin: 0; width: 100%; }
