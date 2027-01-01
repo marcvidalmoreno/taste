@@ -13,6 +13,7 @@ Usage (from the project root):
   2 subject  - same palette, light and composition, new subject (--subject, or one from the style, or Codex picks)
   3 composition - same palette and subject, different framing
   4 mood (only with --n 4) - same scene, other time of day
+- A failed or blocked image is left for later and the run goes on; only a used-up usage limit ends it (1 Jan 2027).
 - Ends with a contact sheet (scripts/sheet.py) and the rating line to fill in.
 Output: generated/codex/<date>-<slug>/ (git-ignored). The seed is copied there as seed.<ext>.
 """
@@ -88,9 +89,8 @@ batch.mkdir(parents=True, exist_ok=True)
 if seed != (batch / f'seed{seed.suffix.lower()}').resolve():
     shutil.copy2(seed, batch / f'seed{seed.suffix.lower()}')
 sys.path.insert(0, str(ROOT / 'scripts'))
-from progress import Progress, CHILD_ENV  # noqa: E402
+from progress import Progress, CHILD_ENV, out_of_images  # noqa: E402
 prog = Progress(batch, [f'{i}-{c}' for i, c, _ in jobs], 'variations')
-failed = 0
 for i, change, text in jobs:
     must = f' In every image, and above the style notes: {a.note.rstrip(".")}.' if a.note else ''
     prompt = f'Wide 16:9 desktop wallpaper. {text}{must} Style notes (follow them where the change leaves room): {s["prompt"]}'
@@ -102,11 +102,11 @@ for i, change, text in jobs:
     if r.stderr:
         print(r.stderr, end='', file=sys.stderr)
     if r.returncode:
-        prog.fail(f'{i}-{change}', ((r.stderr or '').strip().splitlines() or [''])[-1][:200])
-        failed += 1
-        if failed == 2:
-            print('two failures: stopping the batch, report and do not retry', file=sys.stderr)
-            prog.line('STOPPED: two failures')
+        why = ((r.stderr or '').strip().splitlines() or [''])[-1][:200]
+        print(f'FAILED {i}-{change}: {why}', flush=True)
+        prog.fail(f'{i}-{change}', why)
+        if out_of_images(why):
+            prog.line('STOPPED: usage limit reached')
             break
     else:
         prog.ok(f'{i}-{change}')

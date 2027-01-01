@@ -8,15 +8,15 @@ Usage (from the project root):
   {"name": "remix-1", "prompt": "...", "ref": "<path to a reference image>" (or a list of paths; "kept": true for kept examples), "style": "...", "mode": "remix",
    "change": "remix: less pink"}
   or {"name": "fern-1", "style": "...", "subject": "...", "ratio": "wide", "mode": "text"}
-Writes live progress for the web app (scripts/progress.py). One recovery happens inside codex_run.py; here
-2 failures in a row stop the list, as the repo rules say. --dry-run prints each prompt and spends nothing.
+Writes live progress for the web app (scripts/progress.py). A failed or blocked image is left for
+later and the list goes on (1 Jan 2027); only a used-up usage limit ends it. --dry-run prints each prompt and spends nothing.
 """
 import argparse, json, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
-from progress import Progress, CHILD_ENV  # noqa: E402
+from progress import Progress, CHILD_ENV, out_of_images  # noqa: E402
 
 PY = sys.executable
 if hasattr(sys.stdout, 'reconfigure'):
@@ -54,21 +54,18 @@ if a.dry_run:
     sys.exit(0)
 
 prog = Progress(a.out, [j['name'] for j in jobs], 'list')
-fails = 0
 for j in jobs:
     prog.begin(j['name'], j.get('subject') or j.get('change', ''))
     res = subprocess.run(command(j), capture_output=True, text=True, encoding='utf-8', errors='replace', env=CHILD_ENV)
     if res.returncode == 0:
         print(f'ok {j["name"]}', flush=True)
         prog.ok(j['name'])
-        fails = 0
     else:
         why = ((res.stderr or res.stdout or '').strip().splitlines() or [''])[-1][:200]
         print(f'FAILED {j["name"]}: {why}', flush=True)
         prog.fail(j['name'], why)
-        fails += 1
-        if fails >= 2:
-            stop = 'STOPPED: Codex limit reached' if why.startswith('Codex limit reached') else 'STOPPED: 2 failures in a row'
+        if out_of_images(why):
+            stop = 'STOPPED: usage limit reached'
             print(stop)
             prog.line(stop)
             break

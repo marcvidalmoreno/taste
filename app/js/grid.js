@@ -216,7 +216,7 @@ function runDetails(r) {
       h('ol', {}, list.map((x) => h('li', {}, x)))])));
 }
 
-// A batch that stopped early (usage limit, 3 failures in a row, Stop): one calm line and one button that makes
+// A batch with images missing (usage limit, Stop, or images that failed: a run goes on past those, 1 Jan 2027): one calm line and one button that makes
 // the rest with the batch's own subjects and picks. Hidden while a run for this batch is running or queued.
 // Remixes, variations and single images cut short by Codex's usage limit get the same bar (23 Nov 2026).
 // Start again (20 Dec 2026): on a paused batch (its rest waits in a paused queue) and on one that stopped early.
@@ -237,8 +237,9 @@ function finishBar(d) {
   if (busy) return null;
   return h('section', { class: 'finish-bar' },
     h('p', {},
-      h('strong', {}, resume ? `${plural(n, 'image')} never made.` : `${n} of ${d.planned} images were never made.`),
+      h('strong', {}, resume ? `${plural(n, 'image')} never made.` : `${n} of ${d.planned} images were ${d.unmade_why === 'tried' ? 'not' : 'never'} made.`),
       ' ', resume ? 'The run stopped early: Codex hit its usage limit.'
+        : d.unmade_why === 'tried' ? 'The run tried them all; each tile says what went wrong.'
         : d.unmade_why ? `The run stopped early: ${d.unmade_why}.` : 'The run stopped before the end.',
       h('br'),
       h('span', { class: 'muted small' }, (resume ? 'Same prompts as the first run' : 'Same subjects and picks as the first run') + ` · about ${n * COST.minutes} min · ≈ `

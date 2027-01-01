@@ -214,10 +214,11 @@ let failedRuns = [];       // runs reported as failed since Marc last closed tha
 let closeFailed = null;
 let replacing = false;
 
-// Why a run failed, from its log's last "FAILED name: reason" line, in plain words where we know them.
+// Why images of a run failed, from its log's last "FAILED name: reason" line, in plain words where we know them.
+// Images the safety filter blocked are counted apart (r.blocked): the run goes on past them (1 Jan 2027).
 function failReason(r) {
-  const line = [...(r.log || [])].reverse().find((l) => / FAILED /.test(l));
-  const why = line ? line.replace(/^.*? FAILED [^:]+:\s*/, '').trim() : '';
+  const line = [...(r.log || [])].reverse().find((l) => /(^| )FAILED [^:]+:/.test(l) && !/safety filter/.test(l));
+  const why = line ? line.replace(/^(.*? )?FAILED [^:]+:\s*/, '').trim().replace(/\.$/, '') : '';
   if (/^(SyntaxError|IndentationError|NameError|ImportError|ModuleNotFoundError|Traceback)\b/.test(why)) {
     return 'a bug in the image script, so nothing reached Codex and nothing was spent';
   }
@@ -229,15 +230,19 @@ function reportFailed(r) {
   const runs = failedRuns;
   const made = runs.reduce((n, x) => n + x.made.length, 0);
   const total = runs.reduce((n, x) => n + x.expected.length, 0);
-  const reasons = [...new Set(runs.map(failReason))];
+  const blocked = runs.reduce((n, x) => n + (x.blocked?.length || 0), 0);
+  const failed = total - made - blocked;
+  const reasons = [...new Set(runs.filter((x) => x.expected.length > x.made.length + (x.blocked?.length || 0)).map(failReason))];
   const same = reasons.length === 1 && reasons[0];
+  const missing = (blocked ? `, ${blocked} blocked by the safety filter` : '') + (failed ? `, ${failed} not made` : '')
+    + (failed && same ? `: ${same}.` : '.') + (blocked ? ' Blocked ones wait in the batch, ready to retry.' : '');
   let text, action, onAction;
   if (runs.length === 1) {
-    text = `${runTitle(r)}: ${made} of ${total} made, ${total - made} failed` + (same ? `: ${same}.` : '. The run stopped as the repo rules say.');
+    text = `${runTitle(r)}: ${made} of ${total} made${missing}`;
     // Nothing made: there is no batch to open, so the button shows what went wrong instead.
     [action, onAction] = made ? ['See them', () => { location.hash = batchHref(r.batch); }] : ['Details', () => showLog(r)];
   } else {
-    text = `${runs.length} runs failed, ${made} of ${total} images made.` + (same ? ` Same reason for all: ${same}.` : '');
+    text = `${runs.length} runs with images missing: ${made} of ${total} made${missing}`;
     [action, onAction] = ['Details', () => showFailed(runs)];
   }
   if (closeFailed) { replacing = true; closeFailed(); replacing = false; }
@@ -249,14 +254,15 @@ function reportFailed(r) {
 // The failed runs behind a grouped toast: each with what it made, why it failed, and its log.
 // One shared reason is said once, under the heading, not on every line.
 function showFailed(runs) {
-  const reasons = [...new Set(runs.map(failReason))];
+  const why = (r) => [r.blocked?.length && `${r.blocked.length} blocked by the safety filter`, failReason(r)].filter(Boolean).join(' · ');
+  const reasons = [...new Set(runs.map(why))];
   const same = reasons.length === 1 ? reasons[0] : '';
   const dlg = h('dialog', { class: 'review log-dialog' }, h('article', {},
-    h('header', {}, h('hgroup', {}, h('h3', {}, `${plural(runs.length, 'run')} failed`),
+    h('header', {}, h('hgroup', {}, h('h3', {}, `${plural(runs.length, 'run')} with images missing`),
       same && h('p', { class: 'muted small' }, `Same reason for all: ${same}.`))),
     h('ul', { class: 'failed-runs' }, runs.map((r) => h('li', {},
       h('strong', {}, runTitle(r)), ' ',
-      h('span', { class: 'muted small' }, `${r.made.length} of ${r.expected.length} made` + (!same && failReason(r) ? ` · ${failReason(r)}` : '')), ' ',
+      h('span', { class: 'muted small' }, `${r.made.length} of ${r.expected.length} made` + (!same && why(r) ? ` · ${why(r)}` : '')), ' ',
       r.made.length > 0 && h('a', { href: batchHref(r.batch), onClick: () => dlg.close() }, 'See them'), ' ',
       h('button', { class: 'ghost small', onClick: () => showLog(r) }, 'Log'))))));
   dlg.addEventListener('close', () => dlg.remove());

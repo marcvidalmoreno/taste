@@ -15,8 +15,8 @@ the batch folder, git-ignored). Styles default to the keys of that file. Per sty
 --experimental (23 Nov 2026, the web app's "Experimental" switch): every image gets a palette the style never uses
 (codex_run.py --new-palette), options picked evenly instead of leaning on the ratings (--no-lean), and every image
 after the first of each style gets a wildcard (never the palette one, which the new palette already covers).
---dry-run prints the prompts and spends nothing. A failed or blocked image is skipped (codex_run makes its one
-recovery); 3 failures in a row stop the run.
+--dry-run prints the prompts and spends nothing. A failed or blocked image is left for later and the run goes on to
+the next (1 Jan 2027); only a used-up usage limit ends it, and what it never reached waits for the reset.
 """
 import argparse, json, random, subprocess, sys
 from pathlib import Path
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from codex_run import EXTREMES  # noqa: E402
 import examples  # noqa: E402
-from progress import Progress, CHILD_ENV  # noqa: E402
+from progress import Progress, CHILD_ENV, out_of_images  # noqa: E402
 
 RATIOS = ['wide', 'portrait', 'square', 'wide']
 PY = sys.executable
@@ -58,7 +58,6 @@ if unknown:
 seed = a.seed or Path(a.out).name
 rnd = random.Random(seed)
 kept = json.load(open(a.kept_refs, encoding='utf-8')) if a.kept_refs else {}
-fails = 0
 names = [f'{s}-{i + 1}' for s in styles for i in range(a.start, a.start + a.n)]
 only = set(a.only.split(',')) if a.only else None
 if only:
@@ -94,14 +93,12 @@ for style in styles:
         if res.returncode == 0:
             print(f'ok {name}', flush=True)
             prog.ok(name)
-            fails = 0
         else:
-            print(f'FAILED {name}', flush=True)
             why = ((res.stderr or res.stdout or '').strip().splitlines() or [''])[-1][:200]
+            print(f'FAILED {name}: {why}', flush=True)
             prog.fail(name, why)
-            fails += 1
-            if fails >= 3:
-                stop = 'STOPPED: Codex limit reached' if why.startswith('Codex limit reached') else 'STOPPED: 3 failures in a row'
+            if out_of_images(why):
+                stop = 'STOPPED: usage limit reached'
                 print(stop)
                 prog.line(stop)
                 break

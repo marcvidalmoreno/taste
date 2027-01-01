@@ -1241,8 +1241,9 @@ def spec_blocked_flux(batch, names, model='cloudflare'):
 
 
 def unmade_images(batch, have):
-    """A batch run from the app that stopped early (usage limit, 3 failures in a row, Stop): the images its
-    run.json planned that have no PNG, in run order, and why it stopped if Codex's log says (23 Nov 2026)."""
+    """A batch run from the app with images missing (usage limit, Stop, or an image that failed): the ones its
+    run.json planned that have no PNG, in run order, and why it stopped if Codex's log says (23 Nov 2026).
+    why is 'tried' when the run reached every one of them: it did not stop, those images failed (1 Jan 2027)."""
     rec = run_record(batch) or {}
     if rec.get('kind') != 'batch' or not rec.get('styles') or not rec.get('n') or not (BASE / batch / 'subjects.json').is_file():
         return [], ''
@@ -1257,7 +1258,14 @@ def unmade_images(batch, have):
                 why = "Cloudflare's free images for today ran out" if 'Cloudflare' in text else \
                     "Codex's daily image limit is used up" if daily_image_limit(text) else 'Codex hit its usage limit'
             break
+    if names and not why and all((BASE / batch / f'{n}.codex.log').is_file() for n in names):
+        why = 'tried'
     return names, why
+
+
+def blocked_names(batch, names):
+    """Which of these images have no PNG because the safety filter refused them (1 Jan 2027): the end-of-run message."""
+    return [n for n in names if not (BASE / batch / f'{n}.png').exists() and failure_reason(batch, n).get('code') == 'filter']
 
 
 def planned_names(rec):
@@ -1277,7 +1285,7 @@ def planned_names(rec):
 
 def limit_stopped(batch, have=None):
     """A run that Codex's usage limit cut short (23 Nov 2026): the images it refused for the limit, plus the
-    ones the run never reached (it stops after 2 failures). Images blocked by the filter are left out: they
+    ones the run never reached (it stops at the limit). Images blocked by the filter are left out: they
     would only fail again. Names already queued are left out too. run.json's limit_hit keeps the evidence once
     a retry has overwritten the log."""
     rec = run_record(batch) or {}
@@ -1857,6 +1865,7 @@ def remember_finished():
     folder = BASE / CUR['batch']
     rec = {**public(CUR), **{k: CUR.get(k) for k in ('started', 'finished', 'stopped', 'paused', 'yielded', 'dry_run', 'error', 'returncode')},
            'made': [] if CUR.get('dry_run') else [n for n in CUR['expected'] if (folder / f'{n}.png').exists()],
+           'blocked': [] if CUR.get('dry_run') else blocked_names(CUR['batch'], CUR['expected']),
            'exists': is_batch(CUR['batch']), 'log': CUR['log'][-80:]}
     RECENT.append(rec)
     del RECENT[:-5]
@@ -2156,7 +2165,8 @@ def _job_state(cur, queue):
         return {'running': False, 'queue': queue, 'recent': list(RECENT), 'suggest': suggestions()}
     folder = BASE / run['batch']
     made = [n for n in run['expected'] if (folder / f'{n}.png').exists()]
-    return {**run, 'exists': is_batch(run['batch']), 'made': made, 'queue': queue, 'recent': list(RECENT),
+    blocked = [] if run['running'] or run.get('dry_run') else blocked_names(run['batch'], run['expected'])
+    return {**run, 'exists': is_batch(run['batch']), 'made': made, 'blocked': blocked, 'queue': queue, 'recent': list(RECENT),
             'suggest': suggestions()}
 
 

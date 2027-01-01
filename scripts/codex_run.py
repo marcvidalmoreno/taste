@@ -18,7 +18,7 @@ One fresh `codex exec` per image, on the model scripts/codex_models.py names. Co
 copies the PNG into --out. Codex never views the result and never touches the taste files. Afterwards this script
 reads tokens, cost and the five-hour / weekly allowance from Codex's own session log (~/.codex/sessions) and the PNG's real pixel size, and appends
 one row to generated/codex/runs.csv (git-ignored). Numbers are never typed by hand.
-The PNG comes from ~/.codex/generated_images/<session>/. If there is none, the run is logged as failed; stop and report, do not loop.
+The PNG comes from ~/.codex/generated_images/<session>/. If there is none, the image is logged as failed; do not loop on it (a run goes on to its next image).
 """
 import argparse, csv, datetime, json, os, random, re, shutil, subprocess, sys, time
 from pathlib import Path

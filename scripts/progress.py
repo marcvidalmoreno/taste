@@ -19,6 +19,13 @@ def is_child():
     return os.environ.get('TASTE_PROGRESS') == '1'
 
 
+def out_of_images(why):
+    """True when an image failed because the model's allowance is used up (Codex, or Cloudflare's free day): the one
+    failure that ends a run, since every image after it would fail the same way. Any other image that fails or is
+    blocked is left for later and the run goes on (Marc, 1 Jan 2027)."""
+    return 'limit reached' in why or 'usage limit' in why
+
+
 def clock(secs):
     secs = int(secs)
     return f'{secs // 60}:{secs % 60:02d}'
