@@ -146,9 +146,7 @@ export async function openRemix(src) {
   function draw(focus) {
     if (st.step === 2) return drawPrompts();
     if (src.style && !st.touched && !(st.alw == null)) { preselect(src.style); st.models = [model()]; }
-    const t0 = body.querySelector('#rx-extra');
-    const keep = document.activeElement === t0 && t0 ? [t0.selectionStart, t0.selectionEnd] : null;
-    body.replaceChildren(...[
+    const fresh = h('div', {}, [
       pickable && stylePanel(),
       h('div', { class: 'rx-front' },
         h('div', { class: 'rx-row' },
@@ -172,13 +170,35 @@ export async function openRemix(src) {
         fold('words', 'Words and ideas', wordsValue(), wordsPanel),
         fold('model', 'Made with', st.models.length ? st.models.map((m) => MODELS[m].badge).join(', ') : 'Pick at least one model', modelPanel)),
       windowMeters(),
-    ].filter(Boolean));
+    ]);
+    const words = body.querySelector('#rx-extra'), twin = fresh.querySelector('#rx-extra');
+    if (words && twin) renewAround(body, fresh, words, twin); else body.replaceChildren(...fresh.childNodes);
     drawFootOne();
     if (focus) {
       const t = body.querySelector(focus);
       t?.focus();
       if (t?.id === 'rx-extra') t.setSelectionRange(t.value.length, t.value.length);   // go on after the words already there
-    } else if (keep) { const t = body.querySelector('#rx-extra'); t.focus(); t.setSelectionRange(...keep); }
+    }
+  }
+
+  // The text field you type in stays the same element through every redraw (2 Jan 2027): a new one starts with an empty
+  // undo history, so Ctrl + Z did nothing. Everything around it is replaced, level by level.
+  function renewAround(old, fresh, kept, twin) {
+    if (old === kept) return;
+    const a = [...old.childNodes].find((x) => x.contains(kept)), b = [...fresh.childNodes].find((x) => x.contains(twin));
+    const all = [...fresh.childNodes], at = all.indexOf(b);
+    [...old.childNodes].forEach((x) => { if (x !== a) x.remove(); });
+    a.before(...all.slice(0, at));
+    a.after(...all.slice(at + 1));
+    renewAround(a, b, kept, twin);
+  }
+
+  // An idea goes into the field the way typing does, so Ctrl + Z takes it out again. The field's own input event redraws.
+  function setWords(text) {
+    const t = body.querySelector('#rx-extra');
+    t.focus();
+    t.select();
+    document.execCommand(text ? 'insertText' : 'delete', false, text);
   }
 
   // One choice out of a few, side by side. items: [focus key, label, on, set]
@@ -258,7 +278,7 @@ export async function openRemix(src) {
   function ideaChip(s) {
     const on = has(s);
     return h('button', { type: 'button', class: 'rx-chip rx-idea', 'aria-pressed': String(on), 'data-focus': `idea-${s}`, onClick: () => {
-      st.extra = on ? without(s) : (st.extra.trim() ? `${st.extra.trim().replace(/[,.]$/, '')}, ${s}` : s);
+      setWords(on ? without(s) : (st.extra.trim() ? `${st.extra.trim().replace(/[,.]$/, '')}, ${s}` : s));
       draw(`[data-focus="idea-${s}"]`);
     } }, s);
   }

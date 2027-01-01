@@ -175,6 +175,37 @@ def test_every_job_carries_its_shape(monkeypatch):
         == [*app.RATIOS, 'portrait', '']
 
 
+def test_ctrl_z_works_in_your_words(page, watch):
+    """Typing redraws the window around the text field, never the field itself: a new one has nothing to undo (2 Jan 2027)."""
+    open_remix(page)
+    row(page, 'words').click()
+    field = f'{DLG} #rx-extra'
+    page.keyboard.type('a red boat')
+    assert page.input_value(field) == 'a red boat'
+    page.keyboard.press('Control+z')
+    assert page.input_value(field) != 'a red boat', 'Ctrl + Z takes typing back'
+    page.keyboard.press('Control+y')
+    assert page.input_value(field) == 'a red boat', 'and Ctrl + Y brings it back'
+    for _ in range(4):   # type in the middle: the cursor stays where it is
+        page.keyboard.press('ArrowLeft')
+    page.keyboard.type('sail')
+    assert page.input_value(field) == 'a red sailboat'
+    chip = page.locator(f'{DLG} .rx-idea').first
+    idea = chip.inner_text()
+    chip.click()
+    assert page.input_value(field) == f'a red sailboat, {idea}' and pressed(page, f'idea-{idea}')
+    assert page.evaluate('document.activeElement.dataset.focus') == f'idea-{idea}', 'the focus stays on the idea'
+    page.focus(field)
+    page.keyboard.press('Control+z')
+    assert page.input_value(field) == 'a red sailboat' and not pressed(page, f'idea-{idea}'), 'an idea can be undone too'
+    page.click(f'{DLG} [data-focus="n-2"]')   # a choice elsewhere in the window keeps the words and their undo
+    page.focus(field)
+    page.keyboard.press('Control+z')
+    assert page.input_value(field) not in ('', 'a red sailboat')
+    assert folded(page, 'words') == page.evaluate("() => document.querySelector('dialog.remix [data-focus=row-words] .rx-fold-value').innerText") != 'None'
+    watch.assert_clean('undo in your words')
+
+
 def test_ideas_are_one_flat_list(page, watch):
     open_remix(page)
     row(page, 'words').click()
