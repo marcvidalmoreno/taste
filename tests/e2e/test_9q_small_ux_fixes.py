@@ -1,10 +1,8 @@
-"""31 Dec 2026, nine small findings of the UX review (ux-audit/findings.json F-007, F-008, F-010 to F-016), and the
-500 that "More like this" gave when an image was removed while it was measured."""
+"""31 Dec 2026, nine small findings of the UX review (ux-audit/findings.json F-007, F-008, F-010 to F-016)."""
 import re
-import types
 from pathlib import Path
 
-from conftest import B1, BASE, COPY, URL, api, go, post
+from conftest import B1, BASE, URL, api, go, post
 
 CONTRAST = """sel => {
   const rgb = s => (s.match(/[\\d.]+/g) || []).map(Number);
@@ -34,24 +32,6 @@ def picture(folder, name, size):
     return str(folder / name)
 
 
-def test_more_like_this_leaves_out_an_image_removed_meanwhile(monkeypatch):
-    """The list is read, then an image goes to the Recycle Bin: its thumbnail can't be read. Left out, not a 500."""
-    import importlib.util
-    monkeypatch.syspath_prepend(str(COPY / 'scripts'))
-    monkeypatch.setattr('sys.argv', ['app.py', '--dry-run'])
-    spec = importlib.util.spec_from_file_location('app_similar_test', COPY / 'scripts' / 'app.py')
-    app = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(app)
-    names = app.image_names(B1)
-    item = lambda n: {'batch': B1, 'name': n, 'file': f'{n}.png', 'mtime': 1, 'style': ''}  # noqa: E731
-    page = types.SimpleNamespace(gallery_images=lambda: [item(n) for n in names] + [item('gone-meanwhile')])
-    measured = []
-    monkeypatch.setitem(__import__('sys').modules, 'similar', types.SimpleNamespace(
-        update_index=lambda cache, items: measured.extend(k for k, _, _ in items) or {}, nearest=lambda *a: []))
-    assert app.Handler.get_similar(page, B1, names[0]) == {'items': []}
-    assert f'{B1}/{names[0]}' in measured and f'{B1}/gone-meanwhile' not in measured
-
-
 def test_asking_about_an_image_just_removed_is_not_an_error(page, watch):
     """Remove takes the image while the large view still asks about it: 'gone', no error; after Undo it answers again."""
     import shutil
@@ -61,10 +41,10 @@ def test_asking_about_an_image_just_removed_is_not_an_error(page, watch):
     try:
         status, res = post(page, 'remove', {'batch': B1, 'name': name})
         assert status == 200, res
-        assert api(page, f'similar/{B1}/{name}') == api(page, f'history/{B1}/{name}') == {'gone': True}
-        assert page.request.get(f'{URL}/api/similar/{B1}/never-was').status == 404
+        assert api(page, f'history/{B1}/{name}') == {'gone': True}
+        assert page.request.get(f'{URL}/api/history/{B1}/never-was').status == 404
         post(page, 'remove/undo', {'id': res['id']})
-        assert api(page, f'similar/{B1}/{name}')['items'] and api(page, f'history/{B1}/{name}')['steps']
+        assert api(page, f'history/{B1}/{name}')['steps']
     finally:
         mine.unlink(missing_ok=True)
 
@@ -187,7 +167,7 @@ def test_names_and_roles_go_together(page, watch, tmp_path):
     page.wait_for_selector('.ref-strip[role=group]')
     assert not page.evaluate(wrong)
     page.keyboard.press('Escape')
-    go(page, f'/b/{B1}/quiet-meadow-2', wait='.similar-thumb')
+    go(page, f'/b/{B1}/quiet-meadow-2', wait='section.lineage:not([hidden])')
     assert not page.evaluate(wrong)
     watch.assert_clean('roles')
 

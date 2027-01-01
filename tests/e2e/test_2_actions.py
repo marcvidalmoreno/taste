@@ -462,8 +462,8 @@ def test_character_counter_and_cut_paste(page, watch):
 
 
 def test_flicking_the_large_view_asks_only_for_the_image_it_stops_on(page, watch):   # 19 Dec 2026
-    """Next seemed dead while "More like this" and "How it got here" were measured for every image passed. Now both
-    wait until the image stays a moment, so flicking through asks only for the last one; the picture's zoom click is
+    """Next seemed dead while "How it got here" was asked for every image passed. Now it
+    waits until the image stays a moment, so flicking through asks only for the last one; the picture's zoom click is
     an action in the usage log, not a dead click; and an unreachable server reads in plain words."""
     items = api(page, f'batch/{B2}')['items']
     assert len(items) >= 4, len(items)
@@ -473,7 +473,7 @@ def test_flicking_the_large_view_asks_only_for_the_image_it_stops_on(page, watch
         page.wait_for_selector('dialog.viewer[open] section.lineage:not([hidden])')
         asked = []
         def seen(r, asked=asked):
-            if '/api/similar/' in r.url or '/api/history/' in r.url:
+            if '/api/history/' in r.url:
                 asked.append(r.url)
         page.on('request', seen)
         for _ in range(3):
@@ -483,7 +483,7 @@ def test_flicking_the_large_view_asks_only_for_the_image_it_stops_on(page, watch
         page.wait_for_timeout(300)
         page.remove_listener('request', seen)
         names = {u.rsplit('/', 1)[-1] for u in asked}
-        assert names <= {items[3]['name'], 'same'} and names, (address, sorted(names))
+        assert names == {items[3]['name']}, (address, sorted(names))
         assert page.get_attribute('dialog.viewer[open] .canvas', 'data-ux') == 'Zoom picture', address
     msg = page.evaluate("""async () => { const { api } = await import('/js/api.js'); const f = window.fetch;
       window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -498,10 +498,9 @@ def test_how_it_got_here(page, watch):
     text = page.inner_text('dialog[open] section.lineage')
     assert 'How it got here' in text and '1 step' in text, text
     assert_no_bad_text(page, 'history')
-    for address in (f'/b/{B3}/tin-harbour-1', f'/gallery/{B3}/tin-harbour-1'):   # 23 Dec 2026: "More like this" comes after it
+    for address in (f'/b/{B3}/tin-harbour-1', f'/gallery/{B3}/tin-harbour-1'):   # 1 Jan 2027: "More like this" is gone
         go(page, address, wait='dialog[open] section.lineage:not([hidden])')
-        order = page.eval_on_selector_all('dialog[open] .panel > section', "els => els.map((e) => e.className).filter((c) => c === 'lineage' || c === 'similar')")
-        assert order == ['lineage', 'similar'], (address, order)
+        assert 'More like this' not in page.inner_text('dialog[open] .panel'), address
         page.wait_for_selector('dialog[open] .lineage-style:not([hidden]) .lineage-head strong')
         wide = page.evaluate("""() => { const p = document.querySelector('dialog[open] .panel');
           p.querySelector('.lineage-style .lineage-head strong').textContent = 'The style · ' + 'A long style name + '.repeat(6);

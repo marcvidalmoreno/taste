@@ -8,7 +8,6 @@ import { openNote, noteBox } from './notes.js';
 import { openFixBody } from './fixbody.js';
 import { openStyleEdit } from './styleedit.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
-import { similarRow } from './similar.js';
 import { promptHead } from './midjourney.js';
 import { historySection } from './history.js';
 import { modelName, modelTag, modelBadge } from './cost.js';
@@ -156,7 +155,6 @@ function drawPanel(im) {
     actions(im),
     noteBox(store.data.batch, im.name),
     historySection(im, store.data.batch),
-    similarRow(im, store.data.batch, !!im.style),
     details(im),
     h('footer', { class: 'keys muted small' },
       h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'),

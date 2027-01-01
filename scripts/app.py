@@ -21,7 +21,6 @@ Files this server reads or writes (all in generated/codex/)
   app-drafts.json      marks not saved yet, so they survive closing the tab (written)
   .removing/<batch>/<id>/  images Remove took, held 60 s for Undo, then sent to the Windows Recycle Bin (written,
                        emptied at start; .removing-dry/ then .removed-dry/<batch>/ in a dry run, never the real Bin)
-  .look-index.json     colour and framing numbers per image for "More like this" (written, safe to delete)
   kept.json            the examples of each style: [{batch, name, style, at}] (an Up adds its image, scripts/examples.py;
                        new batch runs of that style send up to 2 of them along with each image)
   examples-used.json   whose turn is next: the examples each style's runs used, longest ago first (.dry.json in a dry
@@ -81,7 +80,6 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
          '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
          '.md': 'text/plain; charset=utf-8'}
-LOCK_SIMILAR = threading.Lock()  # one measuring pass at a time (scripts/similar.py)
 LOCK = threading.Lock()  # one writer at a time for the small JSON files and thumbnails
 SAVER = None              # style_save.Saver, made in main(); None in a dry run: nothing of taste/ is committed or sent
 
@@ -3816,7 +3814,6 @@ class Handler(BaseHTTPRequestHandler):
         ('GET', 'api/overview'): 'get_overview',
         ('GET', 'api/distil'): 'get_distil',
         ('GET', 'api/gallery'): 'get_gallery',
-        ('GET', 'api/similar'): 'get_similar',
         ('GET', 'api/history'): 'get_history',
         ('GET', 'api/midjourney'): 'get_midjourney',
         ('GET', 'api/e2e'): 'get_e2e',
@@ -4758,30 +4755,6 @@ class Handler(BaseHTTPRequestHandler):
         body = self.read_body()
         return set_archived(str(body.get('style', '')), not body.get('on'))
 
-    def get_similar(self, batch='', name='', mode=''):
-        """The 8 images that look most like this one (colour and framing, scripts/similar.py), in the Gallery's shape.
-        mode 'same': only this image's style. Free: reads thumbnails, spends nothing."""
-        from similar import update_index, nearest
-        if not is_batch(batch) or name not in image_names(batch):
-            if just_removed(batch, name):
-                return {'gone': True}
-            raise ApiError(404, f'no image "{name}" in batch "{batch}"')
-        imgs = {f"{x['batch']}/{x['name']}": x for x in self.gallery_images()}
-        me = f'{batch}/{name}'
-        if me not in imgs:
-            return {'items': []}
-        found = []
-        for k, x in imgs.items():
-            try:
-                found.append((k, thumbnail(x['batch'], x['file']), x['mtime']))
-            except OSError:   # removed since the list was read (31 Dec 2026: Delete right after opening gave a 500)
-                if k == me:
-                    return {'gone': True}
-        with LOCK_SIMILAR:
-            vectors = update_index(BASE / '.look-index.json', found)
-        allowed = {k for k, x in imgs.items() if x['style'] == imgs[me]['style']} if mode == 'same' else None
-        return {'items': [{**imgs[k], 'distance': round(d, 2)} for k, d in nearest(vectors, me, 8, allowed)]}
-
     def get_gallery(self):
         """Every image of every batch, newest first. The Gallery and the style pages show
         these; the Gallery's large view can mark them too (PUT /api/mark, 21 Nov 2026). Seeds are left out
@@ -4934,7 +4907,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def gallery_item(b, im):
-    """One image in the Gallery's shape (Gallery, More like this, How it got here)."""
+    """One image in the Gallery's shape (Gallery, How it got here)."""
     s = im['draft']   # the current mark ("saved" is always empty since marks save at once)
     return {'batch': b, 'name': im['name'], 'file': im['file'], 'mtime': im['mtime'],
             'style': im['style'], 'mode': im['mode'], 'change': im['change'],

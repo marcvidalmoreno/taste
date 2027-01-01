@@ -26,7 +26,6 @@ import { enqueueRun, runNowButton } from './job.js';
 import { openNote, noteBox } from './notes.js';
 import { openFixBody } from './fixbody.js';
 import { openSetStyle, setStyleButton, onStyled } from './setstyle.js';
-import { similarRow } from './similar.js';
 import { promptHead } from './midjourney.js';
 import { historySection } from './history.js';
 import { openAdjust, stopAdjust, adjusting, takeResume } from './adjust.js';
@@ -38,7 +37,7 @@ const SIZES = [['s', 'Small', 130], ['m', 'Medium', 220], ['l', 'Large', 360]];
 const SIZE_KEY = 'taste-gallery-size';
 const sizeNow = () => SIZES.find(([k]) => k === localStorage.getItem(SIZE_KEY)) || SIZES[1];
 let all = [];        // every image from the server
-let stepList = [];   // what the large view steps through: the grid's list, or a "More like this" row
+let stepList = [];   // what the large view steps through: the grid's list, or a "How it got here" chain
 let shown = [];      // after the filters, in page order (the large view steps through these)
 let styleMap = {};
 allStyles().then((st) => { styleMap = st; });   // names for a large view opened from outside this page
@@ -355,8 +354,8 @@ function redraw(im) {
 
 // ------------------------------------------------------------------ large view
 // Same layout, actions and keys as the batch large view (viewer.js, 23 Nov 2026): image on a stage with 1 : 1, full screen,
-// the panel with thumbs, Publish, Remix, Variations, Change the style, Note for Claude, More like this and the details.
-// It steps through the gallery's own list (or a style's page / "More like this" list it was opened from).
+// the panel with thumbs, Publish, Remix, Variations, Change the style, Note for Claude, How it got here and the details.
+// It steps through the gallery's own list (or the style's page or "How it got here" list it was opened from).
 // Not here: Hold S (images come from many batches).
 
 // What each variation type keeps and changes (scripts/variations.py).
@@ -369,7 +368,7 @@ const CHANGES = {
 const kindOf = (im) => im.change || (im.mode === 'text' ? 'from text' : im.mode) || '';
 let fit = true;          // fit to the window, or 1:1 pixels
 let skipCancel = false;  // Esc in the why field leaves the field, not the view
-let trail = [];          // where "More like this" came from: Back (button, Esc, Backspace) returns there first
+let trail = [];          // where "How it got here" came from: Back (button, Esc, Backspace) returns there first
 
 function ensureDialog() {
   if (dlg) return;
@@ -419,12 +418,12 @@ export function closeGalleryLarge() {
 }
 
 export function openLarge(i, list) {
-  if (dlg?.open) { flushWhy(); trail.push({ list: stepList, index }); }   // a "More like this" click inside the view
+  if (dlg?.open) { flushWhy(); trail.push({ list: stepList, index }); }   // a "How it got here" click inside the view
   else {
     trail = [];
     urlSync = location.hash.startsWith('#/gallery');
   }
-  stepList = list || shown;   // the grid's list, or another one (a style's page, "More like this"): the grid keeps its own
+  stepList = list || shown;   // the grid's list, or another one (a style's page, "How it got here"): the grid keeps its own
   ensureDialog();
   index = i;
   if (urlSync && !dlg.open) history.pushState({ glarge: true }, '', galleryHref(curF, stepList[i]));   // Back closes the view
@@ -433,7 +432,7 @@ export function openLarge(i, list) {
   dlg.focus();
 }
 
-// One step back along the "More like this" trail, or close the view when there is none.
+// One step back along the "How it got here" trail, or close the view when there is none.
 function back() {
   if (!trail.length) return dlg.close();
   flushWhy();
@@ -493,7 +492,7 @@ function draw() {
   const im = stepList[index];
   const st = styleMap[im.style];
   const onGallery = location.hash.startsWith('#/gallery');
-  if (urlSync) history.replaceState(history.state, '', galleryHref(curF, im));   // every step, "More like this" and Previous image
+  if (urlSync) history.replaceState(history.state, '', galleryHref(curF, im));   // every step, "How it got here" and Previous image
   const pic = h('img', { src: imgUrl(im.batch, im.file, im.mtime), alt: `${st?.name || 'No style'}, ${ratingLabel(im.rating)}` });
   canvas = h('div', { class: `canvas ${fit ? 'fit' : 'actual'}`, onClick: toggleFit, 'data-ux': 'Zoom picture', title: 'Click: real pixels, click again to fit (key 1)' }, pic);
   badge?.stop();
@@ -534,7 +533,6 @@ function draw() {
         redoBox = h('span', { class: 'keep-box' })),   // after More, so nothing moves when Down brings it up
       noteBox(im.batch, im.name),
       historySection(im, im.batch),
-      similarRow(im, im.batch, !!im.style),
       details(im, st),
       h('footer', { class: 'keys muted small' },
         h('kbd', {}, '←'), h('kbd', {}, '→'), ' move  ', h('kbd', {}, 'U'), h('kbd', {}, 'D'), ' up / down  ',

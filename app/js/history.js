@@ -11,12 +11,12 @@ import { onStyled } from './setstyle.js';
 import { h, thumbUrl, batchTitle, styleLink, batchLink, shortDate, plural, RATING_LABELS } from './ui.js';
 import { KIND } from './job.js';
 import { openLarge } from './gallery.js';
-import { SETTLE_MS } from './similar.js';
 
 const cache = new Map();   // "batch/name" -> steps
 onStyled(() => cache.clear());   // what is kept here names styles
-// Like "More like this" (19 Dec 2026): ask only once the image stays on screen a moment, and drop the request of the
-// image left behind, so flicking through the large view never waits on this list.
+// Ask only once the image stays on screen a moment (19 Dec 2026), and drop the request of the image left behind, so
+// flicking through the large view never waits on this list.
+const SETTLE_MS = 400;
 let inFlight = null;
 
 // What each variation type changed (scripts/variations.py), in a few words.
@@ -37,7 +37,8 @@ export function historySection(im, batch) {
     box.hidden = false;
   };
   inFlight?.abort(); inFlight = null;
-  if (cache.has(k)) { if (im.style) styleStory(im, batch, styleBox); allStyles().then((st) => show(cache.get(k), st)); }
+  const kept = cache.get(k);   // read now: a Set style meanwhile empties the cache (1 Jan 2027)
+  if (kept) { if (im.style) styleStory(im, batch, styleBox); allStyles().then((st) => show(kept, st)); }
   else setTimeout(() => {
     if (!box.isConnected) return;   // moved on to another image meanwhile
     if (im.style) styleStory(im, batch, styleBox);

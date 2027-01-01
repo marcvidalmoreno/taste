@@ -810,17 +810,6 @@ dialog.variations footer a[role=button] { margin: 0; width: auto; }
 .jtile { position: relative; }
 .kept-tick small { display: block; }
 
-/* More like this (21 Nov 2026) */
-.similar { margin: .25rem 0 1rem; }
-.similar-head { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .4rem; }
-.similar-head .chip-btn { margin: 0 0 0 auto; width: auto; padding: .1rem .6rem; font-size: .8rem; border-radius: 999px;
-  background: transparent; border: 1px solid var(--pico-muted-border-color, #555); color: inherit; }
-.similar-head .chip-btn[aria-pressed="true"] { background: var(--pico-primary-background, #444); color: #fff; }
-.similar-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
-.similar-thumb { margin: 0; padding: 0; border: 0; width: 100%; aspect-ratio: 16 / 10; border-radius: 4px; overflow: hidden; background: #111; }
-.similar-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.similar-thumb:hover, .similar-thumb:focus-visible { outline: 2px solid var(--pico-primary, #8ab); }
-
 /* A style or batch name that opens its page: the text's own colour and a faint line, so many names stay calm */
 .name-link { color: inherit; text-decoration: underline; text-decoration-color: #666; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .name-link:hover, .name-link:focus-visible { color: var(--text); text-decoration-color: currentColor; }
