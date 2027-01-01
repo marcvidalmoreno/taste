@@ -4,17 +4,21 @@
 //   #/suggestions (also #/distil)
 // One button asks Codex about every style with enough new ratings (3 at a time, ~10-30 s each, medium reasoning).
 // Each style's card shows the images rated (ups and downs, with the why), Codex's reading, and its proposed edit
-// field by field; untick what you don't want, Apply or Skip. Nothing changes until Apply; each apply can be undone.
+// field by field; untick what you don't want or edit its words (1 Jan 2027, as in Change the style), Apply or Skip. Nothing changes until Apply; each apply can be undone.
 // When done, "Mark the distil done" starts the next round after these ratings. The leaning (thumbs re-weighting
 // options) runs on its own; this is where new words enter a style.
 import { api, styles, refreshStyles } from './api.js';
-import { FIELDS, diffValue, undoEdit } from './styleedit.js';
+import { fieldLabel, diffValue, undoEdit, editButtons, wordsField, recipeProblem, sameWords } from './styleedit.js';
 import { h, thumbUrl, batchHref, shortDate, plural, toast, showError } from './ui.js';
 import { isLocalOnly, LOCAL_NOTE } from './cost.js';
 
 const STATUS = { waiting: 'Waiting', thinking: 'Codex is reading…', ready: 'Suggestion', nothing: 'Fine as it is',
   applied: 'Applied', skipped: 'Skipped', failed: 'Failed' };
-let view, timer, state, all, skip = {};
+let view, timer, state, all;
+// What Marc did to this round's proposals, per style: parts unticked, parts open as text, and his words. It survives a
+// redraw and a look at another page; the next round starts clean.
+let mine = {}, round;
+const mineFor = (k) => mine[k] ||= { off: new Set(), open: new Set(), words: {} };
 
 export async function renderDistil(el) {
   view = el;
@@ -34,11 +38,17 @@ async function refresh() {
   clearTimeout(timer);
   if (!view?.isConnected || !view.querySelector('.distil-page')) return;
   try { state = await api('distil/state'); } catch { /* keep the last view */ }
+  if (view.contains(document.activeElement) && document.activeElement.matches('.words-field')) {   // never redraw under his typing
+    timer = setTimeout(refresh, 2000);
+    return;
+  }
   draw();
 }
 
-function draw() {
+// focus: where the cursor goes after the redraw; without it, it stays where it was.
+function draw(focus) {
   const run = state.run;
+  if (run?.started !== round) { mine = {}; round = run?.started; }
   const cards = run ? Object.entries(run.styles).sort((a, b) => b[1].n - a[1].n) : [];
   const waiting = cards.filter(([, c]) => c.status === 'ready');
   const decided = cards.filter(([, c]) => c.status === 'applied' || c.status === 'skipped');
@@ -46,7 +56,10 @@ function draw() {
   const failed = cards.filter(([, c]) => c.status === 'failed');
   const eligible = Object.entries(state.since).filter(([, d]) => d.n >= state.min);
   const toGo = Math.max(0, state.due - state.total);
-  const focusKey = document.activeElement?.dataset?.focus;
+  const was = view.contains(document.activeElement) ? document.activeElement : null;
+  const key = was && ['focus', 'edit', 'reset'].find((x) => was.dataset[x]);
+  const caret = was?.matches('.words-field') && [was.selectionStart, was.selectionEnd];
+  focus ||= caret ? '#' + CSS.escape(was.id) : key && `[data-${key}="${CSS.escape(was.dataset[key])}"]`;
   const name = (k) => all[k]?.name || k;
 
   view.replaceChildren(h('div', { class: 'distil-page' },
@@ -71,7 +84,9 @@ function draw() {
       `Codex looks at your styles by itself every ${state.due} ratings` + (toGo ? `: the next check comes after ${plural(toGo, 'more rating')}.` : '.'),
       ' Downs and a few “why” words give it the most to work with.',
       eligible.length > 0 && toGo > 0 && !isLocalOnly() && [' ', h('button', { class: 'ghost small', 'data-focus': 'ask', onClick: ask }, 'Look now')])));
-  if (focusKey) view.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus();
+  const to = focus && view.querySelector(focus);
+  to?.focus();
+  if (to?.matches('.words-field')) to.setSelectionRange(...(caret || [to.value.length, to.value.length]));
   if (run?.running) timer = setTimeout(refresh, 2000);
 }
 
@@ -94,7 +109,18 @@ function card(k, c) {
   const imgs = (state.since[k]?.images || []).slice().sort((a, b) => (a.rating === b.rating ? 0 : a.rating === 'keep' ? -1 : 1));
   const decided = c.status === 'applied' || c.status === 'skipped';
   const fields = c.changes ? Object.entries(c.changes) : [];
-  const off = skip[k] ||= new Set();
+  const { off, open, words } = mineFor(k);
+  const now = (f) => words[f] ?? c.changes[f];
+  const apply = c.status === 'ready' && h('button', { class: 'small-btn', 'data-focus': `${k}-apply`, onClick: () => decide(k, 'apply', toApply()) }, 'Apply');
+  const hint = h('span', { class: 'muted small se-hint', role: 'status' });
+  const toApply = () => Object.fromEntries(fields.filter(([f]) => !off.has(f) && !sameWords(now(f), c.before?.[f])).map(([f]) => [f, now(f)]));
+  const ready = () => {   // Apply waits while nothing would change, or a part could not be saved; the words beside it say which
+    if (!apply) return;
+    const changes = toApply(), problem = recipeProblem(changes);
+    hint.textContent = problem || (Object.keys(changes).length ? '' : fields.every(([f]) => off.has(f)) ? 'Nothing is ticked' : 'Nothing would change');
+    apply.disabled = !!hint.textContent;
+  };
+  ready();
   return h('article', { class: `card distil-card is-${c.status}` },
     h('header', { class: 'distil-card-head' },
       h('h2', {}, s.name),
@@ -108,21 +134,29 @@ function card(k, c) {
       im.why && h('small', {}, im.why)))),
     c.summary && h('p', { class: 'remix-summary' }, h('strong', {}, 'Codex: '), c.summary),
     c.status === 'failed' && h('p', { class: 'small' }, `Codex could not answer: ${c.error}`),
-    !decided && fields.length > 0 && fields.map(([f, v]) => h('section', { class: 'field-diff' + (off.has(f) ? ' is-off' : '') },
-      h('div', { class: 'field-head' }, h('label', { class: 'nr-check' },
-        h('input', { type: 'checkbox', checked: !off.has(f), 'data-focus': `${k}-${f}`,
-          onChange: (e) => { e.target.checked ? off.delete(f) : off.add(f); draw(); } }),
-        h('strong', {}, FIELDS[f] || f))),
-      diffValue(c.before?.[f], v))),
+    !decided && fields.map(([f]) => part(f)),
     h('div', { class: 'distil-actions' },
-      c.status === 'ready' && h('button', { class: 'small-btn', 'data-focus': `${k}-apply`, disabled: fields.every(([f]) => off.has(f)),
-        onClick: () => decide(k, 'apply', Object.fromEntries(fields.filter(([f]) => !off.has(f)))) }, 'Apply'),
+      apply,
       c.status === 'ready' && h('button', { class: 'secondary outline small-btn', 'data-focus': `${k}-skip`,
         onClick: () => decide(k, 'skip') }, 'Skip'),
+      apply && hint,
       c.status === 'skipped' && h('span', { class: 'small muted' }, 'Skipped.'),
       c.status === 'applied' && [h('span', { class: 'small' }, 'Applied: the next images in this style use it. '),
         h('button', { class: 'ghost small', onClick: () => undoEdit({ id: c.edit }, async () => { await refreshStyles(); toast('Undone; the proposal is gone, the style is as before.'); }) }, 'Undo')],
       h('a', { class: 'small', href: '#/styles/' + encodeURIComponent(k) }, 'The style\'s page')));
+
+  function part(f) {
+    const id = `${k}-${f}`, area = `sg-edit-${id}`, on = !off.has(f), editing = on && open.has(f), v = now(f), before = c.before?.[f];
+    return h('section', { class: 'field-diff' + (on ? '' : ' is-off') },
+      h('div', { class: 'field-head' }, h('label', { class: 'nr-check' },
+        h('input', { type: 'checkbox', checked: on, 'data-focus': id, onChange: (e) => { e.target.checked ? off.delete(f) : off.add(f); draw(); } }),
+        h('strong', {}, fieldLabel(f))),
+      on && c.status === 'ready' && editButtons(id, `${fieldLabel(f)}, ${s.name}`, { open: editing, edited: !sameWords(v, c.changes[f]),
+        onToggle: () => { if (editing) open.delete(f); else open.add(f); draw(editing ? `[data-edit="${CSS.escape(id)}"]` : '#' + CSS.escape(area)); },
+        onReset: () => { delete words[f]; draw(`[data-edit="${CSS.escape(id)}"]`); } })),
+      editing ? wordsField(f, area, v, before, (x) => { words[f] = x; ready(); })
+        : sameWords(v, before) ? h('p', { class: 'muted small' }, 'As it is today: nothing changes here.') : diffValue(before, v));
+  }
 }
 
 async function ask() {

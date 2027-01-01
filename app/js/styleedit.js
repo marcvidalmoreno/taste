@@ -9,7 +9,7 @@
 // Widen (28 Dec 2026, the default with pictures): nothing in the style is rewritten, Codex only adds lines, each with its
 // own tick; the palette stays. "Move it towards them" is the shift above.
 // Edit (1 Jan 2027): every proposed field, and every added line, can be reworded before Apply. The style's page edits its
-// whole recipe with the same fields (wordsField, recipeProblem below).
+// whole recipe with the same fields (wordsField, recipeProblem below), and Suggestions (distil.js) has the same Edit on each part.
 import { api, styles, archivedStyles, refreshStyles } from './api.js';
 import { shrink, readPicture, pictureNote, toastLeftOut } from './newstyle.js';
 import { wordDiff } from './remix.js';
@@ -240,18 +240,14 @@ export async function openStyleEdit(ctx) {
           h('label', { class: 'nr-check se-line' }, tick, !open && h('span', { class: x ? '' : 'muted' }, x || 'Empty: left out')),
           open && h('textarea', { id: area, rows: 1, maxlength: LINE_MAX, 'aria-label': `New line in ${fieldLabel(k)}`,
             onInput: (e) => { lines[i] = oneLine(e.target.value); drawApply(); } }, x),
-          on && editButtons(id, `${fieldLabel(k)}, line ${i + 1}`, area, x !== st.codex.added[k][i], () => { lines[i] = st.codex.added[k][i]; }));
+          on && partButtons(id, `${fieldLabel(k)}, line ${i + 1}`, area, x !== st.codex.added[k][i], () => { lines[i] = st.codex.added[k][i]; }));
       }));
   }
 
-  // Edit opens the words as text, Done shows them marked again; once they differ from Codex's, one click brings those back.
-  function editButtons(id, name, area, edited, reset) {
+  function partButtons(id, name, area, edited, reset) {
     const open = st.editing.has(id), sel = `[data-edit="${id}"]`;
-    return h('span', { class: 'se-edit' },
-      edited && !open && h('button', { type: 'button', class: 'ghost small', 'data-reset': id, title: 'Put back what Codex wrote', 'aria-label': `Undo my edit: ${name}`,
-        onClick: () => { reset(); draw(sel); } }, 'Undo my edit'),
-      h('button', { type: 'button', class: 'ghost small', 'data-edit': id, 'aria-label': `${open ? 'Done' : 'Edit'}: ${name}`,
-        onClick: () => { if (open) st.editing.delete(id); else st.editing.add(id); draw(open ? sel : '#' + area); } }, open ? 'Done' : 'Edit'));
+    return editButtons(id, name, { open, edited, onReset: () => { reset(); draw(sel); },
+      onToggle: () => { if (open) st.editing.delete(id); else st.editing.add(id); draw(open ? sel : '#' + area); } });
   }
 
   function drawApply() {   // Apply waits while nothing would change, or a field could not be saved; the footer says which
@@ -268,7 +264,7 @@ export async function openStyleEdit(ctx) {
           onChange: (e) => { e.target.checked ? st.skip.delete(k) : st.skip.add(k); draw(`[data-field="${k}"]`); } }), h('strong', {}, fieldLabel(k)),
           k === 'palette' && h('span', { class: 'muted small' }, ' · about 60% of the way towards the pictures'))
           : h('strong', {}, fieldLabel(k)),
-        can && editButtons(k, fieldLabel(k), `se-edit-${k}`, !sameWords(after, st.codex.changes[k]), () => { st.proposal.changes[k] = structuredClone(st.codex.changes[k]); })),
+        can && partButtons(k, fieldLabel(k), `se-edit-${k}`, !sameWords(after, st.codex.changes[k]), () => { st.proposal.changes[k] = structuredClone(st.codex.changes[k]); })),
       open ? wordsField(k, `se-edit-${k}`, after, before, (v) => { st.proposal.changes[k] = v; drawApply(); })
         : sameWords(after, before) ? h('p', { class: 'muted small' }, 'As it is today: nothing changes here.') : changeDiff(k, before, after));
   }
@@ -309,6 +305,15 @@ const LINE_MAX = 600, TEXT_MAX = 1200;   // LINE_MAX and check_changes in app.py
 const MAY_BE_EMPTY = ['prefer', 'subjects'];
 const oneLine = (v) => v.trim().replace(/\s+/g, ' ');
 export const sameWords = (a, b) => JSON.stringify(a?.length ? a : null) === JSON.stringify(b?.length ? b : null);
+
+// Edit opens a part's words as text, Done shows them marked again; once they differ from Codex's, one click brings those
+// back. Also on Suggestions (distil.js).
+export function editButtons(id, name, { open, edited, onToggle, onReset }) {
+  return h('span', { class: 'se-edit' },
+    edited && !open && h('button', { type: 'button', class: 'ghost small', 'data-reset': id, title: 'Put back what Codex wrote', 'aria-label': `Undo my edit: ${name}`,
+      onClick: onReset }, 'Undo my edit'),
+    h('button', { type: 'button', class: 'ghost small', 'data-edit': id, 'aria-label': `${open ? 'Done' : 'Edit'}: ${name}`, onClick: onToggle }, open ? 'Done' : 'Edit'));
+}
 
 // A text box for one field (a list: one line is one option), with the changed words marked under it as you type.
 // onChange gets the value as the style file keeps it: one text, or a list without empty lines.
