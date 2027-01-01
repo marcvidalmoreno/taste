@@ -13,6 +13,11 @@ DLG = 'dialog:not(.viewer)[open]'
 ROW = f'{DLG} [data-focus="row-move"]'
 
 
+def settled(page):
+    """The allowance has answered: its answer redraws the window, which would swap a card while it is measured."""
+    page.wait_for_function("() => !/Reading the allowance/.test(document.querySelector('.rx-cost').innerText)")
+
+
 def test_remix_with_a_move(page, watch):
     moves = api(page, 'moves')['moves']
     assert [m['key'] for m in moves][:3] == ['inverted', 'ordered', 'vintage'], 'the three liked moves come first'
@@ -33,6 +38,7 @@ def test_remix_with_a_move(page, watch):
         page.wait_for_selector('dialog[open]')
         page.keyboard.press('r')
         page.wait_for_selector(f'{DLG} button.make')
+        settled(page)
         assert 'None' in page.inner_text(ROW) and not page.locator(f'{DLG} button.rx-move').count(), 'folded: the row says None'
         page.click(ROW)
         cards = page.locator(f'{DLG} button.rx-move')
@@ -45,7 +51,7 @@ def test_remix_with_a_move(page, watch):
 
         page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')
         assert page.get_attribute(f'{DLG} button.rx-move[data-focus="move-ordered"]', 'aria-pressed') == 'true'
-        assert page.get_attribute(f'{DLG} .rx-seg button:has-text("Close")', 'aria-pressed') == 'true', 'the level stays'
+        assert page.get_attribute(f'{DLG} [data-focus="close-close"]', 'aria-pressed') == 'true', 'the level stays'
         assert 'Ordered view' in page.inner_text(ROW) and 'with Ordered view' in page.inner_text(f'{DLG} .rx-will')
         assert page.evaluate("document.activeElement.dataset.focus") == 'move-ordered', 'the focus stays on the card'
         page.click(f'{DLG} button.rx-move[data-focus="move-ordered"]')   # take it off
@@ -89,6 +95,7 @@ def test_the_new_moves_and_the_removed_ones(page, watch):
         page.evaluate("localStorage.setItem('taste-remix-moves', JSON.stringify({double: 9, counter: 1}))")
         page.keyboard.press('r')
         page.wait_for_selector(f'{DLG} button.make')
+        settled(page)
         page.click(ROW)
         cards = page.locator(f'{DLG} button.rx-move')
         assert cards.count() == len(moves)
@@ -113,6 +120,7 @@ def test_the_dissonant_figure_move(page, watch):
     page.wait_for_selector('dialog[open]')
     page.keyboard.press('r')
     page.wait_for_selector(f'{DLG} button.make')
+    settled(page)
     page.click(ROW)
     card = f'{DLG} button.rx-move[data-focus="move-dissonant"]'
     assert 'Dissonant figure' in page.inner_text(card)

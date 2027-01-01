@@ -139,6 +139,7 @@ def test_wild_in_the_window_and_reviewed_prompts(page, watch):
     """Wild, Write the prompt myself: one box per bold turn, and Make queues them."""
     open_remix(page)
     page.click(f'{DLG} [data-focus="close-wild"]')
+    page.click(f'{DLG} [data-focus="close-close"]')
     page.click(f'{DLG} [data-focus="n-2"]')
     assert will(page) == '2 images, wild: one bold turn in each image.'
     assert 'One bold turn in each image' in row(page, 'change').inner_text()
@@ -158,6 +159,57 @@ def test_wild_in_the_window_and_reviewed_prompts(page, watch):
     wait_until(lambda: any('bold turns' in t for t in queued_titles(page)), 'the wild remix to be queued')
     watch.assert_clean('Wild, own prompts')
     quiet(page)
+
+
+def test_several_levels_multiply_the_images(page, watch):
+    """Close and Wild (1 Jan 2027): the count is made for each level, in one batch; no level picked makes nothing."""
+    open_remix(page)
+    make = page.locator(f'{DLG} button.make')
+    page.click(f'{DLG} [data-focus="close-loose"]')
+    assert will(page) == '8 images, 4 close and 4 loose: a new scene and a new framing, in turn.', 'the same change is said once'
+    page.click(f'{DLG} [data-focus="close-loose"]')
+    page.click(f'{DLG} [data-focus="close-wild"]')
+    assert pressed(page, 'close-close') and pressed(page, 'close-wild') and not pressed(page, 'close-loose')
+    assert 'How many images of each' in page.inner_text(f'{DLG} #rx-lbl-n')
+    page.click(f'{DLG} [data-focus="n-2"]')
+    assert make.inner_text() == 'Make 4 images'
+    assert will(page) == '4 images. 2 close: a new scene and a new framing, in turn. 2 wild: one bold turn in each image.'
+    page.click(f'{DLG} [data-focus="close-close"]')
+    page.click(f'{DLG} [data-focus="close-wild"]')
+    assert make.is_disabled() and 'Pick how close' in page.inner_text(f'{DLG} .rx-cost')
+    page.click(f'{DLG} [data-focus="close-wild"]')
+    page.click(f'{DLG} [data-focus="close-close"]')
+    row(page, 'words').click()   # reviewed prompts: one box per kind, each with its level
+    page.check(f'{DLG} #rx-own')
+    make.click()
+    page.wait_for_selector(f'{DLG} textarea[aria-label^="Prompt: wild:"]')
+    heads = page.locator(f'{DLG} .prompt-head').all_inner_texts()
+    assert len(heads) == 4 and sum(', close:' in x for x in heads) == 2 == sum(', wild:' in x for x in heads), heads
+    assert make.inner_text() == 'Make 4 images'
+    with page.expect_request(lambda r: r.url.endswith('/api/remix')) as sent:
+        make.click()
+    asked = sent.value.post_data_json
+    assert asked['close'] == ['close', 'wild'] and asked['n'] == 2 and len(asked['prompts']) == 4, asked
+    wait_until(lambda: any('close, wild' in t for t in queued_titles(page)), 'one remix with both levels to be queued')
+    watch.assert_clean('several levels')
+    quiet(page)
+
+
+def test_several_levels_in_the_plan(monkeypatch):
+    app = script(monkeypatch, 'app')
+    src = app.source_image(B1, ASK['file'])
+    jobs, kinds, meta = app.remix_plan({**ASK, 'close': ['wild', 'close'], 'n': 3}, src)
+    assert [j['name'].split('-')[1] for j in jobs] == ['close'] * 3 + ['wild'] * 3 and len({j['name'] for j in jobs}) == 6
+    assert all(j['ref'] for j in jobs[:3]) and not any(j['ref'] for j in jobs[3:]), 'only Close sends the picture'
+    assert meta['close'] == ['close', 'wild'] and sum(k['images'] for k in kinds) == 6
+    # An edited prompt lands on its own level's image only.
+    key = next(k['key'] for k in kinds if k['level'] == 'wild')
+    again, _, _ = app.remix_plan({**ASK, 'close': ['close', 'wild'], 'n': 3, 'turns': meta['turns'], 'prompts': {key: 'my own words'}}, src)
+    assert [j['name'] for j in again if j['prompt'] == 'my own words'] == [next(j['name'] for j in jobs if j['name'].endswith(f"wild-{key.split(':')[1]}"))]
+    spec = app.spec_remix({**ASK, 'close': ['close', 'wild'], 'n': 12})
+    assert spec['n'] == 24 == len(spec['expected'])
+    one, _, m = app.remix_plan({**ASK, 'close': ['loose'], 'n': 2}, src)
+    assert m['close'] == 'loose' and one[0]['name'] == '1-subject', 'one level works as it always did'
 
 
 @pytest.mark.parametrize('width,height', [(1440, 900), (768, 1024), (390, 844)])

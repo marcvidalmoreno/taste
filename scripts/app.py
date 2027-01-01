@@ -2332,8 +2332,34 @@ def with_scene(prompt, src):
     return f'{out[:at]}Subject: {scene}. {out[at:]}'
 
 
+def remix_levels(body):
+    """How close, as a list in the window's order: body.close is one level or several ('balanced', before 1 Jan 2027, is
+    Close now)."""
+    asked = body.get('close')
+    asked = asked if isinstance(asked, list) else [asked]
+    return [c for c in REMIX_CLOSE if c in asked] or ['close']
+
+
 def remix_plan(body, src, model=None):
-    """What a Remix makes: (jobs, kinds, meta). jobs go to run_list.py as they are; kinds say which images share a
+    """(jobs, kinds, meta) of a Remix, see remix_plan_one. Several levels (1 Jan 2027): n images of each, in one batch;
+    the level is in the image names, the kinds' keys ('wild:scale') and meta['close'] (a list only then)."""
+    levels = remix_levels(body)
+    if len(levels) == 1:
+        return remix_plan_one({**body, 'close': levels[0]}, src, model)
+    jobs, kinds, meta = [], [], {}
+    sent = {k: v for k, v in (body.get('prompts') or {}).items() if isinstance(k, str)}
+    for c in levels:
+        mine = {k[len(c) + 1:]: v for k, v in sent.items() if k.startswith(f'{c}:')}
+        js, ks, m = remix_plan_one({**body, 'close': c, 'prompts': mine}, src, model)
+        for j in js:
+            jobs.append({**j, 'name': f'{len(jobs) + 1}-{c}-{j["name"].split("-", 1)[1]}'})
+        kinds += [{**k, 'key': f'{c}:{k["key"]}'} for k in ks]
+        meta = {**m, 'ref': m['ref'] or meta.get('ref', False), 'base': meta.get('base') or m['base'], 'turns': m['turns'] or meta.get('turns', [])}
+    return jobs, kinds, {**meta, 'close': levels}
+
+
+def remix_plan_one(body, src, model=None):
+    """What a Remix makes at one level: (jobs, kinds, meta). jobs go to run_list.py as they are; kinds say which images share a
     prompt (key, title), so the page can write one prompt per kind. body: {changes, palette, combine, extra, close, n,
     prompts: {kind key: prompt}, prompt (the original's, when none is on record), turns (Wild: the bold turns in the
     order a plan gave them, so edited prompts land on the same images)}."""
@@ -2349,7 +2375,7 @@ def remix_plan(body, src, model=None):
     extra = clean(body.get('extra'), 400)
     move = body.get('move') if body.get('move') in REMIX_MOVES else ''
     combine = 'together' if body.get('combine') == 'together' else 'separate'
-    close = body.get('close') if body.get('close') in REMIX_CLOSE else 'close'   # 'balanced' (before 1 Jan 2027) is Close now
+    close = body['close']
     n = int(body.get('n') or 3)
     if not 1 <= n <= 12:
         raise ApiError(400, 'how many: 1 to 12')
@@ -2413,7 +2439,7 @@ def remix_plan(body, src, model=None):
                       + (f' Style notes (follow them where the change leaves room): {notes}' if notes else ''))
         name = f'{i + 1}-{key.replace("+", "-")}'
         jobs.append({'name': name, 'prompt': prompt, 'style': style, 'mode': 'remix', 'change': f'remix: {wish}'[:400], 'ref': ref})
-        kind_info.setdefault(key, {'key': key, 'axes': axes, 'change': wish, 'prompt': prompt, 'images': 0})['images'] += 1
+        kind_info.setdefault(key, {'key': key, 'level': close, 'axes': axes, 'change': wish, 'prompt': prompt, 'images': 0})['images'] += 1
     meta = {'style': style, 'style_name': info.get('name', style), 'changes': changes, 'palette': pal, 'extra': extra,
             'move': move, 'combine': combine, 'close': close, 'ref': bool(ref), 'base': base, 'turns': turns}
     return jobs, list(kind_info.values()), meta
@@ -2510,6 +2536,7 @@ def save_picture(body):
 
 def spec_remix(body):
     """Remix of one image: {batch, file, changes, palette, combine, extra, close, n: 1-12, prompts, prompt, model}.
+    close: one level or a list of them, n images of each.
     The older dialog's body (no 'close': {prompt, change, keep, ref, n: 1-4}) is still understood."""
     src = source_image(str(body.get('batch', '')), str(body.get('file', '')))
     if 'close' not in body:
@@ -2518,7 +2545,7 @@ def spec_remix(body):
     _, batch = free_slug(f'{src.stem}-remix', flux_end(body))
     moved = REMIX_MOVES[meta['move']][0].lower() if meta['move'] else ''
     spoken = ', '.join([REMIX_WORDS.get(a, a) for a in meta['changes']] + ([moved] if moved else [])) \
-        or ('' if meta['extra'] else 'bold turns' if meta['close'] == 'wild' else 'scene, framing')
+        or ('' if meta['extra'] else ', '.join(meta['close']) if isinstance(meta['close'], list) else 'bold turns' if meta['close'] == 'wild' else 'scene, framing')
     summary = (spoken + (': ' if spoken and meta['extra'] else '') + meta['extra']).strip()
     return {'kind': 'remix', 'title': f'Remix of {src.stem}' + (f': {summary[:40]}' if summary else ''), 'batch': batch,
             'jobs': jobs, 'source': {'batch': src.parent.name, 'file': src.name}, 'change': summary,

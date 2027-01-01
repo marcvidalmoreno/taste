@@ -1,5 +1,5 @@
 // Remix (25 Nov 2026; calmer since 1 Jan 2027, UX review F-009): more images from one image, in its own style.
-// Two choices in front: how close, how many. The rest waits in four folded rows that say their current value (what
+// Two choices in front: how close (one level or several: the count is made for each), how many. The rest waits in four folded rows that say their current value (what
 // changes, move, words and ideas, made with), one open at a time; the footer says in a line what Make will do and cost.
 // Template prompts, nothing spent before Make. "Words and ideas" also holds: read and edit the prompts first (Codex
 // writes them, ~15 s each), or write them yourself. Palette and light are in Adjust (large view), not here.
@@ -85,7 +85,7 @@ export async function openRemix(src) {
   const sub = () => (styleName() ? `${styleName()} · more images from this one, in its style` : 'more images from this one');
   const subP = h('p', {}, sub());
   resetPreselect();
-  const st = { move: '', axes: [], combo: 'separate', extra: '', close: 'close', n: 4, models: [model()], touched: false, review: false, own: false,
+  const st = { move: '', axes: [], combo: 'separate', extra: '', close: ['close'], n: 4, models: [model()], touched: false, review: false, own: false,
     open: '', allIdeas: false, alw: null, step: 1, kinds: [], turns: [], prompts: {}, editing: {}, base: src.prompt || '', busy: '', sent: false };
   const u = moveUse();   // read once: the cards keep their place while the window is open
   const moveList = [...moves].sort((a, b) => (u[b.key] || 0) - (u[a.key] || 0));   // stable: the server's order breaks ties
@@ -113,6 +113,9 @@ export async function openRemix(src) {
   const needsBase = () => !src.prompt && !st.base;
   const blockedLocal = () => !src.prompt && isLocalOnly() && !st.own;
 
+  // How close: one level or several. Each makes the whole count, so a set is count × levels (per model).
+  const only = (c) => st.close.length === 1 && st.close[0] === c;
+  const perSet = () => st.n * st.close.length;
   const axes = () => Object.keys(AXES).filter((a) => st.axes.includes(a));
   const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
@@ -126,10 +129,14 @@ export async function openRemix(src) {
       pickable && stylePanel(),
       h('div', { class: 'rx-row' },
         h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
-        seg('rx-lbl-close', Object.entries(CLOSE).map(([c, [label]]) => [`close-${c}`, label, st.close === c, () => { st.close = c; }])),
-        h('p', { class: 'muted small rx-hint' }, CLOSE[st.close][1] + (st.models.includes('zimage') && st.close === 'close' ? " Z-Image can't take a picture, so its set works from the prompt only." : ''))),
+        h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label]]) => h('button', {
+          type: 'button', class: 'rx-chip', 'aria-pressed': String(st.close.includes(c)), 'data-focus': `close-${c}`,
+          onClick: () => { st.close = Object.keys(CLOSE).filter((x) => (x === c) !== st.close.includes(x)); draw(`[data-focus="close-${c}"]`); } }, label))),
+        st.close.length ? st.close.map((c) => h('p', { class: 'muted small rx-hint' }, st.close.length > 1 && h('strong', {}, `${CLOSE[c][0]}: `),
+          CLOSE[c][1] + (st.models.includes('zimage') && c === 'close' ? " Z-Image can't take a picture, so its set works from the prompt only." : '')))
+          : h('p', { class: 'muted small rx-hint' }, 'Pick one or more.')),
       h('div', { class: 'rx-row' },
-        h('span', { class: 'rx-label', id: 'rx-lbl-n' }, 'How many images'),
+        h('span', { class: 'rx-label', id: 'rx-lbl-n' }, st.close.length > 1 ? 'How many images of each' : 'How many images'),
         seg('rx-lbl-n', COUNTS.map((n) => [`n-${n}`, String(n), st.n === n, () => { st.n = n; }]))),
       blockedLocal() && h('p', { class: 'notice' }, 'This image has no prompt on record, and looking at it uses ChatGPT tokens – turn off Local only, or write the prompt yourself (Words and ideas).'),
       h('div', { class: 'rx-folds' },
@@ -164,8 +171,8 @@ export async function openRemix(src) {
     const names = axes().map((a) => AXES[a][0]);
     if (names.length > 1) return st.combo === 'together' ? 'Scene and framing, together' : 'Scene and framing, in turn';
     if (names.length) return names[0];
-    if (st.close === 'wild') return 'One bold turn in each image';
-    return idle() ? 'Scene and framing, in turn' : 'Only what you ask for';
+    if (only('wild')) return 'One bold turn in each image';
+    return (idle() ? 'Scene and framing, in turn' : 'Only what you ask for') + (st.close.includes('wild') ? '; a bold turn in Wild' : '');
   }
 
   function changePanel() {
@@ -181,8 +188,9 @@ export async function openRemix(src) {
         ? (st.combo === 'together' ? 'Further from the original, and harder to tell which change did what.'
           : st.n === 1 ? 'One image: only the scene changes.' : 'You see what each change does.')
         : st.axes.length ? 'Pick both to combine them.'
-          : st.close === 'wild' ? 'Pick none and the scene stays: the bold turn is the change.'
+          : only('wild') ? 'Pick none and the scene stays: the bold turn is the change.'
             : idle() ? 'Pick none and each image changes one thing: the scene, then the framing.' : 'Pick none and only your move or your words change the image.',
+      !st.axes.length && st.close.length > 1 && st.close.includes('wild') ? ' In Wild, the bold turn is the change.' : '',
       ' For colours and light, use Adjust in the large view.'),
     ];
   }
@@ -243,7 +251,7 @@ export async function openRemix(src) {
         type: 'button', class: 'rx-chip', 'aria-pressed': String(st.models.includes(m)), 'data-focus': `model-${m}`,
         onClick: () => { st.models = keys().filter((x) => (x === m ? !st.models.includes(m) : st.models.includes(x))); st.touched = true; if (st.models.length === 1) setModel(st.models[0]); draw(`[data-focus="model-${m}"]`); } },
       MODELS[m].badge, h('small', {}, NOTE[m])))),
-      h('p', { class: 'muted small rx-hint' }, st.models.length > 1 ? `Each model makes the same ${plural(st.n, 'image')}, in its own batch, so you can compare them.`
+      h('p', { class: 'muted small rx-hint' }, st.models.length > 1 ? `Each model makes the same ${plural(perSet(), 'image')}, in its own batch, so you can compare them.`
         : 'Pick more than one to compare: each makes the same set.', isLocalOnly() ? ' Local only is on: only the models on this laptop.' : ''),
       st.models.length > 1 && st.alw && !st.alw.error && h('div', { class: 'rx-costs small' }, st.models.map((m) => { const [what, more] = costOf(m); return h('p', {}, h('strong', {}, `${MODELS[m].badge}: `), what, h('span', { class: 'muted' }, more)); })),
     ];
@@ -251,17 +259,25 @@ export async function openRemix(src) {
 
   // ------------------------------------------------------------ the footer: what Make does, what it costs, Make
   function willText() {
-    const k = st.models.length;
+    const k = st.models.length, levels = st.close.map((c) => [CLOSE[c][0].toLowerCase(), willChange(c)]);
+    if (!levels.length) return 'Nothing to make yet.';
+    const total = `${plural(perSet() * Math.max(1, k), 'image')}${k > 1 ? ` (${perSet()} from each of ${k} models)` : ''}`;
+    const same = levels.every(([, what]) => what === levels[0][1]);
+    return (levels.length === 1 ? `${total}, ${levels[0][0]}: ${levels[0][1]}.`
+      : same ? `${total}, ${levels.map(([name]) => `${st.n} ${name}`).join(' and ')}: ${levels[0][1]}.`
+        : `${total}. ${levels.map(([name, what]) => `${st.n} ${name}: ${what}.`).join(' ')}`)
+      + (!src.prompt && !st.own && !st.base ? ' Codex looks at the picture first (about 30 s).' : '');
+  }
+
+  function willChange(level) {   // what the images of one level change
     const names = axes().map((a) => AXES[a][1]);
     const extra = st.extra.trim();
     const withs = [moveOf()?.name, extra && `“${short(extra, 60)}”`].filter(Boolean).join(' and ');
-    const turn = st.close === 'wild';
+    const turn = level === 'wild';
     if (!names.length && !withs && !turn) names.push(...Object.values(AXES).map((x) => x[1]));
     const together = st.combo === 'together' && st.axes.length > 1;
     const change = names.length < 2 ? names[0] || '' : together ? names.join(' and ') + (st.n > 1 ? ' in every image' : '') : st.n === 1 ? names[0] : `${names.join(' and ')}, in turn`;
-    const what = [change, withs && `with ${withs}`, turn && (st.n > 1 ? 'one bold turn in each image' : 'one bold turn')].filter(Boolean).join(', ');
-    return `${plural(st.n * Math.max(1, k), 'image')}${k > 1 ? ` (${st.n} from each of ${k} models)` : ''}, ${CLOSE[st.close][0].toLowerCase()}: ${what}.`
-      + (!src.prompt && !st.own && !st.base ? ' Codex looks at the picture first (about 30 s).' : '');
+    return [change, withs && `with ${withs}`, turn && (st.n > 1 ? 'one bold turn in each image' : 'one bold turn')].filter(Boolean).join(', ');
   }
 
   function drawFootOne() {
@@ -270,7 +286,7 @@ export async function openRemix(src) {
     if (will.textContent !== text) will.textContent = text;
     const run = !st.review && !st.own && !blocked && !st.busy && runNowButton(() => make(true));
     const btn = h('button', { class: 'make', type: 'button', disabled: !!blocked || !!st.busy, title: blocked || 'Ctrl + Enter', 'aria-keyshortcuts': 'Control+Enter', 'aria-busy': st.busy ? 'true' : 'false', onClick: () => make() },
-      st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(st.n * st.models.length, 'image')}`));
+      st.busy || (st.review ? 'Write the prompts' : st.own ? 'Next: write the prompt' : `Make ${plural(perSet() * st.models.length, 'image')}`));
     const row = h('div', { class: 'rx-btns' }, run, btn);   // h() skips false / null; the DOM's own replaceChildren prints them
     if (will.isConnected) {   // the summary stays in place, so a screen reader hears it only when it changes
       will.nextElementSibling.replaceWith(costBox(blocked));
@@ -280,6 +296,7 @@ export async function openRemix(src) {
 
   function blocker() {
     const a = st.alw;
+    if (!st.close.length) return 'Pick how close to the original.';
     if (!st.models.length) return 'Pick at least one model.';
     if (blockedLocal()) return LOCAL_NOTE;
     if (st.models.includes('cloudflare') && a && !a.error && !a.cloudflare?.connected) return 'Connect Cloudflare first (New run, Made with: FLUX).';
@@ -306,7 +323,7 @@ export async function openRemix(src) {
 
   // ------------------------------------------------------------ cost: one calm line; the meters only when they matter
   function costOf(m) {   // [what it takes, the rest in grey]
-    const a = st.alw, n = st.n;
+    const a = st.alw, n = perSet();
     if (m === 'codex') {
       const [low, high] = a.remix_cost?.five || [COST.fiveLow, COST.fiveHigh];   // remixes may use their own model
       return [`≈ ${(n * low).toFixed(1)}–${(n * high).toFixed(1)} % of the five-hour window`, ` · about ${n * COST.minutes} min`];
@@ -318,7 +335,7 @@ export async function openRemix(src) {
   // The five-hour window once it is over 70 % used: {now, add}, else null.
   function tight() {
     const a = st.alw, five = a?.now?.five_hour;
-    return !a || a.error || !st.models.includes('codex') || five == null || five < 70 ? null : { now: five, add: st.n * (a.remix_cost?.five?.[1] ?? COST.fiveHigh) };
+    return !a || a.error || !st.models.includes('codex') || five == null || five < 70 ? null : { now: five, add: perSet() * (a.remix_cost?.five?.[1] ?? COST.fiveHigh) };
   }
 
   function costBox(blocked = blocker()) {
@@ -329,7 +346,7 @@ export async function openRemix(src) {
     if (a.error) return box(allowanceUnknown(a.error));
     const many = st.models.length > 1, gpt = st.models.includes('codex');
     const [what, more] = costOf(gpt ? 'codex' : st.models[0]);
-    const wait = imageWarning(a.image_day, gpt ? st.n : 0);   // the daily image limit (28 Dec 2026)
+    const wait = imageWarning(a.image_day, gpt ? perSet() : 0);   // the daily image limit (28 Dec 2026)
     const w = tight();
     return box(h('p', {}, !many ? [what, more] : gpt ? `${what} for ${MODELS.codex.badge}, the rest free` : 'Free, no tokens'),
       wait && h('p', { class: 'over image-note' }, wait),
@@ -339,13 +356,13 @@ export async function openRemix(src) {
 
   function windowMeters() {
     const w = tight(), a = st.alw;
-    return w && h('div', { class: 'meters' }, meter('Five-hour window', w.now, w.add), meter('This week', a.now.weekly, st.n * (a.remix_cost?.week ?? a.week_per_image ?? 0.1)),
+    return w && h('div', { class: 'meters' }, meter('Five-hour window', w.now, w.add), meter('This week', a.now.weekly, perSet() * (a.remix_cost?.week ?? a.week_per_image ?? 0.1)),
       h('p', { class: 'small muted' }, 'Shown because the window is over 70 % used.'));
   }
 
   // ------------------------------------------------------------ making it
   const request = (extra = {}) => ({ batch: src.batch, file: src.file, style: src.style || '', changes: axes(),
-    combine: st.combo, extra: st.extra.trim(), move: st.move, close: st.close, n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
+    combine: st.combo, extra: st.extra.trim(), move: st.move, close: st.close.length > 1 ? st.close : st.close[0], n: st.n, prompt: st.base || '', models: st.models, model: st.models[0], ...extra });
 
   const timed = async (label, work) => {   // a slow step (Codex reads the image, writes a prompt): the button counts the seconds
     const t0 = Date.now();
@@ -383,7 +400,7 @@ export async function openRemix(src) {
     dlg.close();
     const k = st.models.length;
     toast(now ? `Remix of ${src.label} runs next. The run going finishes the image it is on, then goes on after it.` : k > 1 ? `${plural(k, 'set')} of remixes of ${src.label} queued, one per model`
-      : res.position <= 1 ? `Remixing ${src.label}: ${plural(st.n, 'image')}` : `Remix of ${src.label} queued, number ${res.position}`);
+      : res.position <= 1 ? `Remixing ${src.label}: ${plural(perSet(), 'image')}` : `Remix of ${src.label} queued, number ${res.position}`);
   }
 
   // ------------------------------------------------------------ read and edit the prompts first
@@ -399,7 +416,7 @@ export async function openRemix(src) {
       const who = isLocalOnly() ? 'The local model' : 'Codex';
       await timed(`${who} is writing the prompts`, async () => {
         for (const k of st.kinds) {
-          const keep = k.axes.length && st.close !== 'wild' ? KEEPABLE.filter((a) => !k.axes.includes(a)) : [];
+          const keep = k.axes.length && k.level !== 'wild' ? KEEPABLE.filter((a) => !k.axes.includes(a)) : [];
           const r = await api('text/rewrite', { method: 'POST', body: { prompt: st.base, batch: src.batch, file: src.file, style: src.style, change: k.change, keep } });
           st.prompts[k.key] = r.prompt;
         }
@@ -419,13 +436,13 @@ export async function openRemix(src) {
         const area = st.editing[k.key] || !st.base;
         return h('div', { class: 'rx-row' },
           h('div', { class: 'prompt-head' },
-            h('span', {}, `${plural(k.images, 'image')}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a][0]).join(' + ') : st.close === 'wild' ? 'a bold turn' : 'your words'),
+            h('span', {}, `${plural(k.images, 'image')}${st.close.length > 1 ? `, ${CLOSE[k.level][0].toLowerCase()}` : ''}: `, h('strong', {}, k.axes.length ? k.axes.map((a) => AXES[a][0]).join(' + ') : k.level === 'wild' ? 'a bold turn' : 'your words'),
               h('span', { class: 'muted' }, ` · ${k.change.slice(0, 90)}${k.change.length > 90 ? '…' : ''}`)),
             st.base && h('button', { class: 'ghost small', type: 'button', onClick: () => { st.editing[k.key] = !st.editing[k.key]; drawPrompts(); } }, area ? 'Show the changes' : 'Edit')),
           area ? h('textarea', { rows: 6, maxlength: 4000, 'aria-label': `Prompt: ${k.key}`, onInput: (e) => { st.prompts[k.key] = e.target.value; } }, st.prompts[k.key])
             : h('div', { class: 'diff prompt', 'aria-label': 'Changes against the original prompt' }, wordDiff(st.base, st.prompts[k.key])));
       }));
-    const total = st.n * st.models.length;
+    const total = perSet() * st.models.length;
     const sendEdited = async (now) => {
       try { await send(Object.fromEntries(Object.entries(st.prompts).filter(([, v]) => v.trim())), now); } catch (err) { showError(err); }
     };
