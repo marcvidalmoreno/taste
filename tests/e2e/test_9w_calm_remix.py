@@ -59,6 +59,18 @@ def test_remix_opens_calm(page, watch):
     watch.assert_clean('the calm Remix')
 
 
+def test_each_level_has_a_tooltip(page, watch):
+    """Rest on Close, Loose or Wild: what the model works from, before picking. A click closes it, though it redraws the button."""
+    open_remix(page)
+    for key, text in (('close', 'small change'), ('loose', 'fresh version'), ('wild', 'bold turn')):
+        page.hover(f'{DLG} [data-focus="close-{key}"]')
+        page.wait_for_function("(t) => document.querySelector('#tooltip.on .tip-text')?.textContent.includes(t)", arg=text)
+    page.click(f'{DLG} [data-focus="close-wild"]')
+    page.wait_for_timeout(900)
+    assert pressed(page, 'close-wild') and not page.locator('#tooltip.on').count(), 'quiet after the click'
+    watch.assert_clean('level tooltips')
+
+
 def test_scene_and_framing_combine(page, watch):
     open_remix(page)
     row(page, 'change').click()

@@ -106,6 +106,10 @@ document.addEventListener('pointerover', (e) => {
   const moved = e.clientX !== at.x || e.clientY !== at.y;
   at = { x: e.clientX, y: e.clientY };
   const el = hinted(e.target);
+  if (!moved && dismissed && !dismissed.isConnected) {   // the click redrew the button under a still mouse: stay quiet on the new one
+    if (!el) return;                                     // the browser may report what is behind it first
+    dismissed = el;
+  }
   if (dismissed && el !== dismissed) dismissed = null;
   if (!el && cur?.by === 'focus') return;      // a page sliding under a still mouse doesn't close a keyboard hint
   if (el && el !== cur?.el && !moved && isBig(el)) return drop();   // stepping through images with the keys: the mouse is not asking

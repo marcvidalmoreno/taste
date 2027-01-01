@@ -26,10 +26,11 @@ const IDEAS = [...new Set([
   'paper texture', 'less glossy', 'softer edges', 'sharper detail', 'long exposure',
 ])];
 const IDEAS_SHOWN = 12;
+// Name, the line under the buttons once picked, and the button's tooltip: what the model works from and when to pick it.
 const CLOSE = {
-  close: ['Close', 'Your picture, changed only where you ask.'],
-  loose: ['Loose', 'The same scene, drawn again.'],
-  wild: ['Wild', 'The same scene and style, with one bold turn in each image. Expect misses and a few surprises.'],
+  close: ['Close', 'Your picture, changed only where you ask.', 'The model sees your picture. Best for a small change.'],
+  loose: ['Loose', 'The same scene, drawn again.', 'The model gets the prompt, not your picture. Best for a fresh version of the same scene.'],
+  wild: ['Wild', 'The same scene and style, with one bold turn in each image. Expect misses and a few surprises.', 'The model gets the prompt, not your picture, plus one bold turn per image. Best for new ideas.'],
 };
 const COUNTS = [1, 2, 3, 4, 6, 8, 12];
 const NOTE = { codex: 'best, uses tokens', cloudflare: 'free, daily limit', klein: 'free, laptop', zimage: 'free, laptop', playground: 'free, laptop',
@@ -127,8 +128,8 @@ export async function openRemix(src) {
       pickable && stylePanel(),
       h('div', { class: 'rx-row' },
         h('span', { class: 'rx-label', id: 'rx-lbl-close' }, 'How close to the original'),
-        h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label]]) => h('button', {
-          type: 'button', class: 'rx-chip', 'aria-pressed': String(st.close.includes(c)), 'data-focus': `close-${c}`,
+        h('div', { class: 'rx-chips', role: 'group', 'aria-labelledby': 'rx-lbl-close' }, Object.entries(CLOSE).map(([c, [label, , tip]]) => h('button', {
+          type: 'button', class: 'rx-chip', title: tip, 'aria-pressed': String(st.close.includes(c)), 'data-focus': `close-${c}`,
           onClick: () => { st.close = Object.keys(CLOSE).filter((x) => (x === c) !== st.close.includes(x)); draw(`[data-focus="close-${c}"]`); } }, label))),
         st.close.length ? st.close.map((c) => h('p', { class: 'muted small rx-hint' }, st.close.length > 1 && h('strong', {}, `${CLOSE[c][0]}: `),
           CLOSE[c][1] + (st.models.includes('zimage') && c === 'close' ? " Z-Image can't take a picture, so its set works from the prompt only." : '')))
