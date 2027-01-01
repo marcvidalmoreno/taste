@@ -4,9 +4,11 @@
 //   One image and Palette only were removed (21 Dec 2026): a batch of one style covers them.
 //   Experimental (23 Nov 2026): a batch switch for bolder subjects, new palettes and a wildcard on all but the first image
 // The form survives leaving the page (sessionStorage), so a look at another batch never loses a half-made run.
-// Nothing spends until "Start": the preview prints the exact prompts for free, the cost is always in view.
+// Nothing spends until "Start": the preview prints the exact prompts for free.
+//   Simpler (1 Jan 2027, Marc): what is rarely changed (subjects, options, model) is a closed row that says its value, as in
+//   Remix; "This run" says how many, how long and whether a limit is near; Start is always inside the window.
 import { api, styles, refreshStyles } from './api.js';
-import { allowance, costBlock, MODELS, model, models, isLocalOnly, resetPreselect, routeBlocker } from './cost.js';
+import { allowance, limitsBlock, minutesText, modelPicker, runMinutes, MODELS, model, models, isLocalOnly, preselect, resetPreselect, routeBlocker } from './cost.js';
 import { job, enqueueRun, onJob } from './job.js';
 import { h, plural, toast, showError } from './ui.js';
 import { matchesStyle, sortControl, sortStyles, styleChip } from './stylepicker.js';
@@ -44,20 +46,19 @@ export async function renderNewRun(el, query) {
     save();
   }
   other = false;
+  open = openStyle = '';
   document.title = 'New run · taste';
   resetPreselect();
   kept = await api('kept').then((d) => d.counts).catch(() => ({}));
   draw();
-  allowance().then((a) => { alw = a; }).catch((e) => { alw = { error: e.message }; }).finally(drawSummary);
+  allowance().then((a) => { alw = a; }).catch((e) => { alw = { error: e.message }; }).finally(() => { drawForm(); drawSummary(); });   // a style's default model is known now
   unsub?.();
   unsub = onJob(() => { if (!view.isConnected || !view.querySelector('.newrun')) { unsub?.(); unsub = null; return; } drawStart(); });
 }
 
 const save = () => sessionStorage.setItem(KEY, JSON.stringify(state));
 const total = () => state.styles.length * state.n;   // per model
-// Several models (26 Nov 2026): the same run once per model, each its own batch.
-const many = () => models().length;
-const modelsLine = () => (many() > 1 ? ` Made with ${many()} models: ${models().map((m) => MODELS[m].badge).join(', ')}, one batch each (${plural(total() * many(), 'image')} in all).` : '');
+const many = () => models().length;   // several models (26 Nov 2026): the same run once per model, each its own batch
 const lines = (s) => (state.subjects[s] || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
 // ---------------------------------------------------------------- layout
@@ -68,9 +69,7 @@ function draw() {
   form = h('div', { class: 'newrun-form' });
   summary = h('aside', { class: 'newrun-summary', 'aria-label': 'This run' });
   view.replaceChildren(h('div', { class: 'newrun' },
-    h('header', { class: 'grid-head' },
-      h('hgroup', {}, h('h1', {}, 'New run'),
-        h('p', {}, 'Runs wait in a queue and go one at a time. Nothing is spent until you press Start.'))),
+    h('header', { class: 'grid-head' }, h('h1', {}, 'New run')),
     h('div', { class: 'newrun-cols' }, form, summary)));
   drawForm();
   drawSummary();
@@ -97,22 +96,75 @@ function selectorOf(el) {
   return null;
 }
 
-// ---------------------------------------------------------------- examples
+// ---------------------------------------------------------------- closed rows (Remix's pattern)
 
-// Shown only when one of the styles has examples (the images rated Up).
-function keptTick(keys) {
-  const withKept = keys.filter((k) => kept[k]);
-  if (!withKept.length) return null;
-  const list = withKept.map((k) => `${all[k].name} (${kept[k]})`).join(', ');
-  return h('label', { class: 'nr-block nr-check kept-tick' },
-    h('input', { type: 'checkbox', checked: state.useKept, 'data-focus': 'use-kept', onChange: (e) => { state.useKept = e.target.checked; save(); } }),
-    h('span', {}, `Send my examples along as references: ${list}. `,
-      h('small', { class: 'muted' }, 'The images you rated Up: up to 2 go with each new one, taking turns. No extra images are spent; the result stays closer to the examples.')));
+let open = '';        // the open row: one at a time
+let openStyle = '';   // the style open inside Subjects, when several are picked
+
+// A row's name and its value now. An open row leaves its value out: the panel under it says the same.
+function fold(key, name, value, on, toggle, panel) {
+  return h('div', { class: 'rx-fold' },
+    h('button', { type: 'button', class: 'rx-fold-head', 'aria-expanded': String(on), 'aria-controls': on ? `nr-p-${key}` : null, 'data-focus': `row-${key}`,
+      onClick: () => { toggle(); drawForm(`[data-focus="row-${key}"]`); if (!on) typeIn(key); form.querySelector(`#nr-p-${CSS.escape(key)}`)?.parentElement.scrollIntoView({ block: 'nearest' }); } },
+    h('span', { class: 'rx-fold-name' }, name), h('span', { class: 'rx-fold-value', 'data-value': key }, on ? '' : value), h('span', { class: 'rx-fold-mark', 'aria-hidden': 'true' })),
+    on && h('div', { class: 'rx-fold-body', id: `nr-p-${key}` }, panel()));
+}
+// A row that holds one subjects field opens ready to type, as Words does in Remix.
+function typeIn(key) {
+  const field = form.querySelector(`#nr-p-${CSS.escape(key)} > .subject-card textarea`);
+  field?.focus();
+  field?.setSelectionRange(field.value.length, field.value.length);
+}
+const row = (key, name, value, panel) => fold(key, name, value(), open === key, () => { open = open === key ? '' : key; }, panel);
+
+const writer = () => (isLocalOnly() ? 'The local model' : 'Codex');
+function subjectsValue() {
+  if (!state.styles.length) return 'Pick a style first';
+  const mine = state.styles.reduce((sum, k) => sum + Math.min(state.n, lines(k).length), 0), left = total() - mine;
+  const hint = state.styles.some((k) => state.hints[k]?.trim() && lines(k).length < state.n) ? ', with your direction' : '';
+  return !mine ? `${writer()} writes them${hint}` : !left ? `All ${mine} written` : `${mine} written, ${writer()} adds ${left}${hint}`;
+}
+const wildOn = () => state.n > 1 && (state.experimental || state.wildcards);
+const withKept = () => state.styles.some((k) => kept[k]);
+const optionsValue = () => [wildOn() ? 'Wildcard' : 'No wildcard', withKept() && (state.useKept ? 'your examples go along' : 'without your examples'), state.name.trim() && `“${state.name.trim()}”`].filter(Boolean).join(', ');
+const modelValue = () => models().map((m) => MODELS[m].badge).join(', ');
+
+// The values follow what is typed without redrawing the form, so the cursor stays put.
+function updateValues() {
+  for (const [key, value] of [['subjects', subjectsValue], ['options', optionsValue], ['model', modelValue]]) {
+    const el = form?.querySelector(`[data-value="${key}"]`);
+    if (el) el.textContent = open === key ? '' : value();
+  }
+}
+
+function subjectsPanel() {
+  if (!state.styles.length) return h('p', { class: 'muted small' }, 'Pick a style first.');
+  if (state.styles.length === 1) return subjectCard(state.styles[0]);
+  return h('div', { class: 'nr-styles' }, state.styles.map((k) => fold(`style-${k}`, all[k].name, countText(k), openStyle === k,
+    () => { openStyle = openStyle === k ? '' : k; }, () => subjectCard(k))));
+}
+
+function optionsPanel() {
+  return [
+    h('label', { class: 'nr-check' },
+      h('input', { type: 'checkbox', checked: state.experimental || state.wildcards, disabled: state.n < 2 || state.experimental, 'data-focus': 'wild',
+        onChange: (e) => { state.wildcards = e.target.checked; save(); } }),
+      h('span', {}, 'Wildcard ', h('span', { class: 'muted' }, state.experimental ? '· on for every image after the first (Experimental)'
+        : `· the last image of each style pushes one thing to an extreme (${state.ratio === 'teams' ? 'light, mood or palette' : 'light, framing, palette, scale, detail or mood'})`))),
+    // Only when one of the styles has examples (the images rated Up).
+    withKept() && h('label', { class: 'nr-check kept-tick' },
+      h('input', { type: 'checkbox', checked: state.useKept, 'data-focus': 'use-kept', onChange: (e) => { state.useKept = e.target.checked; save(); } }),
+      h('span', {}, 'Send my examples along ', h('span', { class: 'muted' }, '· up to 2 images you rated Up go with each new one, so it stays closer to them'))),
+    h('label', { class: 'nr-name' }, h('span', { class: 'nr-label' }, 'Batch name (optional)'),
+      h('input', { type: 'text', value: state.name, maxlength: 60, placeholder: state.styles.slice(0, 2).join('-') || 'e.g. winter-test',
+        'data-focus': 'name', onInput: (e) => { state.name = e.target.value; save(); } })),
+  ];
 }
 
 // ---------------------------------------------------------------- batch
 
 function batchForm() {
+  preselect(runStyle(), true);
   const keys = sortStyles(Object.keys(all), all);
   const shown = keys.filter((k) => matchesStyle(all, k, filter));
   return [
@@ -120,8 +172,8 @@ function batchForm() {
     h('label', { class: 'nr-block nr-check nr-exp' + (state.experimental ? ' on' : '') },
       h('input', { type: 'checkbox', role: 'switch', checked: state.experimental, 'data-focus': 'exp',
         onChange: (e) => { state.experimental = e.target.checked; save(); drawForm(); drawSummary(); } }),
-      h('span', {}, h('strong', {}, 'Experimental'), ' · try things the style has not done yet. ',
-        h('small', { class: 'muted' }, 'Codex writes bolder subjects, each image gets a new palette, your ratings do not steer the picks, and every image after the first pushes one thing to an extreme.'))),
+      h('span', {}, h('strong', {}, 'Experimental'), ' · try things the style has not done yet',
+        state.experimental && h('small', { class: 'muted' }, 'Codex writes bolder subjects, each image gets a new palette, your ratings do not steer the picks, and every image after the first pushes one thing to an extreme.'))),
 
     h('fieldset', { class: 'nr-block' },
       h('legend', {}, 'Styles ', h('span', { class: 'muted' }, state.styles.length ? `· ${state.styles.length} picked` : '· pick one or more')),
@@ -143,26 +195,12 @@ function batchForm() {
       h('legend', {}, 'Images'),
       h('div', { class: 'nr-grid' },
         h('div', {}, h('span', { class: 'nr-label' }, 'Per style'), countSeg()),
-        h('div', {}, h('span', { class: 'nr-label' }, 'Shape'), ratioSeg(state.ratio, RATIOS, (v) => { state.ratio = v; }, 'ratio'))),
-      h('p', { class: 'muted small' }, RATIO_HINT[state.ratio]),
-      h('label', { class: 'nr-check' },
-        h('input', { type: 'checkbox', checked: state.experimental || state.wildcards, disabled: state.n < 2 || state.experimental, 'data-focus': 'wild',
-          onChange: (e) => { state.wildcards = e.target.checked; save(); } }),
-        h('span', {}, state.experimental ? 'Wildcards: on for every image after the first (Experimental)'
-          : `Wildcard: the last image of each style pushes one thing to an extreme (${state.ratio === 'teams' ? 'light, mood or palette' : 'light, framing, palette, scale, detail or mood'})`))),
+        h('div', {}, h('span', { class: 'nr-label' }, 'Shape'), ratioSeg(state.ratio, RATIOS, (v) => { state.ratio = v; }, 'ratio')))),
 
-    keptTick(state.styles),
-    h('fieldset', { class: 'nr-block' },
-      h('legend', {}, 'Subjects'),
-      state.styles.length
-        ? [h('p', { class: 'muted small' }, 'One subject per line. Lines you leave empty are written by Codex when the run starts (about 15 s per style), avoiding subjects used before.'),
-           state.styles.map(subjectCard)]
-        : h('p', { class: 'muted small' }, 'Pick a style first.')),
-
-    h('label', { class: 'nr-block nr-name' }, h('span', { class: 'nr-label' }, 'Name (optional)'),
-      h('input', { type: 'text', value: state.name, maxlength: 60, placeholder: state.styles.slice(0, 2).join('-') || 'e.g. winter-test',
-        'data-focus': 'name', onInput: (e) => { state.name = e.target.value; save(); } }),
-      h('small', { class: 'muted' }, 'Becomes the folder name, after the date.')),
+    h('div', { class: 'nr-block rx-folds' },
+      row('subjects', 'Subjects', subjectsValue, subjectsPanel),
+      row('options', 'Options', optionsValue, optionsPanel),
+      row('model', 'Made with', modelValue, () => modelPicker(() => { drawForm(); drawSummary(); }, runStyle()))),
   ];
 }
 
@@ -173,19 +211,18 @@ function toggleStyle(k) {
   drawSummary();
 }
 
+const countText = (k) => {
+  const have = lines(k).length, left = Math.max(0, state.n - have);
+  return !have ? `${writer()} writes ${state.n}` : have > state.n ? `${have} written, the first ${state.n} are used`
+    : left ? `${have} of ${state.n} written, ${writer()} adds ${left}` : `${state.n} of ${state.n} written`;
+};
+
 function subjectCard(k) {
   const s = all[k];
-  const have = lines(k).length;
-  const left = Math.max(0, state.n - have);
+  const left = Math.max(0, state.n - lines(k).length);
   const busy = writing[k];
   return h('section', { class: 'subject-card' },
-    h('header', {},
-      h('strong', {}, s.name),
-      h('span', { class: 'swatches', 'aria-hidden': 'true' }, (s.palette || []).slice(0, 5).map((c) => h('i', { style: { background: c } }))),
-      h('span', { class: 'muted small count-note' },
-        have > state.n ? `${have} written, the first ${state.n} are used`
-          : left ? `${have} of ${state.n} written · ${left} by Codex at start` : `${state.n} of ${state.n} written`),
-      h('button', { class: 'ghost small', 'aria-label': `Remove ${s.name}`, onClick: () => toggleStyle(k) }, 'Remove')),
+    h('p', { class: 'muted small' }, 'One subject per line. ', h('span', { class: 'count-note' }, countText(k)), '.'),
     h('textarea', { rows: Math.max(2, Math.min(8, state.n)), 'data-focus': 'subjects-' + k, 'aria-label': `Subjects for ${s.name}`,
       placeholder: (s.subjects || []).slice(0, 2).map((x) => `e.g. ${x}`).join('\n'),
       onInput: (e) => { state.subjects[k] = e.target.value; save(); updateCount(e.target, k); drawSummary(); } },
@@ -203,11 +240,11 @@ function subjectCard(k) {
 }
 
 function updateCount(textarea, k) {
-  const have = lines(k).length, left = Math.max(0, state.n - have);
-  const note = textarea.closest('.subject-card').querySelector('.count-note');
-  note.textContent = have > state.n ? `${have} written, the first ${state.n} are used`
-    : left ? `${have} of ${state.n} written · ${left} by Codex at start` : `${state.n} of ${state.n} written`;
-  const btns = textarea.closest('.subject-card').querySelectorAll('.nr-row button');
+  if (!textarea) return;   // its row is closed
+  const left = Math.max(0, state.n - lines(k).length);
+  const card = textarea.closest('.subject-card');
+  card.querySelector('.count-note').textContent = countText(k);
+  const btns = card.querySelectorAll('.nr-row button');
   if (!writing[k]) { btns[0].disabled = !left; btns[0].textContent = left ? `Write ${left} now` : 'All written'; }
   btns[1].disabled = !left;
 }
@@ -269,15 +306,20 @@ function countSeg() {
 function follow(n) {
   state.n = n;
   save();
-  for (const k of state.styles) updateCount(form.querySelector(`[data-focus="${CSS.escape('subjects-' + k)}"]`), k);
-  form.querySelector('[data-focus="wild"]').disabled = n < 2 || state.experimental;
+  for (const k of state.styles) {
+    updateCount(form.querySelector(`[data-focus="${CSS.escape('subjects-' + k)}"]`), k);
+    const closed = openStyle !== k && form.querySelector(`[data-value="${CSS.escape('style-' + k)}"]`);
+    if (closed) closed.textContent = countText(k);
+  }
+  const wild = form.querySelector('[data-focus="wild"]');
+  if (wild) wild.disabled = n < 2 || state.experimental;
   drawSummary();
 }
 
 function ratioSeg(value, options, set, id) {
   return h('div', { class: 'rseg', role: 'group', 'aria-label': 'Shape' },
     Object.entries(options).map(([k, label]) => h('button', {
-      type: 'button', class: 'rseg-btn', 'aria-pressed': String(value === k), 'data-focus': `${id}-${k}`,
+      type: 'button', class: 'rseg-btn', 'aria-pressed': String(value === k), 'data-focus': `${id}-${k}`, title: RATIO_HINT[k],
       onClick: () => { set(k); save(); drawForm(`[data-focus="${id}-${k}"]`); drawSummary(); } }, label)));
 }
 
@@ -285,25 +327,23 @@ function ratioSeg(value, options, set, id) {
 
 function drawSummary() {
   if (!summary) return;
-  const n = total();
-  const codexStyles = state.styles.filter((k) => lines(k).length < state.n).length;
-  previewBtn = h('button', { class: 'secondary outline', onClick: preview, disabled: !state.styles.length,
+  preselect(runStyle(), true);
+  updateValues();
+  const n = total(), k = state.styles.length;
+  const toWrite = state.styles.filter((s) => lines(s).length < state.n).length;   // Codex writes these first: about 15 s each
+  previewBtn = h('button', { class: 'ghost small', onClick: preview, disabled: !k,
     title: 'The exact prompts, printed without running Codex' }, 'Preview the prompts (free)');
-  startBtn = h('button', { class: 'start', onClick: () => start() });
+  startBtn = h('button', { class: 'start', 'aria-keyshortcuts': 'Control+Enter', onClick: () => start() });
   // Run now (20 Dec 2026): only while something runs or waits; it goes first, the run going steps aside after its image.
   nowBtn = h('button', { class: 'secondary outline run-now', onClick: () => start(true), hidden: true,
     title: 'First in the queue: the run going finishes the image it is on, waits, and goes on by itself after this one' }, 'Run now');
   summary.replaceChildren(
-    h('h2', {}, 'This run'),
-    h('p', { class: 'small' }, state.styles.length
-      ? `${state.experimental ? 'Experimental: ' : ''}${plural(state.styles.length, 'style')} × ${state.n} = ${plural(n, 'image')}, ${state.ratio === 'teams' ? 'Teams backgrounds' : `${RATIOS[state.ratio].toLowerCase()} shapes`}${state.experimental ? ', new palettes, bolder subjects' : state.wildcards && state.n > 1 ? ', one wildcard each' : ''}.`
-      : 'Pick at least one style.', state.styles.length ? modelsLine() : ''),
-    costBlock(alw, n, { onRoute: drawSummary, style: runStyle(), multi: true,
-      extra: codexStyles ? (isLocalOnly() ? `The local model writes the missing subjects first: about 20 s for each of ${plural(codexStyles, 'style')}, no tokens.`
-        : `Codex writes the missing subjects first: about 15 s for each of ${plural(codexStyles, 'style')}.`) : '' }),
-    h('p', { class: 'muted small' }, `The images show up in Batches${many() > 1 ? ', one batch per model' : ''}. You get a message here, and on your desktop if you allow it, when they are ready.`),
-    h('div', { class: 'nr-actions' }, startBtn, nowBtn, previewBtn),
-    h('p', { class: 'muted small keys' }, h('kbd', {}, 'Ctrl'), ' + ', h('kbd', {}, 'Enter'), ' starts'));
+    h('div', { class: 'nr-sum' },
+      h('h2', {}, k ? plural(n * many(), 'image') : 'No style picked yet',
+        k > 0 && h('span', { class: 'nr-time' }, ` · about ${minutesText(runMinutes(alw, n, models(), toWrite * (isLocalOnly() ? 20 : 15)))}`)),
+      k > 0 && h('p', { class: 'muted small nr-math' }, `${plural(k, 'style')} × ${state.n}${many() > 1 ? ` × ${many()} models` : ''}`),
+      limitsBlock(alw, n, () => { drawForm(); drawSummary(); })),
+    h('div', { class: 'nr-actions' }, startBtn, nowBtn, previewBtn));
   drawStart();
 }
 
@@ -325,7 +365,7 @@ function drawStart() {
   startBtn.disabled = !!why || startBtn.getAttribute('aria-busy') === 'true';
   nowBtn.hidden = !busy || !!why;
   nowBtn.disabled = startBtn.disabled;
-  startBtn.title = why;
+  startBtn.title = why || 'Ctrl + Enter';
   startBtn.textContent = why ? why
     : alw?.dry_run ? `Dry run: ${plural(n, 'image')}, nothing spent`
     : busy ? `Add to queue · ${plural(n, 'image')}` : `Start${state.experimental ? ' experimental' : ''} · make ${plural(n, 'image')}`;

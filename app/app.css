@@ -357,8 +357,6 @@ dialog.variations legend { font-weight: 600; margin-bottom: .25rem; }
               padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
 .route-pick .nr-label { margin: 0; }
 .route-pick p { flex-basis: 100%; margin: 0; }
-.cost-model + .cost-model { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--line); }
-.cost-model-name { font-size: .8rem; font-weight: 600; margin: 0 0 .2rem; color: var(--pico-muted-color); }
 .cost .meter { margin-bottom: .4rem; }
 .cf-connect ol { margin: .2rem 0 .6rem 1.2rem; padding: 0; }
 .cf-connect ol li { margin-bottom: .2rem; }
@@ -505,15 +503,22 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .small-btn { width: auto; margin: 0; padding: .3rem .75rem; font-size: .85rem; }
 .spacer { flex: 1; }
 
-/* New run: form left, the run's summary right and sticky, so the cost and Start stay in reach while scrolling */
+/* New run: form left, the run's summary right and sticky. The summary never grows past the window: its text scrolls, Start stays.
+   On a narrow window it is a bar at the bottom, so Start is in reach there too (1 Jan 2027). */
 .newrun-cols { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 2rem; align-items: start; }
-.newrun-summary { position: sticky; top: 4.5rem; background: var(--surface); border-radius: var(--radius); padding: 1rem 1.1rem; }
-.newrun-summary h2 { font-size: 1rem; margin-bottom: .5rem; }
-.newrun-summary .cost { background: #161616; margin-bottom: .75rem; }
-.nr-actions { display: grid; gap: .5rem; }
+.newrun-summary { position: sticky; top: calc(var(--topbar-h, 3.4rem) + 1rem); max-height: calc(100vh - var(--topbar-h, 3.4rem) - 6rem); display: flex; flex-direction: column;
+                  background: var(--surface); border-radius: var(--radius); padding: 1rem 1.1rem; }
+.nr-sum { min-height: 0; overflow-y: auto; margin-bottom: .9rem; }
+.newrun-summary h2 { font-size: 1.15rem; margin: 0; }
+.nr-time { font-weight: 400; color: var(--pico-muted-color); }
+.nr-math { margin: .1rem 0 0; }
+.newrun-summary .cost { background: none; padding: 0; margin-top: .6rem; }
+.limits { margin: 0; border: 0; padding: 0; }
+.limits summary { color: var(--pico-muted-color); line-height: 1.5; }
+.limits[open] > summary { margin-bottom: .6rem; }
+.nr-actions { display: grid; gap: .5rem; flex: none; }
 .nr-actions button { margin: 0; width: 100%; }
 .newrun h1 { text-transform: none; }
-.newrun-summary .keys { margin: .5rem 0 0; text-align: right; }
 .nr-block { margin: 0 0 1.75rem; padding: 0; border: 0; }
 .nr-block > legend { font-weight: 600; margin-bottom: .5rem; }
 .nr-label { display: block; font-size: .85rem; color: var(--pico-muted-color); margin-bottom: .35rem; }
@@ -526,8 +531,8 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .nr-exp { padding: .7rem .85rem; border: 1px solid var(--line); border-radius: var(--radius); margin-top: -.5rem; }
 .nr-exp.on { border-color: #b98a3e; background: rgba(185, 138, 62, .08); }
 .nr-exp small { display: block; margin-top: .15rem; }
-.nr-name input { margin-bottom: .45rem; max-width: 24rem; }
-.nr-name input + small { display: block; line-height: 1.4; margin: 0; } /* Pico pulls input + small up with a negative margin */
+.nr-name { display: block; margin-top: .9rem; }
+.nr-name input { margin-bottom: 0; max-width: 24rem; }
 .style-picker { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
 .style-chip { width: auto; margin: 0; display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .7rem .35rem .45rem;
               font-size: .88rem; background: transparent; color: var(--pico-muted-color); border: 1px solid var(--line); border-radius: 99px; }
@@ -549,16 +554,20 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .count-seg { display: flex; align-items: center; gap: .5rem; }
 .count-seg .rseg-btn { min-width: 2.4rem; font-variant-numeric: tabular-nums; }
 .count-seg input { width: 5rem; margin: 0; height: 2.15rem; padding: .25rem .5rem; }
-.subject-card { background: var(--surface); border-radius: var(--radius); padding: .75rem .9rem; margin-bottom: .75rem; }
-.subject-card header { display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem; }
-.subject-card header .swatches { margin: 0; }
-.subject-card .count-note { margin-left: auto; }
 .subject-card textarea { margin-bottom: .5rem; font-size: .9rem; line-height: 1.5; }
 .subject-card .hint { font-size: .88rem; padding-block: .4rem; }
+.newrun .nr-row input[type=search] { flex: 1 1 14rem; width: auto; }
+.newrun .rx-fold { scroll-margin: calc(var(--topbar-h, 3.4rem) + 1rem) 0 1rem; }
+.newrun .rx-fold-head { margin: 0; }
+.newrun .route-pick { border: 0; margin: 0; padding: 0; }
+.newrun .nr-styles .rx-fold-head { min-height: 40px; }
+.newrun .nr-styles .rx-fold:first-child { border-top: 0; } .newrun .nr-styles .rx-fold:last-child { border-bottom: 0; }
+.newrun .nr-styles .rx-fold-name { width: auto; font-weight: 400; }
+.newrun .nr-styles .rx-fold-value { text-align: right; }
+.subject-card .nr-row .hint { flex: 1 1 16rem; width: auto; }
 .subject-card .nr-row button { white-space: nowrap; flex: none; }
 .examples-list li { margin: 0; }
 .examples-list button { text-align: left; }
-.cost-main { margin-bottom: .4rem; }
 dialog.preview-dialog article { max-width: 52rem; }
 .preview-item { margin-bottom: .9rem; }
 .preview-meta { display: flex; gap: .6rem; align-items: baseline; margin-bottom: .3rem; font-size: .88rem; }
@@ -682,8 +691,15 @@ dialog.note-dialog article { max-width: 36rem; }
 .note-list .answer { color: var(--pico-muted-color); }
 
 @media (max-width: 1000px) {
-  .newrun-cols { grid-template-columns: 1fr; }
-  .newrun-summary { position: static; }
+  .newrun-cols { display: block; }
+  .newrun-summary { top: auto; bottom: 0; z-index: 5; max-height: 60vh; margin: 0 -.5rem; padding: .75rem 1rem; border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
+  .nr-sum { margin-bottom: .6rem; }
+  .nr-actions { grid-template-columns: 1fr auto; }
+  .newrun .rx-fold { scroll-margin-bottom: 12rem; }
+  .nr-actions .start { grid-column: 1; } .nr-actions .run-now:not([hidden]) { grid-column: 2; }
+}
+@media (max-width: 560px) {
+  .nr-actions { grid-template-columns: 1fr; } .nr-actions .run-now:not([hidden]) { grid-column: 1; }
 }
 
 /* 12. Change a style from the page (21 Nov 2026) ------------------------------------------------- */
@@ -822,7 +838,6 @@ dialog.variations footer a[role=button] { margin: 0; width: auto; }
 .img-badges.corner .route-badge { font-size: .75rem; }
 .kept-star { position: absolute; right: .35rem; top: .3rem; color: #f2c94c; font-size: 1.1rem; line-height: 1; text-shadow: 0 0 3px rgba(0,0,0,.7); pointer-events: none; }
 .jtile { position: relative; }
-.kept-tick small { display: block; }
 
 /* A style or batch name that opens its page: the text's own colour and a faint line, so many names stay calm */
 .name-link { color: inherit; text-decoration: underline; text-decoration-color: #666; text-decoration-thickness: 1px; text-underline-offset: .2em; }
@@ -1004,15 +1019,15 @@ dialog.remix .rx-seg button[aria-pressed=true] { background: var(--pico-primary-
 dialog.remix .rx-seg button:focus-visible { outline: 2px solid var(--text); outline-offset: -4px; }
 dialog.remix .rx-seg button[aria-pressed=true]:focus-visible { outline-color: #111; }
 /* The folded rows: name, value now, arrow. */
-dialog.remix .rx-fold { border-top: 1px solid var(--pico-muted-border-color); }
-dialog.remix .rx-fold:last-child { border-bottom: 1px solid var(--pico-muted-border-color); }
-dialog.remix .rx-fold-head { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 48px; padding: .4rem .25rem; border: 0; border-radius: var(--radius); background: none; color: var(--text); font-size: .95rem; text-align: left; }
-dialog.remix .rx-fold-head:hover { background: var(--surface-2); }
-dialog.remix .rx-fold-name { flex: none; width: 8.75rem; font-weight: 600; }
-dialog.remix .rx-fold-value { flex: 1; min-width: 0; color: #b4b4b4; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-dialog.remix .rx-fold-mark { flex: none; width: .5rem; height: .5rem; margin: -.25rem .35rem 0 0; border: solid #b4b4b4; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-dialog.remix .rx-fold-head[aria-expanded=true] .rx-fold-mark { margin-top: .25rem; transform: rotate(225deg); }
-dialog.remix .rx-fold-body { padding: .25rem .25rem 1.1rem; }
+:is(dialog.remix, .newrun) .rx-fold { border-top: 1px solid var(--pico-muted-border-color); }
+:is(dialog.remix, .newrun) .rx-fold:last-child { border-bottom: 1px solid var(--pico-muted-border-color); }
+:is(dialog.remix, .newrun) .rx-fold-head { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 48px; padding: .4rem .25rem; border: 0; border-radius: var(--radius); background: none; color: var(--text); font-size: .95rem; text-align: left; }
+:is(dialog.remix, .newrun) .rx-fold-head:hover { background: var(--surface-2); }
+:is(dialog.remix, .newrun) .rx-fold-name { flex: none; width: 8.75rem; font-weight: 600; }
+:is(dialog.remix, .newrun) .rx-fold-value { flex: 1; min-width: 0; color: #b4b4b4; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(dialog.remix, .newrun) .rx-fold-mark { flex: none; width: .5rem; height: .5rem; margin: -.25rem .35rem 0 0; border: solid #b4b4b4; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(dialog.remix, .newrun) .rx-fold-head[aria-expanded=true] .rx-fold-mark { margin-top: .25rem; transform: rotate(225deg); }
+:is(dialog.remix, .newrun) .rx-fold-body { padding: .25rem .25rem 1.1rem; }
 dialog.remix .rx-combine { margin-top: .6rem; }
 dialog.remix .rx-checks { display: grid; gap: .5rem; margin-top: .9rem; }
 dialog.remix .rx-costs { margin-top: .6rem; } dialog.remix .rx-costs p { margin: 0 0 .15rem; }

@@ -23,6 +23,7 @@ def test_new_run_shows_the_wait_and_queues_flux_dev(page, watch):
     try:
         go(page, '/new?mode=batch')
         page.click('button.style-chip:has-text("Tin harbour")')
+        page.click('[data-focus="row-model"]')
         chip = page.locator('.route-pick button:has-text("FLUX dev")')
         assert chip.get_attribute('aria-pressed') == 'false', 'never picked by itself'
         assert page.locator('.route-pick .rseg-btn').last.inner_text() == 'FLUX dev'
@@ -31,7 +32,7 @@ def test_new_run_shows_the_wait_and_queues_flux_dev(page, watch):
         page.wait_for_selector('.route-pick button[aria-pressed="true"]:has-text("FLUX dev")')
         text = page.inner_text('#view')
         assert 'about 7 min per image' in text and "fills the laptop's memory" in text, text[-900:]
-        assert re.search(r'free, no tokens · about \d+ min of laptop time', text), text[-900:]
+        assert 'Free, no limit' in text and re.search(r'4 images · about \d+ min', text), text[-900:]
         assert_no_bad_text(page, 'New run, FLUX dev')
         page.click('button.start:not([disabled])')
         spec = wait_until(lambda: next((q for q in api(page, 'job')['queue'] if 'FLUX dev' in q['title']), None), 'FLUX dev in the queue')

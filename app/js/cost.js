@@ -1,6 +1,6 @@
-// What a run costs, shown the same way everywhere something spends Codex allowance (new run, remix,
-// variations): the meters from Codex's own log, this run in images / minutes / share of the window, and the
-// Codex week (since its weekly reset) with this run's share of it. Numbers are measured (README "Allowance"), never typed by hand.
+// What a run costs. New run (1 Jan 2027, Marc: "how many images, how long, and are we close to a limit"): those three
+// lines, and the meters behind a click. Remix has its own line and uses the meters and warnings from here.
+// Numbers are measured (README "Allowance"), never typed by hand.
 import { api } from './api.js';
 import { h, plural } from './ui.js';
 
@@ -31,7 +31,7 @@ export function meter(label, used, add = 0, num = '') {
     h('span', { class: 'bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct,
                 'aria-label': `${label}: ${num || `${pct} % used`}` }, h('i', { style: { width: pct + '%' } }),
       more > 0 && h('i', { class: 'add', style: { left: pct + '%', width: more + '%' } })),
-    h('span', { class: 'num' }, num || (more > 0 ? `${pct} → ${Math.round(pct + more)} %` : `${pct} % used`)));
+    h('span', { class: 'num' }, num || (more > 0 && Math.round(pct + more) > pct ? `${pct} → ${Math.round(pct + more)} %` : `${pct} % used`)));
 }
 
 // ---------------------------------------------------------------- Codex's daily image limit (28 Dec 2026)
@@ -41,14 +41,14 @@ const clock = (s) => { const t = new Date(s * 1000); const hm = t.toLocaleTimeSt
   return t.toDateString() === new Date().toDateString() ? hm : `${hm} on ${t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`; };
 const about = (x) => (x >= 20 ? Math.round(x / 10) * 10 : x);
 
-// [the meter, the line under the meters]
-function imageMeter(d) {
+// [the meter, when it resets]. add: images this run and the queue would make.
+function imageMeter(d, add) {
   if (!d) return [];   // the server is older than this page
   const resets = d.reset ? `resets ${clock(d.reset)}` : 'the 24 hours start with the next image';
-  if (d.used_up) return [meter('Images today', 100, 0, 'used up'), h('p', { class: 'small over' }, `Codex's daily image limit is used up, ${resets}.`)];
-  if (!d.cap) return [null, h('p', { class: 'muted small' }, `Images today: ${d.images}, ${resets}. Codex has a daily image limit but doesn't say how high.`)];
-  return [meter('Images today', Math.round((d.images / d.cap) * 100), 0, `${d.images} of about ${d.cap}`),
-    h('p', { class: 'muted small' }, `Images have a daily limit of their own: ${resets}. About ${d.cap} is the app's estimate; Codex doesn't say.`)];
+  if (d.used_up) return [meter('Images today', 100, 0, 'used up'), `Images today: ${resets}.`];
+  if (!d.cap) return [null, `Images today: ${d.images}, ${resets}. Codex doesn't say how many fit.`];
+  return [meter('Images today', Math.round((d.images / d.cap) * 100), (add / d.cap) * 100, `${d.images} of about ${d.cap}`),
+    `Images today: ${resets}; ${d.cap} is an estimate.`];
 }
 
 // "57 images, about 30 left today. The rest would wait until 23:52." or '' when the run fits (or nobody can tell).
@@ -78,62 +78,74 @@ export function imageNote(n) {
 export const allowanceUnknown = (why) => h('details', { class: 'small allowance-unknown' }, h('summary', {}, 'Allowance not known right now'),
   h('p', { class: 'muted small' }, why || 'There is no reading yet.'));
 
-// a: GET /api/allowance (or {error}), n: images this run would make, extra: e.g. 'Codex writes subjects first: ~15 s each'
-// onRoute: redraw callback; given, the block starts with the "Made with" choice (ChatGPT or FLUX on Cloudflare).
-// style: the style this run is for (its default model is picked once); seed: the run starts from an image.
-// picker: false leaves out the "Made with" choice. multi: the chips toggle, several models make one run each (New batch).
-export function costBlock(a, n, { extra = '', compact = false, onRoute = null, style = '', seed = false, picker = true, multi = false } = {}) {
-  if (onRoute) preselect(style, multi);
-  const pick = onRoute && picker && routePicker(onRoute, style, multi);
-  if (!a) return h('section', { class: 'cost', 'aria-busy': 'true' }, pick, 'Reading the allowance…');
-  if (a.error) return h('section', { class: 'cost' }, pick, allowanceUnknown(a.error));
-  const dry = a.dry_run && h('p', { class: 'notice' }, 'Dry run: the app was started with --dry-run. Nothing will be generated or spent.');
-  const list = multi ? models() : [model()];
-  if (!onRoute || list.length === 1) return h('section', { class: 'cost' }, pick, dry, costFor(a, n, onRoute ? list[0] : 'codex', { extra, compact, onRoute, seed }));
-  // Several models: each one's own block under its name (ChatGPT's allowance, FLUX's day, the laptop's minutes).
-  return h('section', { class: 'cost' }, pick, dry, list.map((m) => h('div', { class: 'cost-model' },
-    h('h3', { class: 'cost-model-name' }, MODELS[m].badge), costFor(a, n, m, { extra: m === list[0] ? extra : '', compact: true, onRoute, seed }))));
-}
+// ---------------------------------------------------------------- New run: how many, how long, close to a limit?
 
-function costFor(a, n, m, { extra, compact, onRoute, seed }) {
-  if (onRoute && m === 'cloudflare') return cloudflareBlock(a, n, onRoute, extra);
-  if (onRoute && MODELS[m].local) return localBlock(a, n, m, extra, seed);
-  // The week is Codex's own window (since its weekly reset), counted in % of the week, not a fixed image budget.
-  const per = a.week_per_image || 0.1;
-  const used = a.now ? a.now.weekly : null;
-  const add = ((a.queued_images || 0) + n) * per;
-  const after = used == null ? null : used + add;
-  const over = after != null && after > 100;
-  const wait = imageWarning(a.image_day, n);
-  const [dayMeter, dayLine] = imageMeter(a.image_day);
-  return [
-    h('p', { class: 'cost-main' },
-      h('strong', {}, plural(n, 'image')),
-      h('span', { class: 'muted' }, ` · about ${n * COST.minutes} min · ≈ ${(n * COST.fiveLow).toFixed(1)}–${(n * COST.fiveHigh).toFixed(1)} % of the five-hour window`)),
-    wait && h('p', { class: 'small over image-note' }, wait),
-    extra && h('p', { class: 'muted small' }, extra),
-    !compact && h('div', { class: 'meters image-day' },
-      a.now && [meter('Five-hour window', a.now.five_hour), meter('This week', a.now.weekly)],
-      dayMeter,
-      a.now ? h('p', { class: 'muted small' }, `The first two are from Codex's own log as of ${a.now.as_of.slice(11)} on ${a.now.as_of.slice(0, 10)}.`)
-        : allowanceUnknown(a.unknown_reason),
-      dayLine),
-    h('p', { class: 'small' + (over ? ' over' : ' muted') }, weekLine(a, add, after, over))];
-}
-
+const NEAR = 80;   // % of a limit, after this run and the queue, from which the line names it
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const when = (iso) => { const d = new Date(iso); return `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}, ${iso.slice(11, 16)}`; };
-const pct = (x) => (x === 0 ? '0' : x < 1 ? x.toFixed(1) : Math.round(x)) + ' %';
+const when = (iso) => { const d = new Date(iso); return `${iso.slice(11, 16)} on ${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`; };
 
-// "This Codex week: 37 images since Mon 23 Nov, 16:52. This run adds about 0.5 % of the week (resets Mon 30 Nov, 16:52)."
-function weekLine(a, add, after, over) {
-  const since = a.week_start ? ` since ${when(a.week_start)}` : ' in the last 7 days';
-  const queued = a.queued_images ? ` (+${a.queued_images} queued)` : '';
-  const resets = a.now?.weekly_resets ? ` (resets ${when(a.now.weekly_resets)})` : '';
-  return `This Codex week: ${plural(a.week_images, 'image')}${queued}${since}. `
-    + (over ? `This run may reach the weekly limit: about ${Math.round(after)} % of the week${resets}.`
-            : `This run${a.queued_images ? ' and the queue add' : ' adds'} about ${pct(add)} of the week${resets}.`);
+// Minutes for n images with each of these models (they go one after the other), plus the seconds Codex writes first.
+export function runMinutes(a, n, list, writeSecs = 0) {
+  const secs = (m) => (MODELS[m].local ? n * localSeconds(a, m) + 60 : m === 'cloudflare' ? n * 5 : n * COST.minutes * 60);
+  return Math.max(1, Math.round((list.reduce((sum, m) => sum + secs(m), 0) + writeSecs) / 60));
+}
+export const minutesText = (m) => (m < 100 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+
+// Codex: how full each limit would be after this run and what already waits. {line, over, more}
+function codexLimits(a, n) {
+  const d = a.image_day, add = (a.queued_images || 0) + n;
+  const five = add * COST.fiveHigh, week = add * (a.week_per_image || 0.1);
+  const [dayMeter, dayLine] = imageMeter(d, (d?.going || 0) + n);
+  const full = [a.now && ['the five-hour limit', a.now.five_hour + five], a.now && ['the weekly limit', a.now.weekly + week],
+    d?.cap && ["today's image limit", ((d.images + d.going + n) / d.cap) * 100]].filter(Boolean).sort((x, y) => y[1] - x[1]);
+  const [name, pct] = full[0] || ['', 0];
+  const wait = imageWarning(d, n);
+  const line = wait || (pct > 100 ? `This run may go past ${name}. The rest would wait until it resets.`
+    : pct >= NEAR ? `Close to ${name}: about ${Math.round(pct)} % after this run.` : '');
+  const resets = a.now?.weekly_resets ? `The week: resets ${when(a.now.weekly_resets)}.` : '';
+  return { line, over: !!line, day: !!wait, known: !!a.now, more: h('div', { class: 'meters image-day' },
+    a.now ? [meter('Five-hour window', a.now.five_hour, five), meter('This week', a.now.weekly, week)]
+      : h('p', { class: 'muted small' }, a.unknown_reason || 'There is no reading of the five-hour window and the week yet.'),
+    dayMeter,
+    h('p', { class: 'muted small' }, [dayLine, resets].filter(Boolean).join(' '))) };
+}
+
+function cloudflareLimits(a, n, onRoute) {
+  const cf = a.cloudflare;
+  const line = cf.used_up ? "FLUX's free images are used up for now. A run made now stops at once; Start again on the batch makes it later."
+    : n > cf.images_left ? `About ${cf.images_left} free FLUX images left today. The rest would wait for Start again on the batch.` : '';
+  return { line, over: !!line, known: true, more: h('div', { class: 'meters image-day' },
+    !cf.used_up && meter('FLUX today', Math.round((cf.neurons_used / cf.daily) * 100), (n * cf.per_image / cf.daily) * 100, `about ${cf.images_left} left`),
+    h('p', { class: 'muted small' }, cf.used_up ? `Used up since ${cf.used_up_since}. Last checked ${cf.checked_at}; the app checks every hour. ` : 'FLUX is free; the number is an estimate. ',
+      h('button', { class: 'ghost small', onClick: async () => { await api('cloudflare/disconnect', { method: 'POST', body: {} }); await allowance(true); onRoute(); } },
+        'Disconnect Cloudflare'))) };
+}
+
+// a: GET /api/allowance (or {error}), n: images per model, onRoute: redraw callback.
+// One line that says whether a limit is near; a click opens the meters. It opens only on a click, also when a limit is near.
+let limitsOpen = false;
+export function limitsBlock(a, n, onRoute) {
+  const list = models();
+  if (!a) return h('section', { class: 'cost', 'aria-busy': 'true' }, h('p', { class: 'muted small' }, 'Reading the limits…'));
+  if (a.error) return h('section', { class: 'cost' }, allowanceUnknown(a.error));
+  const fold = (cls, line, ...inside) => h('details', { class: `limits small ${cls}`, open: limitsOpen, onToggle: (e) => { limitsOpen = e.target.open; } },
+    h('summary', {}, line), inside);
+  const flux = list.includes('cloudflare');
+  const parts = [];
+  if (list.includes('codex')) parts.push(codexLimits(a, n));
+  if (flux && a.cloudflare?.connected) parts.push(cloudflareLimits(a, n, onRoute));
+  const near = parts.filter((p) => p.over), unknown = parts.some((p) => !p.known);
+  const laptop = list.some((m) => MODELS[m].local);
+  const line = near.length ? 'See the limits' : unknown ? 'Allowance not known right now' : !parts.length && laptop ? 'Free, no limit'
+    : flux && !list.includes('codex') ? 'Free, well within today\'s limit' : 'Well within your limits';
+  return h('section', { class: 'cost' },
+    a.dry_run && h('p', { class: 'notice' }, 'Dry run: nothing will be generated or spent.'),
+    flux && !a.cloudflare && h('p', { class: 'small' }, 'Cloudflare status unknown: restart the app once.'),
+    flux && a.cloudflare && !a.cloudflare.connected && connectCard(onRoute),
+    near.map((p) => h('p', { class: `small over${p.day ? ' image-note' : ''}` }, p.line)),
+    (parts.length > 0 || laptop) && fold(unknown ? 'allowance-unknown' : '', line, parts.map((p) => p.more),
+      laptop && h('p', { class: 'muted small' }, 'The models on this laptop use no tokens. The laptop works hard meanwhile and frees the memory after the run.')));
 }
 
 // ---------------------------------------------------------------- which model makes the images (23 Nov 2026)
@@ -311,25 +323,21 @@ export function preselect(style, multi = false) {
 }
 export const resetPreselect = () => { lastStyle = null; };
 
-function routePicker(onRoute, style, multi = false) {
+// New run's choice: several models can be on at once.
+export function modelPicker(onRoute, style) {
   const m = model();
-  const on = multi ? models() : [m];
+  const on = models();
   const keys = isLocalOnly() ? LOCAL : Object.keys(MODELS);
   const def = styleDefault(style);
-  const pick = (k) => { if (multi) toggleModel(k); else setModel(k); onRoute(); };
+  const pick = (k) => { toggleModel(k); onRoute(); };
   const several = on.length > 1;
   return h('div', { class: 'route-pick' },
-    h('span', { class: 'nr-label' }, 'Made with'),
     h('div', { class: 'rseg rseg-wrap', role: 'group', 'aria-label': 'Made with' },
-      keys.map((k) => h('button', { type: 'button', class: 'rseg-btn', 'aria-pressed': String(on.includes(k)), onClick: () => pick(k),
+      keys.map((k) => h('button', { type: 'button', class: 'rseg-btn', 'aria-pressed': String(on.includes(k)), 'data-focus': `model-${k}`, onClick: () => pick(k),
         title: `${MODELS[k].name}${def === k ? ' (default for this style)' : ''}\n${aboutLine(k)}` },
         MODELS[k].badge, MODELS[k].tag && h('small', {}, ' ' + MODELS[k].tag), def === k && h('small', { class: 'def-dot' }, ' · default')))),
-    multi && h('p', { class: 'muted small' }, several
-      ? `${on.length} models: one batch each, same settings and subjects, side by side. Click a model again to drop it.`
-      : 'Pick more models to compare them: one batch each, same settings and subjects.'),
-    !several && h('p', { class: 'muted small' }, MODELS[m].note, isLocalOnly() ? ' Local only is on (Models page).' : ''),
-    !several && ABOUT[m] && h('p', { class: 'muted small model-about-line' }, aboutLine(m), ' · ',
-      h('a', { href: '#/models', target: '_blank', rel: 'noopener' }, 'More on the Models page')));
+    h('p', { class: 'muted small' }, several ? 'One batch per model, same subjects. Click a model again to drop it.'
+      : [MODELS[m].note, ' Pick more than one to compare them.', isLocalOnly() ? ' Local only is on (Models page).' : '']));
 }
 
 // The make button: FLUX and the local models cost nothing, so it says so instead of "spend allowance".
@@ -346,25 +354,6 @@ export function routeBlocker(a, multi = false) {
 
 // Seconds per image of a local model: measured from runs.csv, else the 24 Nov test.
 export const localSeconds = (a, m) => a?.local?.speed?.[m]?.median || SPEED[m] || 120;
-
-// A local model: no tokens, only laptop time. seed: this run starts from an image (what each model does with it).
-function localBlock(a, n, m, extra, seed) {
-  const secs = localSeconds(a, m);
-  const min = Math.max(1, Math.round((n * secs) / 60) + 1);
-  const seedLine = seed && {
-    edit: 'FLUX local edits the seed image.',
-    img2img: `${MODELS[m].badge} starts from the seed image and redraws about half of it.`,
-    prompt: 'Z-Image can\'t take an image: it works from the seed\'s prompt and the change.',
-  }[MODELS[m].seed];
-  return [
-    h('p', { class: 'cost-main' }, h('strong', {}, plural(n, 'image')),
-      h('span', { class: 'muted' }, ` · free, no tokens · about ${min} min of laptop time`)),
-    seedLine && h('p', { class: 'small' }, seedLine),
-    extra && h('p', { class: 'muted small' }, extra),
-    h('p', { class: 'muted small' }, `About ${Math.round(secs / 60 * 10) / 10} min per image here, plus a minute to load the model. `
-      + 'The laptop works hard meanwhile; ComfyUI starts by itself and lets go of the memory after the run.'),
-  ];
-}
 
 // Connect once: account ID and an API token, kept on this laptop outside the repo (never shown again).
 function connectCard(onRoute) {
@@ -394,31 +383,6 @@ function connectCard(onRoute) {
     h('div', { class: 'nr-row' }, id, token, save),
     msg,
     h('p', { class: 'muted small' }, 'Saved on this laptop only, outside the project. Nothing else is sent to Cloudflare but the prompts.'));
-}
-
-function cloudflareBlock(a, n, onRoute, extra) {
-  const cf = a.cloudflare;
-  if (!cf) return h('p', { class: 'small' }, 'Cloudflare status unknown: restart the app once.');
-  if (!cf.connected) return connectCard(onRoute);
-  // No promised reset time (24 Nov 2026): Cloudflare's "00:00 UTC" didn't hold. Once it refuses a call for the limit,
-  // the block says so plainly and when the app last checked; the server checks once an hour for free.
-  const over = !cf.used_up && n > cf.images_left;
-  const day = cf.used_up
-    ? h('p', { class: 'small over' },
-      `FLUX's free images are used up (since ${cf.used_up_since}). Last checked ${cf.checked_at}; the app checks every hour `
-      + 'and this line changes when FLUX is back. A run made now stops at once; "Finish this batch" makes it later.')
-    : h('p', { class: 'small' + (over ? ' over' : ' muted') },
-      `${plural(cf.images_today, 'image')} made today, about ${cf.images_left} left.`
-      + (over ? ` This run needs ${n}: the ones past the limit wait for "Finish this batch" once FLUX is back.` : ''));
-  return [
-    h('p', { class: 'cost-main' }, h('strong', {}, plural(n, 'image')), h('span', { class: 'muted' }, ' · free · a few seconds each')),
-    extra && h('p', { class: 'muted small' }, extra),
-    !cf.used_up && meter('Today', Math.round((cf.neurons_used / cf.daily) * 100)),
-    day,
-    h('p', { class: 'muted small' }, cf.used_up ? '' : 'Estimated from this laptop\'s runs. ',
-      h('button', { class: 'ghost small', onClick: async () => { await api('cloudflare/disconnect', { method: 'POST', body: {} }); await allowance(true); onRoute(); } },
-        'Disconnect')),
-  ];
 }
 
 // "Try with" for images ChatGPT's filter blocked (25 Nov 2026): FLUX on Cloudflare or a local model, remembered here.

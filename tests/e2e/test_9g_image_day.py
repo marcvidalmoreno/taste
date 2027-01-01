@@ -107,6 +107,7 @@ def new_run(page):
     go(page, '/new?mode=batch')
     page.reload()   # the page shares one allowance reading for a minute: read it again
     page.click('button.style-chip:has-text("Quiet meadow")')
+    page.click('.limits summary')   # the meters are behind a click (1 Jan 2027)
     page.wait_for_selector('.image-day')
 
 
@@ -129,7 +130,7 @@ def test_meter_and_warning_before_a_run_that_will_not_fit(page, watch):
             assert re.search(r'resets \d\d:\d\d', page.inner_text('.image-day'))
             assert page.evaluate("(() => { const c = document.querySelector('.cost'); return c.scrollWidth <= c.clientWidth; })()"), 'the meters fit the narrow panel'
             assert page.locator('.image-day .bar').last.bounding_box()['width'] > 15, 'the bar still shows'
-            page.locator('.route-pick button:has-text("GPT Image")[aria-pressed="true"]').wait_for()
+            assert page.inner_text('[data-value="model"]') == 'GPT Image'
             note = page.inner_text('.cost p.image-note')
             assert re.fullmatch(r'\d+ images, about 1 left today\. The rest would wait until \d\d:\d\d( on .+)?\.', note), note
             assert page.locator('button.start').is_enabled(), 'it informs, it does not block'

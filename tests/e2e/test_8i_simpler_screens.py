@@ -95,13 +95,14 @@ def test_new_run_number_buttons(page, watch):
     on = lambda: page.inner_text('.count-seg [aria-pressed=true]')
     n = lambda: page.evaluate("JSON.parse(sessionStorage.getItem('taste-newrun') || '{}').n")
     assert page.locator('.count-seg button').all_inner_texts() == ['3', '4', '6', '8', '10', '12', 'Other']
+    page.click('[data-focus="row-subjects"]')
     assert on() == '4' and page.locator('.count-seg input').count() == 0
     page.click('.count-seg button:text-is("8")')
-    assert on() == '8' and n() == 8 and 'of 8 written' in page.inner_text('.count-note')
+    assert on() == '8' and n() == 8 and 'writes 8' in page.inner_text('.count-note')
     page.click('.count-seg button:has-text("Other")')
     page.keyboard.type('20')   # the field has the focus and its number is selected
-    assert n() == 20 and 'of 20 written' in page.inner_text('.count-note')
-    assert '= 20 images' in page.inner_text('.newrun-summary') or '20 images' in page.inner_text('.newrun-summary')
+    assert n() == 20 and 'writes 20' in page.inner_text('.count-note')
+    assert '20 images' in page.inner_text('.newrun-summary h2')
     page.fill('.count-seg input', '99')
     page.keyboard.press('Tab')
     assert page.input_value('.count-seg input') == '24' and n() == 24, 'no more than the server takes'

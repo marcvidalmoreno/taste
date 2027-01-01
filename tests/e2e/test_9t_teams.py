@@ -13,7 +13,8 @@ STYLE = 'quiet-meadow'
 def test_new_run_offers_teams_and_previews_its_composition(page, watch):
     go(page, f'/new?style={STYLE}', wait='.count-seg')
     page.click('.rseg-btn:text-is("Teams")')
-    assert '1920 × 1080' in page.inner_text('.newrun-form') and 'Teams backgrounds' in page.inner_text('.newrun-summary')
+    assert '1920 × 1080' in page.get_attribute('.rseg-btn:text-is("Teams")', 'title')
+    assert page.get_attribute('.rseg-btn:text-is("Teams")', 'aria-pressed') == 'true'
     status, body = post(page, 'preview', {'styles': [STYLE], 'n': 6, 'ratio': 'teams', 'wildcards': True, 'experimental': True})
     assert status == 200, body
     rows = body['prompts'] if isinstance(body, dict) else body

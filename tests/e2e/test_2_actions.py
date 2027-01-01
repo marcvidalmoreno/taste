@@ -642,7 +642,7 @@ def test_new_run_with_two_models_queues_one_batch_each(page, watch):
     page.add_init_script("localStorage.setItem('taste-model', 'codex'); localStorage.setItem('taste-models-more', JSON.stringify(['klein']));")
     go(page, '/new?mode=batch')
     page.click('button.style-chip:has-text("Tin harbour")')
-    assert 'Made with 2 models' in page.inner_text('#view'), page.inner_text('#view')[-600:]
+    assert '1 style × 4 × 2 models' in page.inner_text('.newrun-summary'), page.inner_text('.newrun-summary')
     page.click('button.start:not([disabled])')
     wait_until(lambda: sum('Tin harbour' in t for t in queued_titles(page)) >= 2, 'one run per model')
     watch.assert_clean('two models')

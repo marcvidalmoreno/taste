@@ -120,8 +120,10 @@ def test_quiet_text_still_reads(page, watch):
     page.evaluate("() => document.querySelectorAll('.tile-marks .mark-btn').forEach((b) => b.setAttribute('aria-pressed', 'true'))")
     page.wait_for_timeout(400)   # the colour eases in
     found += page.evaluate(CONTRAST, '.tile-marks .mark-btn kbd')
-    go(page, '/new', wait='.rseg-btn small')
-    found += page.evaluate(CONTRAST, '.rseg-btn small, .style-chip small')
+    go(page, '/new', wait='.count-seg')
+    page.click('[data-focus="row-model"]')
+    page.wait_for_selector('.rseg-btn small')
+    found += page.evaluate(CONTRAST, '.rseg-btn small, .style-chip small, .rx-fold-value, .nr-time, .nr-math, .limits summary')
     go(page, '/gallery', wait='.jtile')
     found += page.evaluate(CONTRAST, '.rseg-btn small, .tag small, .style-chip small')
     go(page, f'/b/{B1}/quiet-meadow-2', wait='dialog[open] .nav')
@@ -148,11 +150,11 @@ def test_small_and_wide_references_say_so_and_left_out_files_are_named(page, wat
 
 
 def test_no_paths_or_tool_words_in_new_run(page, watch):
-    """F-014: New run says where images show and what is known, without folders or notes meant for a tool."""
+    """F-014: New run says what is known, without folders or notes meant for a tool."""
     go(page, '/new', wait='.newrun-summary .cost')
     text = page.inner_text('#view')
     assert not re.search(r'generated/codex|~/|sessions|report usage', text), text[-600:]
-    assert 'The images show up in Batches' in text and 'Allowance not known right now' in text
+    assert 'Allowance not known right now' in text
     page.click('.allowance-unknown summary')
     assert 'its usage' in page.inner_text('.allowance-unknown')
     assert '~' not in (api(page, 'allowance')['unknown_reason'] or '')
