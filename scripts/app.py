@@ -4110,9 +4110,9 @@ class Handler(BaseHTTPRequestHandler):
             if parts[0] == 'wall' and len(parts) == 3 and re.fullmatch(r'[0-9a-f]{20}', parts[2]):
                 keep = 'private, max-age=31536000, immutable'   # the address carries ?v=<mtime>
                 if parts[1] == 'thumb':
-                    f = wallpapers.thumb(parts[2])
-                    if f:
-                        return self.send_file(f, cache=keep)
+                    small = wallpapers.thumb(parts[2])
+                    if small:
+                        return self.send(200, small, 'image/jpeg', keep)
                 it = wallpapers.item(parts[2]) if parts[1] == 'img' else None
                 if not it or not it['path'].is_file():
                     raise ApiError(404, 'no such image')

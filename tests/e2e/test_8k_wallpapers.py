@@ -1,6 +1,8 @@
 """Wallpapers (2 Jan 2027): the images of the wallpaper folders in one grid, read only; a thumb goes to its own file,
 never to ratings.csv, and counts on Overview and in the distil."""
-import csv, hashlib
+import csv, hashlib, importlib.util, json, threading
+
+from PIL import Image
 
 from conftest import BASE, COPY, URL, api, assert_no_bad_text, go, hit, ratings_rows
 from test_2_actions import wait_until
@@ -64,6 +66,40 @@ def test_rate_a_wallpaper_and_take_it_back(page, watch):
     assert page.locator('.jtile').first.get_attribute('data-id') == wid, 'nothing moves while you rate'
     assert snapshot() == before, 'the source folders were changed'
     watch.assert_clean('wallpapers')
+
+
+def test_a_small_copy_asked_for_by_many_at_once_is_made_once(tmp_path, monkeypatch):
+    """The page asks for a small copy while the background pass makes the same one: everyone gets the picture, and
+    nobody writes "could not be read" over it (Windows refuses to replace a file another thread is writing)."""
+    monkeypatch.syspath_prepend(str(COPY / 'scripts'))
+    spec = importlib.util.spec_from_file_location('wallpapers_at_once', COPY / 'scripts' / 'wallpapers.py')
+    w = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(w)
+    walls = tmp_path / 'walls'
+    walls.mkdir()
+    for i in range(12):
+        Image.new('RGB', (640, 360), (i * 20, 90, 140)).save(walls / f'{i}.jpg')
+    w.SETTINGS, w.DIR, w.THUMBS, w.INDEX = tmp_path / 's.json', tmp_path / 'made', tmp_path / 'made' / 'thumbs', tmp_path / 'made' / 'index.json'
+    w.SETTINGS.write_text(json.dumps({'sources': [str(walls)]}), encoding='utf-8')
+    items, _ = w.scan()
+    wrong, together = [], threading.Barrier(8)
+
+    def ask(n):
+        for it in items:
+            together.wait()   # all eight want the same picture at the same moment
+            try:
+                if not (w.process(it)['ok'] if n % 2 else w.thumb(it['id'])):
+                    wrong.append(f'{it["rel"]}: no small copy')
+            except Exception as ex:
+                wrong.append(f'{it["rel"]}: {type(ex).__name__}')
+    threads = [threading.Thread(target=ask, args=(n,)) for n in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not wrong, wrong
+    assert [w.entry(i['id'])['ok'] for i in items] == [True] * 12
+    assert sorted(f.name for f in w.THUMBS.iterdir()) == sorted(f'{i["id"]}.jpg' for i in items), 'half-made files are left'
 
 
 def test_a_why_is_saved_with_the_thumb_and_a_link_opens_the_picture(page, watch):

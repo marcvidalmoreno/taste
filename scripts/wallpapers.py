@@ -26,6 +26,7 @@ PER_STYLE = 40        # images of a style that describe what it looks like
 DUP = 6               # perceptual-hash bits apart that still count as the same picture (scripts/ingest.py)
 
 _LOCK = threading.Lock()
+_MAKING = [threading.RLock() for _ in range(64)]   # one small copy is made, or read, by one thread at a time
 _INDEX = None         # {id: entry}
 _SCAN = {}            # {id: item} of the last scan
 _BUILD = {'running': False, 'done': 0, 'total': 0}
@@ -108,8 +109,20 @@ def _fresh(it):
     return e if e and e['stamp'] == [it['size'], it['mtime']] and (not e['ok'] or (THUMBS / f'{it["id"]}.jpg').exists()) else None
 
 
+def _making(wid):
+    """The lock of one image (shared by 1 in 64). Windows refuses to replace a file another thread has open, so the page
+    and the background pass must not make the same small copy at once."""
+    return _MAKING[int(wid[:8], 16) % len(_MAKING)]
+
+
 def process(it):
-    """Make the small copy of one image and measure it. The source is opened for reading only."""
+    """Make the small copy of one image and measure it, once: who asks meanwhile waits for it. The source is opened for
+    reading only."""
+    with _making(it['id']):
+        return _process(it)
+
+
+def _process(it):
     entry = _fresh(it)
     if entry:
         return entry
@@ -145,13 +158,14 @@ def process(it):
 
 
 def thumb(wid):
-    """Path of one small copy, made now if the background pass has not reached it. None when it can't be."""
+    """One small copy (JPEG bytes), made now if the background pass has not reached it. None when it can't be."""
     f = THUMBS / f'{wid}.jpg'
-    if not f.exists():
-        it = item(wid)
-        if not it or not process(it)['ok']:
-            return None
-    return f
+    with _making(wid):
+        if not f.exists():
+            it = item(wid)
+            if not it or not process(it)['ok']:
+                return None
+        return f.read_bytes()
 
 
 def build_in_background(items):
