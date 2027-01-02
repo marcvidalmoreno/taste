@@ -1,6 +1,6 @@
 """Regression check for the web app: Playwright tests on a throwaway copy with fake data.
 
-  .venv/Scripts/python -I scripts/e2e.py              # test the last commit (HEAD), about 1-2 minutes
+  .venv/Scripts/python -I scripts/e2e.py              # test the last commit (HEAD), about 10-20 minutes
   .venv/Scripts/python -I scripts/e2e.py --working    # test the files as they are now (use before committing)
   .venv/Scripts/python -I scripts/e2e.py --hook       # from post-commit: only when app/, scripts/ or tests/ changed;
                                                       # one run at a time; writes generated/e2e/last.json; mails
@@ -326,7 +326,7 @@ def status():
     for f in last['failing']:
         print(f'  - {f["test"]}: {f["why"]}')
     print(f'Log: {last["log"]}   Screenshots and pytest output: {last["out"]}')
-    print('Try the fix with `.venv/Scripts/python -I scripts/e2e.py --working` (about 2 minutes) before committing it.')
+    print('Try the fix with `.venv/Scripts/python -I scripts/e2e.py --working` (10-20 minutes) before committing it.')
     return 0
 
 
