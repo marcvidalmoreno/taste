@@ -82,6 +82,7 @@ Reach: 3 = core flow (extracting a style from images, and rating, which the app 
 - **Why:** With equal visual weight the eye has no ranking (Hick); the core loop (look → thumb → next) competes with seven rarer actions every time.
 - **Fix:** Keep Up / Down as the one prominent pair; group the rare actions under a quieter "More" row or menu, with their shortcuts kept.
 - **Where:** `app/js/viewer.js:187` · full screen: `screens/rate-2-viewer-1440.png`
+- **Solved 28 Dec 2026** (`2fe65f3`, `5f84170`, `0c0042d`): Up and Down lead; Publish, Remix and More follow, the rare actions sit in More. Seen on 2 Jan 2027: Adjust was added beside them since.
 
 ## Everything else
 
