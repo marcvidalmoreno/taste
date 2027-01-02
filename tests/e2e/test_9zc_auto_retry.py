@@ -83,6 +83,14 @@ def test_the_tries_end_and_the_laptop_takes_over(m, why, most):
     assert ended(m, {'s-1': 'unknown'}, spec=q) == ([], []) and not m.QUEUE, 'the laptop is the last stop'
 
 
+def test_retry_with_chatgpt_goes_on_by_itself(m):
+    """The button on Batches: the click is the first try; a prompt that may show a minor still stays with Marc."""
+    spec = {'kind': 'retry', 'batch': BATCH, 'route': 'codex', 'expected': ['s-1', 's-2', 's-3'], 'auto_tries': {'s-1': 1, 's-2': 1, 's-3': 1}}
+    names, _ = ended(m, {'s-1': 'output', 's-2': 'input', 's-3': 'output'}, spec=spec, prompts={'s-3': 'A boy on a beach.'})
+    assert sorted(names) == ['s-1', 's-2'] and [q['model'] for q in m.QUEUE] == ['codex', 'zimage']
+    assert m.QUEUE[0]['auto_tries'] == {'s-1': 2} and m.QUEUE[0]['auto_note'] == {'s-1': 'Trying again, 2 of 5'}
+
+
 def test_never_by_itself_when_it_may_show_a_minor(m):
     prompts = {'s-2': 'A boy on a beach.', 's-3': 'Two teenagers dancing.', 's-4': 'A 15-year-old runner.', 's-5': 'Schoolgirls in the rain.'}
     assert ended(m, {'s-1': 'minors', 's-2': 'input', 's-3': 'output', 's-4': 'input', 's-5': 'input'}, prompts=prompts) == ([], [])

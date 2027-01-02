@@ -63,6 +63,8 @@ def test_blocked_line_links_to_the_tile_and_retries_with_chatgpt(page, watch):
         spec = wait_until(lambda: next((q for q in api(page, 'job')['queue'] if q['batch'] == z), None), 'the retry in the queue')
         assert spec['kind'] == 'retry' and spec['expected'] == ['quiet-meadow-2'], spec
         assert spec['title'].startswith('Retry blocked'), 'ChatGPT again, not another model: ' + spec['title']
+        saved = [q for p in RUNS.parent.glob('app-queue*.json') for q in json.loads(p.read_text(encoding='utf-8')) if q['batch'] == z]
+        assert saved and saved[0]['auto_tries'] == {'quiet-meadow-2': 1}, 'it goes on by itself; the click is the first try'
         bar.wait_for(state='detached')   # queued: nothing left to retry
         watch.assert_clean('blocked line')
     finally:

@@ -149,7 +149,7 @@ async function drawBlocked() {
       h('span', { class: 'muted small' }, retryHint(n, d.runs.reduce((s, r) => s + (r.at_prompt || 0), 0)),
         ' Other models are free and have their own rules.')),
     h('span', { class: 'try-row' },
-      !isLocalOnly() && h('button', { class: 'secondary outline small-btn', title: `Same prompts, same batch · ≈ ${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window`,
+      !isLocalOnly() && h('button', { class: 'secondary outline small-btn', title: `Same prompts, same batch · ≈ ${(n * COST.fiveLow).toFixed(0)}–${(n * COST.fiveHigh).toFixed(0)} % of the five-hour window per try · what is blocked again is tried again by itself, then made on this laptop`,
         onClick: (e) => queueBlocked(e.currentTarget, 'codex') }, `Retry with ChatGPT (${plural(n, 'image')})`),
       tryPicker(() => drawBlocked()),
       d.connected || MODELS[tryModel()].local

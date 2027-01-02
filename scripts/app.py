@@ -1472,7 +1472,7 @@ def auto_resumer():
 # -- Trying again by itself (2 Jan 2027, Marc): what a run could not make is tried again when the run ends, by reason.
 # A blocked finished image passes about every second time (52 of 112 in runs.csv), a refused prompt hardly ever
 # (11 of 139), so that one goes straight to a model on this laptop. A usage limit is not about the image: auto-resume
-# has it. Only for runs of the app; a retry Marc clicks himself stays one try.
+# has it. Only for runs of the app; Retry once on a tile stays one try, Retry with ChatGPT on Batches goes on by itself.
 AUTO_TRIES = {'output': 5, 'other': 2, 'input': 0}   # tries after the first one, before the laptop
 # The filter's log does not say why it refused a prompt, so the words decide: anything that may show a minor is
 # never tried again or handed to another model by itself (docs/local-route.md, Limits).
@@ -4484,7 +4484,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'runs': runs, 'images': sum(len(r['names']) for r in runs), 'connected': bool(cf_run.creds())}
 
     def post_blocked_flux(self):
-        """Queue the blocked images again with {model} (FLUX if none is named; 'codex' is a plain retry with ChatGPT,
+        """Queue the blocked images again with {model} (FLUX if none is named; 'codex' is a retry with ChatGPT,
         22 Dec 2026), one run per batch: {} for all, or {batch, name} for one tile."""
         body = self.read_body()
         model = body.get('model') if body.get('model') in MODELS else 'cloudflare'
@@ -4501,6 +4501,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 with _QLOCK:
                     spec = spec_blocked_flux(r['batch'], r['names'], model)
+                if model == 'codex':   # goes on by itself like any run (auto_retry); this click is the first try (2 Jan 2027)
+                    spec['auto_tries'] = {n: 1 for n in spec['expected']}
             except ApiError:
                 continue   # its state changed meanwhile
             res = enqueue(spec)
