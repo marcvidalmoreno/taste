@@ -18,9 +18,10 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 if '--mark' in sys.argv:
-    rows = list(csv.DictReader(open(BASE / 'ratings.csv', encoding='utf-8')))
-    json.dump({'rows': len(rows), 'marked': datetime.date.today().isoformat()}, open(STATE, 'w'))
-    print(f'marked: the next distil starts after rating {len(rows)}')
+    from rate import row_counts
+    counts = row_counts()
+    json.dump({**counts, 'marked': datetime.date.today().isoformat()}, open(STATE, 'w'))
+    print(f'marked: the next distil starts after rating {counts["rows"]} (wallpapers: {counts["wallpaper_rows"]})')
     sys.exit(0)
 
 from rate import since_last
@@ -48,5 +49,6 @@ for style, rs in sorted(by.items()):
             print(f'  why ({rating}): {"; ".join(whys)}')
     for r in rs:
         if r['rating'] == 'keep':
-            print(f'  kept prompt ({r["name"]}): {r["prompt"][:220]}')
+            name = 'a wallpaper' if r['mode'] == 'wallpaper' else r['name']   # no file names of your own pictures
+            print(f'  kept prompt ({name}): {r["prompt"][:220]}')
     print()

@@ -14,6 +14,7 @@ PAGES = {
     'distil': ['/distil'],
     'suggestions': ['/suggestions'],
     'gallery': ['/gallery', f'/gallery/{B1}/quiet-meadow-3'],
+    'wallpapers': ['/wallpapers'],
     'styles': ['/styles', '/styles/quiet-meadow', '/styles/old-test-style', '/styles/no-such-style', '/taste', '/taste/quiet-meadow'],   # /taste: addresses from before 31 Dec 2026
     'models': ['/models', '/models/quiet-meadow'],
     'guide': ['/guide', '/guide/models'],

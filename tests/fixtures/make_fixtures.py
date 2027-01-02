@@ -51,6 +51,36 @@ def picture(path, seed, i, size=(320, 180)):
     im.save(path)
 
 
+def wallpapers(root):
+    """Two invented wallpaper folders (never the real ones), and an inventory that already knows two of the pictures:
+    one by its path, one by its look."""
+    from PIL import Image
+    src = root / 'wallpapers-src'
+    walls, journey = src / 'Test walls', src / 'Test journey'
+    (walls / 'sub').mkdir(parents=True, exist_ok=True)
+    journey.mkdir(parents=True, exist_ok=True)
+    picture(walls / 'by-path.jpg', 20, 1, (640, 360))
+    picture(walls / 'sub' / 'one.png', 60, 2, (360, 640))
+    picture(walls / 'two.webp', 110, 3)
+    picture(journey / 'three.jpg', 170, 4)
+    stripes = Image.new('RGB', (480, 270), (20, 30, 40))
+    for x in range(0, 480, 96):
+        stripes.paste((230, 220, 180), (x, 0, x + 32, 270))
+    stripes.save(walls / 'by-look.jpg')
+    (walls / 'notes.txt').write_text('not an image', encoding='utf-8')
+    sys.path.insert(0, str(root / 'scripts'))
+    from ingest import phash
+    sys.path.pop(0)
+    small = stripes.copy()
+    small.thumbnail((128, 128))
+    data = root / 'taste' / 'data'
+    data.mkdir(parents=True, exist_ok=True)
+    (data / 'inventory.json').write_text(json.dumps([{'path': 'Test walls\\by-path.jpg'},
+                                                     {'path': 'elsewhere\\x.jpg', 'phash': phash(small)}]), encoding='utf-8')
+    (root / 'generated' / 'codex' / 'wallpaper-sources.json').write_text(
+        json.dumps({'sources': [str(walls), str(journey)]}), encoding='utf-8')
+
+
 def build(root):
     root = Path(root)
     styles = root / 'taste' / 'styles'
@@ -87,6 +117,7 @@ def build(root):
         w.writerow(RATINGS_HEADER)
         w.writerow(['2026-01-02', b1, 1, 'quiet-meadow-1', 'quiet-meadow', 'batch', '', 'keep', 'calm', 'Fake prompt 1'])
         w.writerow(['2026-01-02', b1, 2, 'quiet-meadow-2', 'quiet-meadow', 'batch', '', 'no', 'too busy', 'Fake prompt 2'])
+    wallpapers(root)
     return root
 
 

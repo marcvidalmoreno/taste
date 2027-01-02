@@ -1,6 +1,7 @@
 {
  "POST api/styles/switch": "test_the_switch_moves_at_the_click_and_undo_brings_the_style_back",
  "PUT api/mark": "test_mark_up_down_and_take_back",
+ "PUT api/wallpaper/mark": "test_rate_a_wallpaper_and_take_it_back",
  "POST api/image/style": "test_set_style_for_the_whole_batch_and_undo",
  "POST api/image/style/undo": "test_set_style_for_the_whole_batch_and_undo",
  "POST api/keep": "test_star_on_the_style_page_takes_an_example_out_and_leaves_the_up",

@@ -5,6 +5,7 @@
 //   #/overview                  ratings per style
 //   #/gallery?style=&rating=&batch=   every image; the large view has the thumbs
 //   #/gallery/<batch>/<image>?...     the same, with the large view open on one image
+//   #/wallpapers[/<id>]         your wallpaper folders in one grid; the large view has the thumbs
 //   #/styles                    every style, on / off, with its 👍 rate
 //   #/styles/<style>            one style: images, recipe, versions, runs (old #/taste links land here, 31 Dec 2026)
 //   #/models[/<style>]          the models side by side, Local only, each style's default model
@@ -23,6 +24,7 @@ import { renderAbout, renderGuide } from './about.js';
 import { renderNewRun } from './newrun.js';
 import { renderDistil } from './distil.js';
 import { renderModels } from './models.js';
+import { renderWallpapers, closeWallpaperLarge } from './wallpapers.js';
 import { modelInfo, isLocalOnly } from './cost.js';
 import { api } from './api.js';
 import { setTitles } from './ui.js';
@@ -47,7 +49,7 @@ async function route() {
   if (/^#\/taste(?=[/?]|$)/.test(location.hash)) history.replaceState(null, '', location.hash.replace('#/taste', '#/styles'));   // the Taste page is gone: its links open the style
   await api('titles').then((d) => setTitles(d.titles || {})).catch(() => {});   // batch titles first: every page names batches by them
   const { parts, query } = parseHash();
-  const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', styles: 'styles', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
+  const pages = { overview: 'overview', b: 'batch', gallery: 'gallery', wallpapers: 'wallpapers', styles: 'styles', models: 'models', about: 'about', guide: 'guide', new: 'new', distil: 'overview', suggestions: 'overview' };
   const page = pages[parts[0]] || 'batches';
   const here = page === 'batch' ? 'batches' : page;   // a batch lives under Batches
   document.body.dataset.page = page;   // the run strip hides on the Batches list (app.css)
@@ -58,11 +60,13 @@ async function route() {
   document.getElementById('nav-here-name').textContent = document.querySelector(`#nav-more-list [data-nav="${here}"]`)?.textContent || 'Menu';   // the phone's menu button names the page
   if (page !== 'batch' && closeViewer({ refocus: false })) window.scrollTo(0, 0);   // left the large view for another page
   if (page !== 'gallery') closeGalleryLarge();
+  if (page !== 'wallpapers') closeWallpaperLarge();
   if (page === 'batch' && parts[1]) return renderBatch(view, parts[1], query.get('show'), parts[2], query.get('at'));
   if (parts[0] === 'distil' || parts[0] === 'suggestions') return renderDistil(view);   // under Overview in the header
   if (page === 'overview') return renderOverview(view);
   if (page === 'gallery') return renderGallery(view, query, parts[1] && parts[2] ? `${parts[1]}/${parts[2]}` : '');
   if (page === 'styles') return renderStyles(view, parts[1]);
+  if (page === 'wallpapers') return renderWallpapers(view, parts[1]);
   if (page === 'models') return renderModels(view, parts[1]);
   if (page === 'about') return renderAbout(view, parts[1]);
   if (page === 'guide') return renderGuide(view, parts[1]);

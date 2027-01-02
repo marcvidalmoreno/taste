@@ -11,7 +11,7 @@ OPEN = "() => !!document.querySelector('.more-list:popover-open')"
 def test_the_header_keeps_the_rare_pages_under_more(page, watch):
     go(page, '/')
     row = page.eval_on_selector_all('.topbar nav > ul:last-child > li:not([hidden])', "els => els.map(e => e.firstElementChild.firstChild.textContent.trim())")
-    assert row[-5:] == ['Batches', 'Gallery', 'Styles', 'More', 'New run'], row
+    assert row[-6:] == ['Batches', 'Gallery', 'Wallpapers', 'Styles', 'More', 'New run'], row
     for nav, title in (('overview', 'Overview'), ('models', 'Models'), ('guide', 'Guide'), ('about', 'About')):
         page.click('#nav-more')
         page.wait_for_function(OPEN)

@@ -467,6 +467,11 @@ ul.plain { padding: 0; margin: 0; } ul.plain li { list-style: none; font-size: .
 .jtile:hover img { opacity: .85; }
 .jtile .mark { top: .4rem; left: .4rem; width: 1.4rem; height: 1.4rem; font-size: .7rem; }
 
+/* Wallpapers (2 Jan 2027): the Gallery's justified rows and large view. A file that can't be drawn still has its tile. */
+.jtile.no-picture { color: var(--pico-muted-color); font-size: .8rem; }
+.wall-large .panel textarea { margin: 0 0 .6rem; }
+.wall-file { overflow-wrap: anywhere; }
+
 /* Gallery large view: the batch viewer's layout (dialog.viewer); only the keep button sits inline with the actions. */
 .glarge .keep-box { display: contents; }
 

@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import examples  # noqa: E402
 BASE = ROOT / 'generated' / 'codex'
 RATINGS, RUNS, STATE = BASE / 'ratings.csv', BASE / 'runs.csv', BASE / 'distil-state.json'
+WALL = BASE / 'wallpaper-ratings.csv'   # ratings of your own wallpapers (2 Jan 2027): same columns, its own distil counter
+FILES = ((RATINGS, 'rows'), (WALL, 'wallpaper_rows'))   # each file, and its row counter in distil-state.json
 HEADER = ['date', 'batch', 'number', 'name', 'style', 'mode', 'change', 'rating', 'why', 'prompt']
 # Two marks since 18 Nov 2026. Stored as 'keep' / 'no' so older rows read the same; 'up' / 'down' are
 # what Marc types. Older rows may also hold 'almost' (RATINGS_SEEN, for reading and counting only).
@@ -38,12 +40,37 @@ def latest(rows):
     return sorted((x for x in last.values() if x[1]['rating'] != 'cleared'), key=lambda x: x[0])
 
 
-def since_last():
-    """Images whose latest mark came after the last distil (a re-mark counts once, with its new value)."""
-    if not RATINGS.exists():
+def read_rows(path):
+    if not path.exists():
         return []
-    done = json.load(open(STATE))['rows'] if STATE.exists() else 0
-    return [r for i, r in latest(list(csv.DictReader(open(RATINGS, encoding='utf-8')))) if i >= done]
+    with open(path, encoding='utf-8') as fh:
+        return list(csv.DictReader(fh))
+
+
+def row_counts():
+    """{'rows': n, 'wallpaper_rows': m}: what a distil marked now would have read."""
+    return {key: len(read_rows(path)) for path, key in FILES}
+
+
+def since_last():
+    """Images whose latest mark came after the last distil (a re-mark counts once, with its new value), from both files."""
+    done = json.load(open(STATE)) if STATE.exists() else {}
+    return [r for path, key in FILES for i, r in latest(read_rows(path)) if i >= done.get(key, 0)]
+
+
+def append_wallpaper(source, rel, style, rating, why, prompt):
+    """One row in wallpaper-ratings.csv. rating may be 'cleared'. batch = the source folder's name, name = the image's
+    path inside it, number stays empty (the folders keep growing, so no position is stable)."""
+    if rating not in (*RATINGS_ALLOWED, 'cleared'):
+        raise ValueError(f'bad rating "{rating}"')
+    new = not WALL.exists()
+    WALL.parent.mkdir(parents=True, exist_ok=True)
+    with open(WALL, 'a', encoding='utf-8', newline='') as fh:
+        w = csv.writer(fh)
+        if new:
+            w.writerow(HEADER)
+        w.writerow([datetime.date.today().isoformat(), source, '', rel, style, 'wallpaper', '', rating,
+                    ' '.join((why or '').split()), prompt])
 
 
 def batch_images(batch):

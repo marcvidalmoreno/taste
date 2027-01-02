@@ -69,6 +69,7 @@ import style_save  # noqa: E402  (each style change: a commit in taste/, joined 
 import midjourney  # noqa: E402  (a picture's prompt, rewritten for Midjourney)
 import codex_models  # noqa: E402  (which Codex model each job uses, and what it costs)
 import local_run  # noqa: E402  (the local route: open models in ComfyUI on this laptop, docs/local-route.md)
+import wallpapers  # noqa: E402  (your own wallpaper folders: read only, small copies, closest style)
 
 BASE = rate.BASE
 APP_DIR = ROOT / 'app'
@@ -79,7 +80,7 @@ DRAFTS = BASE / 'app-drafts.json'      # {batch: {name: {"rating": "keep", "why"
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
          '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-         '.md': 'text/plain; charset=utf-8'}
+         '.gif': 'image/gif', '.avif': 'image/avif', '.bmp': 'image/bmp', '.md': 'text/plain; charset=utf-8'}
 LOCK = threading.Lock()  # one writer at a time for the small JSON files and thumbnails
 SAVER = None              # style_save.Saver, made in main(); None in a dry run: nothing of taste/ is committed or sent
 
@@ -146,6 +147,11 @@ def csv_cached(path, parse):
 
 def _ratings_by_image(rows):
     return {(r['batch'], r['name']): r for _, r in rate.latest(rows)}
+
+
+def wall_ratings():
+    """wallpaper-ratings.csv as {(source, path inside it): row}: the latest mark per image, cleared marks left out."""
+    return dict(csv_cached(rate.WALL, _ratings_by_image) or {})
 
 
 def saved_ratings():
@@ -3483,7 +3489,10 @@ def distil_since():
         d = out.setdefault(r['style'] or '(no style)', {'n': 0, 'up': 0, 'down': 0, 'images': []})
         d['n'] += 1
         d['up' if r['rating'] == 'keep' else 'down'] += 1
-        d['images'].append({'batch': r['batch'], 'name': r['name'], 'rating': r['rating'], 'why': r['why']})
+        image = {'batch': r['batch'], 'name': r['name'], 'rating': r['rating'], 'why': r['why']}
+        if r['mode'] == 'wallpaper':
+            image['wall'] = wallpapers.image_id(r['batch'], r['name'])
+        d['images'].append(image)
     return out
 
 
@@ -3508,8 +3517,9 @@ def start_distil(styles):
     if RESTARTING.is_set():
         raise ApiError(503, 'the app is restarting after an update: try again in a few seconds')
     since = distil_since()
-    all_rows = list(csv.DictReader(open(rate.RATINGS, encoding='utf-8'))) if rate.RATINGS.exists() else []
-    run = {'started': time.strftime('%Y-%m-%d %H:%M'), 'running': True, 'finished': None, 'rows_at_start': len(all_rows),
+    counts = rate.row_counts()
+    run = {'started': time.strftime('%Y-%m-%d %H:%M'), 'running': True, 'finished': None, 'rows_at_start': counts['rows'],
+           'wallpaper_rows_at_start': counts['wallpaper_rows'],
            'styles': {s: {'status': 'waiting', 'n': since[s]['n'], 'up': since[s]['up'], 'down': since[s]['down']} for s in styles}}
     _DRUN['run'] = run
     _save_run(run)
@@ -3554,8 +3564,9 @@ def close_if_decided(run):
     if not DRY_RUN:
         rows = run.get('rows_at_start')
         if rows is None:   # a round from before 21 Nov 2026 05:40: everything rated so far
-            rows = len(list(csv.DictReader(open(rate.RATINGS, encoding='utf-8')))) if rate.RATINGS.exists() else 0
-        write_json(rate.STATE, {'rows': rows, 'marked': datetime.date.today().isoformat()})
+            rows = rate.row_counts()['rows']
+        wall = run.get('wallpaper_rows_at_start', read_json(rate.STATE, {}).get('wallpaper_rows', 0))
+        write_json(rate.STATE, {'rows': rows, 'wallpaper_rows': wall, 'marked': datetime.date.today().isoformat()})
     run['closed'] = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     write_json(DISTIL_RUN.with_name(DISTIL_RUN.stem + '.last.json'), run)
     DISTIL_RUN.unlink(missing_ok=True)
@@ -3977,6 +3988,10 @@ class Handler(BaseHTTPRequestHandler):
         ('POST', 'api/distil/mark'): 'post_distil_mark',
         ('GET', 'api/job'): 'get_job',
         ('GET', 'api/overview'): 'get_overview',
+        ('GET', 'api/wallpapers'): 'get_wallpapers',
+        ('GET', 'api/wallpaper/style'): 'get_wallpaper_style',
+        ('GET', 'api/wallpaper/progress'): 'get_wallpaper_progress',
+        ('PUT', 'api/wallpaper/mark'): 'put_wallpaper_mark',
         ('GET', 'api/distil'): 'get_distil',
         ('GET', 'api/gallery'): 'get_gallery',
         ('GET', 'api/history'): 'get_history',
@@ -4069,6 +4084,23 @@ class Handler(BaseHTTPRequestHandler):
                 # The URL carries ?v=<mtime>, so the browser may keep the file: a new image gets a new URL.
                 src = thumbnail(batch, file) if parts[0] == 'thumb' else BASE / batch / file
                 return self.send_file(src, cache='private, max-age=31536000, immutable')
+            # 2w. Your wallpapers, by id (never by path): /wall/thumb/<id> the small copy, /wall/img/<id> the original
+            if parts[0] == 'wall' and len(parts) == 3 and re.fullmatch(r'[0-9a-f]{20}', parts[2]):
+                keep = 'private, max-age=31536000, immutable'   # the address carries ?v=<mtime>
+                if parts[1] == 'thumb':
+                    f = wallpapers.thumb(parts[2])
+                    if f:
+                        return self.send_file(f, cache=keep)
+                it = wallpapers.item(parts[2]) if parts[1] == 'img' else None
+                if not it or not it['path'].is_file():
+                    raise ApiError(404, 'no such image')
+                if it['path'].suffix.lower() in ('.tif', '.tiff'):   # browsers can't draw TIFF
+                    from PIL import Image
+                    buf = io.BytesIO()
+                    with Image.open(it['path']) as im:
+                        im.convert('RGB').save(buf, 'JPEG', quality=92)
+                    return self.send(200, buf.getvalue(), 'image/jpeg', keep)
+                return self.send_file(it['path'], cache=keep)
             # 2a. A batch as one zip: /zip/<batch>?files=a.png,b.png (no files: every image; 23 Nov 2026). PNGs are already
             #     compressed, so they are stored as they are: fast, same size.
             if parts[0] == 'zip' and len(parts) == 2:
@@ -4864,25 +4896,76 @@ class Handler(BaseHTTPRequestHandler):
         return job_state()
 
     def get_overview(self):
-        """Saved ratings per style (all, and since the last distil), the distil countdown, unsaved marks."""
+        """Saved ratings per style (all, and since the last distil), the distil countdown, unsaved marks. Images made
+        here (ratings.csv) and your own wallpapers (wallpaper-ratings.csv) count together."""
         import collections
-        rows = list(csv.DictReader(open(rate.RATINGS, encoding='utf-8'))) if rate.RATINGS.exists() else []
         state = read_json(rate.STATE, {})
-        done = state.get('rows', 0)
         per = collections.defaultdict(lambda: {'all': {'keep': 0, 'almost': 0, 'no': 0},
                                                'since': {'keep': 0, 'almost': 0, 'no': 0}})
-        marks = rate.latest(rows)   # latest mark per image: a changed mark counts once
-        for i, r in marks:
-            if r['rating'] in rate.RATINGS_SEEN:
-                per[r['style'] or '(no style)']['all'][r['rating']] += 1
-                if i >= done:
-                    per[r['style'] or '(no style)']['since'][r['rating']] += 1
-        unsaved = {}
-        rows = [r for _, r in marks]
-        done_n = sum(1 for i, _ in marks if i < done)
-        return {'styles': per, 'total': len(rows), 'since_last': len(rows) - done_n, 'due': rate.DUE,
-                'marked': state.get('marked'),
-                'unsaved': {b: n for b, n in unsaved.items() if n}}
+        total = fresh = 0
+        for path, key in rate.FILES:
+            done = state.get(key, 0)
+            for i, r in rate.latest(rate.read_rows(path)):   # latest mark per image: a changed mark counts once
+                total += 1
+                fresh += i >= done
+                if r['rating'] in rate.RATINGS_SEEN:
+                    per[r['style'] or '(no style)']['all'][r['rating']] += 1
+                    if i >= done:
+                        per[r['style'] or '(no style)']['since'][r['rating']] += 1
+        return {'styles': per, 'total': total, 'since_last': fresh, 'due': rate.DUE,
+                'marked': state.get('marked'), 'unsaved': {}}
+
+    def get_wallpapers(self):
+        """Every image of the wallpaper folders, listed now: new to taste and unrated first, then known and unrated, then
+        rated; newest first inside each. Starts the small copies in the background."""
+        items, counts = wallpapers.scan()
+        wallpapers.build_in_background(items)
+        threading.Thread(target=wallpapers.centroids, daemon=True).start()   # ready before the first rating
+        marks = wall_ratings()
+        out = []
+        for it in items:
+            e, mark, known = wallpapers.entry(it['id']), marks.get((it['source'], it['rel'])), wallpapers.known(it)
+            out.append({'id': it['id'], 'source': it['source'], 'name': it['rel'], 'v': it['mtime'], 'w': e.get('w'),
+                        'h': e.get('h'), 'known': known, 'rating': mark['rating'] if mark else None,
+                        'why': mark['why'] if mark else '', 'style': mark['style'] if mark else ''})
+        out.sort(key=lambda x: (2 if x['rating'] else 1 if x['known'] else 0, -x['v'], x['name']))
+        return {'sources': counts, 'images': out, 'building': wallpapers.building(), 'set_up': bool(wallpapers.sources())}
+
+    def get_wallpaper_style(self, wid=''):
+        """The style a rating of this wallpaper would count for."""
+        it = wallpapers.item(wid)
+        if not it:
+            raise ApiError(404, 'that image is no longer in the folder')
+        wallpapers.process(it)
+        mark = wall_ratings().get((it['source'], it['rel']))
+        return {'style': mark['style'] if mark else wallpapers.closest_style(wid)}
+
+    def get_wallpaper_progress(self):
+        return {'building': wallpapers.building()}
+
+    def put_wallpaper_mark(self):
+        """{id, rating: keep (up) | no (down) | null (take back), why}: saved at once, a row in wallpaper-ratings.csv.
+        The image itself is not touched, and nothing is added to ratings.csv."""
+        body = self.read_body()
+        it = wallpapers.item(str(body.get('id', '')))
+        if not it:
+            raise ApiError(404, 'that image is no longer in the folder')
+        rating, why = body.get('rating'), ' '.join(str(body.get('why') or '').split())[:300]
+        if rating not in (None, *rate.RATINGS_ALLOWED):
+            raise ApiError(400, 'rating must be keep (up), no (down) or null')
+        wallpapers.process(it)
+        style = wallpapers.closest_style(it['id'])
+        with LOCK:
+            now = wall_ratings().get((it['source'], it['rel']))
+            if now:
+                style = now['style'] or style   # a changed mark stays with the style it counted for
+            if rating is None:
+                if now:
+                    rate.append_wallpaper(it['source'], it['rel'], style, 'cleared', '', now['prompt'])
+            elif not now or now['rating'] != rating or now['why'] != why:
+                rate.append_wallpaper(it['source'], it['rel'], style, rating, why, wallpapers.describe(it['id']))
+        threading.Thread(target=maybe_auto_distil, daemon=True).start()
+        return {'ok': True, 'style': style, 'since_last': len(rate.since_last()), 'due': rate.DUE}
 
     def get_distil(self):
         """What distil.py prints now (the summary); the Distil page has the proposals and the mark."""
