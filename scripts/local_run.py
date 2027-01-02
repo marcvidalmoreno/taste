@@ -191,7 +191,9 @@ def ensure_running(wait=300):
     py = COMFY / '.venv' / 'Scripts' / 'python.exe'
     if not py.is_file():
         return f'ComfyUI is not installed at {COMFY}'
-    flags = 0x08000000 | 0x00000008 | 0x00000200   # CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP. Not DETACHED_PROCESS: Windows then ignores NO_WINDOW, and the venv's
+    # python.exe starts the real Python, which opens a terminal window of its own (2 Jan 2027).
+    flags = 0x08000000 | 0x00000200
     with open(COMFY / 'comfy-taste.log', 'ab') as log:
         subprocess.Popen([str(py), str(COMFY / 'main.py'), '--port', '8188'], cwd=COMFY, stdout=log, stderr=log,
                          stdin=subprocess.DEVNULL, creationflags=flags if os.name == 'nt' else 0, close_fds=True)
