@@ -30,6 +30,8 @@ Files this server reads or writes (all in generated/codex/)
   <batch>/run.json     what a run started here was, where it came from and how it was set (written)
   titles.json          {batch: {title, by: auto|marc}}: the short title of each batch (written; titles.dry.json in a dry run). The
                        local model writes 'auto' ones from what the batch shows; 'marc' ones are his and never overwritten
+  sources.json         {batch: {batch, file}}: what a removed batch was made from, so images made from it still find
+                       their scene (written; sources.dry.json in a dry run)
   app-queue.json       runs waiting (written; app-queue.dry.json with --dry-run, so a test never runs for real)
   app-paused.json      the queue is paused until Resume (written by Pause, deleted by Resume; .dry.json in a dry run)
   claude-notes.json    notes for Claude Code (written here, answered with scripts/notes.py)
@@ -671,10 +673,12 @@ def drop_emptied_batch(batch):
     with _HELD_LOCK:
         busy |= {h['batch'] for h in _HELD.values()}
     folder = BASE / batch
+    source = lineage().get(batch)
     with LOCK:
         if batch in busy or scan_batch(batch)[0] or any(p.is_dir() for p in folder.iterdir()):
             return
         try:
+            remember_source(batch, source)
             send_away([p for p in folder.iterdir() if p.is_file()], batch)
             for wait in (0, 0.2, 0.5, 1, 2):   # Windows can keep the emptied folder busy for a moment (indexer, Drive)
                 time.sleep(wait)
@@ -990,6 +994,26 @@ def lineage():
                 out[n] = {'batch': hit.parent.name, 'file': hit.name}
     _lineage.update(key=key, map=out)
     return out
+
+
+# Which image a removed batch was made from (2 Jan 2027). Its run.json goes to the Bin with the batch, and an image made
+# from one of its images still needs the way back to the scene (before_repair, first_scene). lineage() keeps to the
+# batches that are there, for the pages.
+
+def sources_file():
+    return BASE / ('sources.dry.json' if DRY_RUN else 'sources.json')
+
+
+def remember_source(batch, source):
+    """Keep a batch's source before its folder goes. Caller holds LOCK."""
+    if source and source.get('batch'):
+        d = read_json(sources_file(), {})
+        write_json(sources_file(), {**d, batch: {'batch': source['batch'], 'file': source.get('file', '')}})
+
+
+def source_of(batch):
+    """{'batch', 'file'} a batch was made from, also when that batch was removed; None when not known."""
+    return lineage().get(batch) or read_json(sources_file(), {}).get(batch)
 
 
 # -- batch titles (21 Dec 2026): titles.json, never run.json (older folders have none, and a run.json would change
@@ -2412,7 +2436,7 @@ def first_scene(src):
         m = re.search(r'the subject to: (.+?)\.(?:\s|$)', prompt) or re.search(r'Subject:\s*(.+?)\.+(?:\s|$)', prompt)
         if m:
             return m.group(1)
-        up = lineage().get(batch)
+        up = source_of(batch)
         if not up:
             break
         batch, name = str(up.get('batch', '')), Path(str(up.get('file', ''))).stem
@@ -2425,7 +2449,7 @@ def before_repair(prompt, src):
     seen = set()
     while BODY_FIX.split('{}')[0] in prompt and src not in seen:
         seen.add(src)
-        up = lineage().get(src.parent.name)
+        up = source_of(src.parent.name)
         if not up:
             return '', src
         src = BASE / str(up.get('batch', '')) / str(up.get('file', ''))

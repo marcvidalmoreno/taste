@@ -150,3 +150,40 @@ def test_a_redo_or_loose_remix_of_a_repaired_image_starts_from_its_scene(page):
         runs.write_bytes(before)
         for d in (first, fixed):
             shutil.rmtree(d, ignore_errors=True)
+
+
+def test_a_repair_of_a_removed_repair_still_finds_its_scene(page):
+    """2 Jan 2027: fixed twice, then the first fix removed. Its folder (and run.json) went to the Bin and the way back to
+    the scene with it, so a Remix said the image had no prompt on record."""
+    first, mid, last = BASE / '2026-01-11-body', BASE / '2026-01-12-body-fix', BASE / '2026-01-13-body-fix'
+    runs, sources = BASE / 'runs.csv', BASE / 'sources.dry.json'
+    before, had = runs.read_bytes(), sources.read_bytes() if sources.exists() else None
+    repair = 'Wide 16:9 desktop wallpaper. ' + script('codex_run').BODY_FIX.format('third arm')
+    with open(runs, encoding='utf-8', newline='') as fh:
+        header = next(csv.reader(fh))
+    try:
+        for folder, name, prompt, source in (
+                (first, 'sailor', 'Wide 16:9 desktop wallpaper. Subject: A sailor on a pier.. Ink wash.', None),
+                (mid, 'fix-1', repair, {'batch': first.name, 'file': 'sailor.png'}),
+                (last, 'fix-1', repair, {'batch': mid.name, 'file': 'fix-1.png'})):
+            folder.mkdir(exist_ok=True)
+            shutil.copy(BASE / B1 / 'quiet-meadow-4.png', folder / f'{name}.png')
+            if source:
+                (folder / 'run.json').write_text(json.dumps({'kind': 'remix', 'source': source}), encoding='utf-8')
+            with open(runs, 'a', encoding='utf-8', newline='') as fh:
+                csv.DictWriter(fh, header, restval='').writerow(
+                    {'date': '2026-01-11', 'time': '10:00', 'batch': folder.name, 'name': name, 'ok': 'yes', 'prompt': prompt})
+        m = script('app')
+        m.DRY_RUN, m.REMOVE_HOLD = True, 0.05
+        with m.LOCK:
+            m.remove_images(mid.name, ['fix-1'])
+        wait_until(lambda: not mid.exists(), 'the emptied batch to go')
+        status, plan = post(page, 'remix/plan', {'batch': last.name, 'file': 'fix-1.png', 'close': 'loose', 'extra': 'fog', 'n': 1})
+        assert status == 200, plan
+        prompt = plan['kinds'][0]['prompt']
+        assert 'A sailor on a pier' in prompt and 'Repair the body' not in prompt, prompt
+    finally:
+        runs.write_bytes(before)
+        sources.write_bytes(had) if had is not None else sources.unlink(missing_ok=True)
+        for d in (first, mid, last, BASE / '.removed-dry' / mid.name):
+            shutil.rmtree(d, ignore_errors=True)
