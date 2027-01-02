@@ -295,7 +295,7 @@ function failedTiles() {
       h('strong', {}, what),
       h('small', {}, why, ' Log: ', h('code', {}, `${f.name}.codex.log`)),
       h('div', { class: 'failed-actions' },
-        queued.has(f.name) ? h('span', { class: 'small' }, notes[f.name] ? `Next: ${notes[f.name][0].toLowerCase()}${notes[f.name].slice(1)}` : 'Retry queued')
+        queued.has(f.name) ? h('span', { class: 'small' }, notes[f.name] ? `Queued: ${notes[f.name][0].toLowerCase()}${notes[f.name].slice(1)}` : 'Retry queued')
           : h('button', { class: 'secondary outline small-btn', onClick: (e) => retry(f, e.currentTarget) }, 'Retry once'),
         !queued.has(f.name) && runNowButton((e) => retry(f, e.currentTarget, true), { cls: 'secondary outline small-btn' }),
         !queued.has(f.name) && f.reason?.code === 'filter' && f.route === 'codex'

@@ -1499,7 +1499,8 @@ def auto_plan(failed, tries, seeded=()):
 
 
 def auto_retry(spec):
-    """The run that just ended (CUR): queue what it could not make, right after it. Returns (names, queue ids).
+    """The run that just ended (CUR): queue what it could not make, at the end, so the runs that wait go first
+    (2 Jan 2027, Marc). Returns (names, queue ids).
     Cut short by a usage limit or a pause, the names wait in run.json (auto_pending) for the run that makes the rest."""
     batch, started = spec.get('batch') or '', CUR.get('started') or 0
     if DRY_RUN or CUR.get('error') or (CUR.get('stopped') and not CUR.get('paused')) \
@@ -1544,12 +1545,9 @@ def auto_retry(spec):
         specs.append({**spec_blocked_flux(batch, ns, m), 'title': f'{title} ({len(ns)}) · {badge}',
                       'auto_note': {n: f'Making it with {badge}' for n in ns}})
     with _QLOCK:
-        at = 0                        # after the runs Run now put on top
-        while at < len(QUEUE) and QUEUE[at].get('now'):
-            at += 1
         for i, s in enumerate(specs):
             s.update(id=f'{int(time.time() * 1000)}-{i}', created=time.time())
-            QUEUE.insert(at + i, s)
+            QUEUE.append(s)
         if specs:
             save_queue()
     return list(again) + list(laptop), [s['id'] for s in specs]

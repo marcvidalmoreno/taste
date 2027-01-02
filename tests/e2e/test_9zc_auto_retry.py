@@ -122,10 +122,17 @@ def test_a_paused_run_tries_again_after_its_rest(m):
     assert not m.QUEUE and pending(m) == {'s-1': 0}
 
 
-def test_run_now_stays_first(m):
+def test_the_runs_that_wait_go_first(m):
+    """Every try goes to the end of the queue, the next try and the laptop too."""
+    def order():
+        return [q['id'] if q['batch'] == 'other' else q['model'] for q in m.QUEUE]
     m.QUEUE[:] = [{'id': '1', 'batch': 'other', 'now': True}, {'id': '2', 'batch': 'other'}]
-    ended(m, {'s-1': 'output'})
-    assert [q.get('id') if q['batch'] == 'other' else 'auto' for q in m.QUEUE] == ['1', 'auto', '2']
+    ended(m, {'s-1': 'output', 's-2': 'input'})
+    assert order() == ['1', '2', 'codex', 'zimage']
+    again = m.QUEUE.pop(2)
+    m.QUEUE.append({'id': '3', 'batch': 'other'})   # added by Marc meanwhile
+    ended(m, {'s-1': 'output'}, spec=again)
+    assert order() == ['1', '2', 'zimage', '3', 'codex']
 
 
 def fake_job(page, state):
@@ -150,7 +157,7 @@ def test_the_tile_says_which_try_it_is(page, watch):
     page.goto(f'{URL}/#/b/{B1}')   # not go(): it waits for every spinner to end, and this one is meant to turn
     page.wait_for_selector('.pending-tile:has-text("Trying again, 2 of 5")')
     tile = page.locator('.failed-tile[data-name="quiet-meadow-99"]')
-    assert 'Next: making it with Z-Image' in tile.inner_text() and tile.locator('button:has-text("Retry once")').count() == 0
+    assert 'Queued: making it with Z-Image' in tile.inner_text() and tile.locator('button:has-text("Retry once")').count() == 0
     assert_no_bad_text(page, 'auto retry tile')
     watch.assert_clean('auto retry tile')
 
@@ -168,7 +175,7 @@ def test_only_the_last_try_speaks(page, watch):
     between = {**run, 'id': 'r2', 'title': 'Trying again: A lake', 'expected': ['b'], 'made': [], 'retrying': ['b'], 'retry_ids': ['r3'], 'auto_note': {'b': 'x'}}
     last = {**run, 'id': 'r3', 'title': 'Trying again: A lake', 'expected': ['b'], 'made': ['b'], 'blocked': [], 'retrying': [], 'retry_ids': [], 'auto_note': {'b': 'x'}}
     state['recent'] = [first]
-    page.locator('.toast:has-text("1 of 2 made. The other one is being tried again automatically.")').wait_for(timeout=15000)
+    page.locator('.toast:has-text("1 of 2 made. The other one is tried again at the end of the queue.")').wait_for(timeout=15000)
     state['recent'] = [first, between]
     page.wait_for_timeout(11000)   # one poll at least
     assert page.locator('.toast:has-text("Trying again: A lake")').count() == 0

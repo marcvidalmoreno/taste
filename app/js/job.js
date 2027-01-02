@@ -193,7 +193,7 @@ function report(job) {
     toast(text, { action: made ? 'See them' : 'Details', onAction: made ? open : () => showLog(job), timeout: 0 });
   } else if (missing && job.retrying?.length >= missing) {   // nothing for Marc to do: the rest is on its way
     if (job.auto_note) return;   // one of the tries in between: only the last one speaks
-    text = `${title}: ${made} of ${total} made. The other ${missing === 1 ? 'one is' : `${missing} are`} being tried again automatically.`;
+    text = `${title}: ${made} of ${total} made. The other ${missing === 1 ? 'one is' : `${missing} are`} tried again at the end of the queue.`;
     toast(text, { action: made ? 'See them' : 'Details', onAction: made ? open : () => showLog(job), timeout: 8000 });
   } else if (!missing) {
     text = `${noun(job.kind, made)} ready: ${title}`;
