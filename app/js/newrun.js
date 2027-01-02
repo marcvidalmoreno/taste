@@ -200,7 +200,7 @@ function batchForm() {
     h('div', { class: 'nr-block rx-folds' },
       row('subjects', 'Subjects', subjectsValue, subjectsPanel),
       row('options', 'Options', optionsValue, optionsPanel),
-      row('model', 'Made with', modelValue, () => modelPicker(() => { drawForm(); drawSummary(); }, runStyle()))),
+      row('model', 'Model', modelValue, () => modelPicker(() => { drawForm(); drawSummary(); }, runStyle()))),
   ];
 }
 
@@ -347,7 +347,7 @@ function drawSummary() {
   drawStart();
 }
 
-// The style whose default model "Made with" picks: the one style of this run (none for several).
+// The style whose default model the Model row picks: the one style of this run (none for several).
 function runStyle() {
   return state.styles.length === 1 ? state.styles[0] : '';
 }

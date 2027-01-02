@@ -3929,7 +3929,7 @@ def with_model(spec, body):
     if local_only() and m not in LOCAL_MODELS:
         raise ApiError(409, 'Local only is on: pick a model on this laptop (or turn Local only off on the Models page).')
     if m == 'cloudflare' and not cf_run.creds():
-        raise ApiError(409, 'Connect Cloudflare first (New run, Made with: FLUX).')
+        raise ApiError(409, 'Connect Cloudflare first (New run, Model: FLUX).')
     spec.update(model=m, route=MODELS[m]['route'])
     badge = MODELS[m]['badge']
     if m != 'codex' and spec.get('title') and badge not in spec['title']:

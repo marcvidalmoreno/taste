@@ -13,7 +13,7 @@ let at = 0;
 // The allowance read costs a subprocess: share one answer for a minute.
 export async function allowance(fresh = false) {
   if (!fresh && cached && Date.now() - at < 60_000) return cached;
-  await modelInfo(fresh).catch(() => null);   // defaults per style and Local only, for the "Made with" choice
+  await modelInfo(fresh).catch(() => null);   // defaults per style and Local only, for the Model choice
   cached = await api('allowance');
   if (cached.five_per_image) [COST.fiveLow, COST.fiveHigh] = cached.five_per_image;
   at = Date.now();
@@ -149,7 +149,7 @@ export function limitsBlock(a, n, onRoute) {
 }
 
 // ---------------------------------------------------------------- which model makes the images (23 Nov 2026)
-// "Made with": ten models since 24 Dec 2026. ChatGPT through Codex, FLUX on Cloudflare's free daily allowance
+// "Model" in New run and Remix: ten models since 24 Dec 2026. ChatGPT through Codex, FLUX on Cloudflare's free daily allowance
 // (docs/cloudflare-route.md) and eight open models on this laptop through ComfyUI (docs/local-route.md). The choice
 // is remembered in this browser; a style's default model (Models page) is picked for you when the style comes up.
 // Local only (Models page) leaves only the local models.
@@ -332,7 +332,7 @@ export function modelPicker(onRoute, style) {
   const pick = (k) => { toggleModel(k); onRoute(); };
   const several = on.length > 1;
   return h('div', { class: 'route-pick' },
-    h('div', { class: 'rseg rseg-wrap', role: 'group', 'aria-label': 'Made with' },
+    h('div', { class: 'rseg rseg-wrap', role: 'group', 'aria-label': 'Model' },
       keys.map((k) => h('button', { type: 'button', class: 'rseg-btn', 'aria-pressed': String(on.includes(k)), 'data-focus': `model-${k}`, onClick: () => pick(k),
         title: `${MODELS[k].name}${def === k ? ' (default for this style)' : ''}\n${aboutLine(k)}` },
         MODELS[k].badge, MODELS[k].tag && h('small', {}, ' ' + MODELS[k].tag), def === k && h('small', { class: 'def-dot' }, ' · default')))),

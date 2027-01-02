@@ -39,6 +39,7 @@ def test_rarely_used_parts_are_closed_rows_that_say_their_value(page, watch):
     assert page.locator(f'{FORM} textarea').count() == 0 and value('subjects') == '1 written, Codex adds 7'
     page.fill('[data-focus="name"]', 'harbour')
     page.uncheck('[data-focus="wild"]')
+    assert 'Model' in page.inner_text('[data-focus="row-model"]') and 'Made with' not in page.inner_text(FORM)
     page.click('[data-focus="row-model"]')
     assert value('options').startswith('No wildcard') and '“harbour”' in value('options')
     page.click('[data-focus="model-klein"]')

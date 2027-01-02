@@ -1,6 +1,6 @@
 // Remix (25 Nov 2026; calmer since 1 Jan 2027, UX review F-009): more images from one image, in its own style.
 // Three choices in front, on one line where it fits: how close (one level or several: the count is made for each), how many, what
-// changes. The rest waits in four folded rows that say their current value (move, shape, words and ideas, made with), one open at a time (an open row shows no value: its panel does); the footer says what it costs.
+// changes. The rest waits in four folded rows that say their current value (move, shape, words and ideas, model), one open at a time (an open row shows no value: its panel does); the footer says what it costs.
 // Template prompts, nothing spent before Make. "Words and ideas" also holds: read and edit the prompts first (Codex
 // writes them, ~15 s each), or write them yourself. Palette and light are in Adjust (large view), not here.
 // wordDiff is also used by the style editor.
@@ -168,7 +168,7 @@ export async function openRemix(src) {
         moves.length && fold('move', 'Move', moveOf()?.name || 'None', movePanel),
         fold('shape', 'Shape', !st.shape && st.same ? `${SAME[st.same][0]}, same as the original` : SHAPES[st.shape][0], shapePanel),
         fold('words', 'Words and ideas', wordsValue(), wordsPanel),
-        fold('model', 'Made with', st.models.length ? st.models.map((m) => MODELS[m].badge).join(', ') : 'Pick at least one model', modelPanel)),
+        fold('model', 'Model', st.models.length ? st.models.map((m) => MODELS[m].badge).join(', ') : 'Pick at least one model', modelPanel)),
       windowMeters(),
     ]);
     const words = body.querySelector('#rx-extra'), twin = fresh.querySelector('#rx-extra');
@@ -302,10 +302,10 @@ export async function openRemix(src) {
     ];
   }
 
-  // ------------------------------------------------------------ made with
+  // ------------------------------------------------------------ model
   function modelPanel() {
     return [
-      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'Made with' }, keys().map((m) => h('button', {
+      h('div', { class: 'rx-chips', role: 'group', 'aria-label': 'Model' }, keys().map((m) => h('button', {
         type: 'button', class: 'rx-chip', 'aria-pressed': String(st.models.includes(m)), 'data-focus': `model-${m}`,
         onClick: () => { st.models = keys().filter((x) => (x === m ? !st.models.includes(m) : st.models.includes(x))); st.touched = true; if (st.models.length === 1) setModel(st.models[0]); draw(`[data-focus="model-${m}"]`); } },
       MODELS[m].badge, h('small', {}, NOTE[m])))),
@@ -330,7 +330,7 @@ export async function openRemix(src) {
     if (!st.close.length) return 'Pick how close to the original.';
     if (!st.models.length) return 'Pick at least one model.';
     if (blockedLocal()) return LOCAL_NOTE;
-    if (st.models.includes('cloudflare') && a && !a.error && !a.cloudflare?.connected) return 'Connect Cloudflare first (New run, Made with: FLUX).';
+    if (st.models.includes('cloudflare') && a && !a.error && !a.cloudflare?.connected) return 'Connect Cloudflare first (New run, Model: FLUX).';
     return '';
   }
 

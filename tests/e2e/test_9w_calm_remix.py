@@ -47,6 +47,7 @@ def folded(page, key):
 
 def test_remix_opens_calm(page, watch):
     open_remix(page)
+    assert 'Model' in row(page, 'model').inner_text() and 'Made with' not in page.inner_text(DLG), 'a choice, not a finished image'
     assert page.locator(f'{DLG} .rx-body button').count() == 3 + 7 + 2 + 4, 'three levels, seven counts, two changes, four folded rows'
     assert page.locator(f'{DLG} [data-focus^="close-"]').all_inner_texts() == ['Close', 'Loose', 'Wild']
     assert pressed(page, 'close-close') and pressed(page, 'n-4')

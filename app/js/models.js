@@ -76,7 +76,7 @@ function usage(k) {
   if (k === 'codex') return alw.now ? `This Codex week: ${alw.now.weekly} % used, ${plural(alw.week_images, 'image')} so far` : 'Codex week unknown';
   if (k === 'cloudflare') {
     const cf = alw.cloudflare;
-    if (!cf?.connected) return 'Not connected (New run, Made with: FLUX)';
+    if (!cf?.connected) return 'Not connected (New run, Model: FLUX)';
     return cf.used_up ? `Free images used up today (since ${cf.used_up_since})` : `Free · about ${cf.images_left} images left today`;
   }
   return `Free, no tokens · about ${Math.max(1, Math.round(localSeconds(alw, k) / 60))} min of laptop time per image`;
